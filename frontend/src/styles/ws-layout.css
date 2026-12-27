@@ -298,3 +298,61 @@
     translate: 0 100%;
   }
 }
+.tf-ws .ws-wrap {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.tf-ws .segment {
+  display: inline-flex;
+  background: var(--surface-container);
+  border-radius: var(--r-capsule);
+  padding: 3px;
+}
+.tf-ws .segment [aria-pressed="true"] {
+  background: var(--seg-on);
+  box-shadow: var(--shadow-1);
+}
+.tf-ws .ws-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.tf-ws .ws-folders a {
+  background: var(--group-bg);
+  overflow-wrap: anywhere;
+}
+.tf-ws :is(.ws-folder-list, .ws-folder-row) {
+  position: relative;
+}
+.tf-ws .ws-folder-list .ws-rail {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.tf-ws .ws-folder-row .ws-circle {
+  position: absolute;
+  width: 44px;
+  z-index: 2;
+}
+.tf-ws .ws-circle::before {
+  background: var(--group-bg);
+}
+.tf-ws .ws-circle:is([data-status="waiting"], [data-status="paused"])::before {
+  border: 2px dashed var(--outline);
+}
+.tf-ws .ws-circle[data-status="done"]::before {
+  background: var(--primary);
+}
+.tf-ws .ws-folder-row .ws-task-title {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+.tf-ws .ws-folder-row .ws-task-title > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 22px;
+}
