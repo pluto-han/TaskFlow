@@ -1,0 +1,162 @@
+package workspace_test
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	app "github.com/pluto-han/taskflow/internal/application/workspace"
+	router "github.com/pluto-han/taskflow/internal/interfaces/http/router"
+)
+
+func api(s *app.Service) http.Handler {
+	return router.New(router.Dependencies{Workspace: s, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+}
+
+func TestHTTP(t *testing.T) {
+	p, s := database(t)
+	u := user(t, p)
+	h := api(s)
+	token, read, err := s.CreateToken(t.Context(), u, "viewer", "read", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, write, err := s.CreateToken(t.Context(), u, "writer", "write", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, secret, body string, status int, code string) string {
+		t.Helper()
+		r := httptest.NewRequest(method, "/v1/"+path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+secret)
+		if code == "AMBIGUOUS_CREDENTIALS" {
+			r.Header.Set("Cookie", "taskflow_session_dev=bad")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != status || !strings.Contains(rec.Body.String(), code) {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+	call("GET", "snapshot", read, "", 200, "UTC")
+	call("GET", "snapshot", read, "", 400, "AMBIGUOUS_CREDENTIALS")
+	for _, path := range []string{"mutations", "example-plan", "undo/1", "tokens"} {
+		call("POST", path, read, "", 403, "READ_ONLY_TOKEN")
+	}
+	call("DELETE", "tokens/"+token.ID, read, "", 403, "READ_ONLY_TOKEN")
+	id, taskID := app.NewID(), app.NewID()
+	body := fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_task","task":{"id":"%s","title":"A"}}]}`, id, taskID)
+	first := call("POST", "mutations", write, body, 200, taskID)
+	if first != call("POST", "mutations", write, body, 200, taskID) {
+		t.Fatal("unstable replay")
+	}
+	call("POST", "mutations", write, strings.Replace(body, "A", "B", 1), 409, "IDEMPOTENCY_CONFLICT")
+	update := func(title string) string {
+		return call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"update_task","task":{"id":"%s","title":"%s"}}]}`, app.NewID(), taskID, title), 200, title)
+	}
+	var changed struct{ Seq int64 }
+	if err = json.Unmarshal([]byte(update("B")), &changed); err != nil {
+		t.Fatal(err)
+	}
+	update("C")
+	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 409, "UNDO_CONFLICT")
+	call("GET", "snapshot", read, "", 200, `"title":"C"`)
+	call("GET", "changes?since=0&limit=1", read, "", 200, `"has_more":true`)
+	call("GET", "changes?since=-1", read, "", 410, "RESYNC_REQUIRED")
+	call("GET", "history", read, "", 200, taskID)
+	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"add_dependency","edge":{"before_id":"%s","after_id":"%s"}}]}`, app.NewID(), taskID, taskID), 400, `"cycle_path"`)
+	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
+	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {
+		t.Fatal("token leak")
+	}
+	call("DELETE", "tokens/"+token.ID, write, "", 204, "")
+	call("GET", "snapshot", read, "", 401, "UNAUTHORIZED")
+}
+
+func TestSync(t *testing.T) {
+	p, s := database(t)
+	u := user(t, p)
+	_, secret, err := s.CreateToken(t.Context(), u, "sync", "write", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(api(s))
+	srv.Config.WriteTimeout = 15 * time.Second
+	// Optional local TLS proxy using deploy/nginx.conf and a trusted test certificate.
+	proxy := os.Getenv("TASKFLOW_WORKSPACE_TEST_NGINX") == "1"
+	if proxy {
+		srv.Listener.Close()
+		srv.Listener, err = net.Listen("tcp", "127.0.0.1:9090")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	base := srv.URL + "/v1/"
+	if proxy {
+		base = "https://localhost:8443/api/v1/"
+	}
+	client := http.Client{Timeout: 30 * time.Second}
+	do := func(method, path string) *http.Response {
+		t.Helper()
+		r, err := http.NewRequestWithContext(t.Context(), method, base+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Authorization", "Bearer "+secret)
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			t.Fatal(path, resp.Status)
+		}
+		return resp
+	}
+	stream := do("GET", "sync")
+	defer stream.Body.Close()
+	lines := bufio.NewScanner(stream.Body)
+	if !lines.Scan() || lines.Text() != ": ping" {
+		t.Fatal("missing initial ping", lines.Err())
+	}
+	time.Sleep(16 * time.Second)
+	response := do("POST", "example-plan")
+	defer response.Body.Close()
+	var batch struct{ Seq int64 }
+	if err = json.NewDecoder(response.Body).Decode(&batch); err != nil {
+		t.Fatal(err)
+	}
+	heartbeat, wake := false, false
+	for lines.Scan() {
+		switch lines.Text() {
+		case ": ping":
+			heartbeat = true
+		case "event: wake":
+			wake = true
+		case fmt.Sprintf(`data: {"seq":%d}`, batch.Seq):
+			if !heartbeat || !wake {
+				t.Fatal("missing heartbeat or event")
+			}
+			changes := do("GET", "changes?since=0")
+			defer changes.Body.Close()
+			var page struct{ Batches []struct{ Seq int64 } }
+			if err = json.NewDecoder(changes.Body).Decode(&page); err != nil || len(page.Batches) != 1 || page.Batches[0].Seq != batch.Seq {
+				t.Fatal(page, err)
+			}
+			return
+		}
+	}
+	t.Fatal("stream ended before wake", lines.Err())
+}
