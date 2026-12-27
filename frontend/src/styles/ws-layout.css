@@ -531,3 +531,49 @@
     bottom: 100%;
   }
 }
+.tf-ws .ws-activity {
+  min-width: 0;
+  flex: 1;
+}
+.tf-ws .ws-snackbar {
+  z-index: 6;
+  overflow-wrap: anywhere;
+  bottom: calc(24px + var(--tab-height));
+}
+.tf-ws .ws-snackbar:empty {
+  display: none;
+}
+.tf-ws .ws-snackbar span {
+  min-width: 0;
+}
+.tf-ws .ws-agent :is(input, select, pre) {
+  background: var(--surface-container);
+  color: inherit;
+  border: none;
+  border-radius: var(--r-field);
+  padding: 10px;
+  min-height: 44px;
+}
+.tf-ws .ws-agent input {
+  flex: 1 1 144px;
+}
+.tf-ws .ws-agent pre {
+  overflow: auto;
+}
+.tf-ws .ws-agent .ws-card {
+  padding: 8px 14px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.tf-ws .ws-agent code {
+  display: block;
+  user-select: all;
+}
+.tf-ws .ws-agent .segment {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.tf-ws .ws-agent [aria-selected="true"] {
+  background: var(--seg-on);
+  box-shadow: var(--shadow-1);
+}
