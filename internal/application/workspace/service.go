@@ -1,0 +1,137 @@
+package applicationworkspace
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	g "github.com/pluto-han/taskflow/internal/domain/graph"
+	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+)
+
+type Service struct{ repo w.Repository }
+
+func New(repo w.Repository) *Service { return &Service{repo} }
+
+func (s *Service) Snapshot(ctx context.Context, user string) (w.Snapshot, error) {
+	snap, err := s.repo.LoadSnapshot(ctx, user)
+	if err != nil {
+		return snap, err
+	}
+	snap.View, err = snap.Board.Now(time.Now())
+	return snap, err
+}
+
+func (s *Service) Changes(ctx context.Context, user string, since int64, limit int) (int64, []w.Batch, bool, error) {
+	if limit < 1 || limit > 500 {
+		return 0, nil, false, w.ErrInvalid
+	}
+	return s.repo.LoadChanges(ctx, user, since, limit)
+}
+
+func (s *Service) History(ctx context.Context, user string, limit int) ([]w.Batch, error) {
+	if limit < 1 || limit > 500 {
+		return nil, w.ErrInvalid
+	}
+	return s.repo.History(ctx, user, limit)
+}
+
+func uuid(data []byte) string {
+	data[6] = data[6]&15 | 64
+	data[8] = data[8]&63 | 128
+	return fmt.Sprintf("%x-%x-%x-%x-%x", data[:4], data[4:6], data[6:8], data[8:10], data[10:16])
+}
+
+func NewID() string {
+	var data [16]byte
+	rand.Read(data[:])
+	return uuid(data[:])
+}
+
+func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch, error) {
+	if !w.ValidID(r.ID) {
+		return w.Batch{}, w.ErrInvalid
+	}
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return w.Batch{}, err
+	}
+	hash := sha256.Sum256(raw)
+	return s.repo.Apply(ctx, user, r, hash[:])
+}
+
+func (s *Service) Mutate(ctx context.Context, user, id string, ops []w.Operation) (w.Batch, error) {
+	if len(ops) == 0 {
+		return w.Batch{}, w.ErrInvalid
+	}
+	return s.apply(ctx, user, w.Request{ID: id, Ops: ops})
+}
+
+func (s *Service) Undo(ctx context.Context, user, id string, seq int64) (w.Batch, error) {
+	if seq <= 0 {
+		return w.Batch{}, w.ErrInvalid
+	}
+	return s.apply(ctx, user, w.Request{ID: id, UndoOfSeq: seq})
+}
+
+func (s *Service) ExamplePlan(ctx context.Context, user, id string) (w.Batch, error) {
+	// Reproduce the same entity IDs and hash if the response was lost.
+	derive := func(label string) string {
+		h := sha256.Sum256([]byte(user + ":" + id + ":" + label))
+		return uuid(h[:])
+	}
+	folder := derive("Ship v1.0")
+	ops := []w.Operation{{Type: "create_folder", Folder: g.Folder{ID: folder, Name: "Ship v1.0"}}}
+	titles := []string{"Plan release", "Reserve domain", "Write docs", "QA", "Launch"}
+	for i, title := range titles {
+		ops = append(ops, w.Operation{Type: "create_task", Task: g.Task{ID: derive(title), FolderID: folder, Title: title, SortKey: fmt.Sprintf("a%d", i)}})
+	}
+	for _, pair := range [][2]int{{0, 1}, {0, 2}, {2, 3}, {1, 4}, {3, 4}} {
+		ops = append(ops, w.Operation{Type: "add_dependency", Edge: g.Edge{BeforeID: derive(titles[pair[0]]), AfterID: derive(titles[pair[1]])}})
+	}
+	return s.Mutate(ctx, user, id, ops)
+}
+
+func (s *Service) CreateToken(ctx context.Context, user, name, scope string, expires *int64) (w.Token, string, error) {
+	now := time.Now().UnixMilli()
+	if strings.TrimSpace(name) == "" || scope != "read" && scope != "write" || expires != nil && *expires <= now {
+		return w.Token{}, "", w.ErrInvalid
+	}
+	var data [32]byte
+	rand.Read(data[:])
+	secret := "tf_" + base64.RawURLEncoding.EncodeToString(data[:])
+	hash := sha256.Sum256([]byte(secret))
+	token := w.Token{ID: NewID(), UserID: user, Name: name, Scope: scope, CreatedAt: now, ExpiresAt: expires}
+	if err := s.repo.CreateToken(ctx, token, hash[:]); err != nil {
+		return w.Token{}, "", err
+	}
+	return token, secret, nil
+}
+
+func (s *Service) Authenticate(ctx context.Context, secret string, write bool) (string, error) {
+	hash := sha256.Sum256([]byte(secret))
+	token, err := s.repo.AuthenticateToken(ctx, hash[:], time.Now().UnixMilli())
+	if err != nil {
+		return "", err
+	}
+	if write && token.Scope != "write" {
+		return "", w.ErrReadOnlyToken
+	}
+	return token.UserID, nil
+}
+
+func (s *Service) Tokens(ctx context.Context, user string) ([]w.Token, error) {
+	return s.repo.ListTokens(ctx, user)
+}
+
+func (s *Service) Revoke(ctx context.Context, user, id string) error {
+	if !w.ValidID(id) {
+		return w.ErrInvalid
+	}
+	return s.repo.RevokeToken(ctx, user, id, time.Now().UnixMilli())
+}
