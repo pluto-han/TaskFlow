@@ -30,7 +30,7 @@ func New(ws *app.Service, tools *a.Executor, notifier WakeNotifier, publicOrigin
 }
 
 func (h *Handler) RegisterTools(router *gin.Engine, sessionAuth gin.HandlerFunc) {
-	group := router.Group("/v1", h.authenticate(sessionAuth))
+	group := router.Group("/v1", h.authenticate(sessionAuth, false))
 	group.GET("/tools", h.list)
 	group.POST("/tools/:name", h.call)
 	group.GET("/mcp/config", h.config)
@@ -49,12 +49,26 @@ func hasSessionCookie(c *gin.Context) bool {
 	return false
 }
 
-func (h *Handler) authenticate(sessionAuth gin.HandlerFunc) gin.HandlerFunc {
+func taskflowBearer(fields []string) bool {
+	return len(fields) >= 2 && strings.EqualFold(fields[0], "Bearer") && strings.HasPrefix(fields[1], "tf_")
+}
+
+func (h *Handler) authenticate(sessionAuth gin.HandlerFunc, bearerOnly bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		headers := c.Request.Header.Values("Authorization")
 		fields := strings.Fields(c.GetHeader("Authorization"))
-		if len(headers) != 1 || len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") || !strings.HasPrefix(fields[1], "tf_") {
-			if sessionAuth != nil {
+		valid := len(headers) == 1 && len(fields) == 2 && taskflowBearer(fields)
+		if (valid || bearerOnly) && hasSessionCookie(c) {
+			for _, header := range headers {
+				if taskflowBearer(strings.Fields(header)) {
+					c.Abort()
+					httpapi.WriteError(c, 400, "AMBIGUOUS_CREDENTIALS", "use either a session or a bearer token")
+					return
+				}
+			}
+		}
+		if !valid {
+			if !bearerOnly && sessionAuth != nil {
 				sessionAuth(c)
 				return
 			}
@@ -62,15 +76,10 @@ func (h *Handler) authenticate(sessionAuth gin.HandlerFunc) gin.HandlerFunc {
 			httpapi.WriteError(c, 401, "UNAUTHORIZED", "authentication required")
 			return
 		}
-		if hasSessionCookie(c) {
-			c.Abort()
-			httpapi.WriteError(c, 400, "AMBIGUOUS_CREDENTIALS", "use either a session or a bearer token")
-			return
-		}
 		tok, err := h.workspace.AuthenticateIdentity(c.Request.Context(), fields[1])
 		if err != nil {
 			c.Abort()
-			if errors.Is(err, w.ErrUnauthorized) {
+			if bearerOnly || errors.Is(err, w.ErrUnauthorized) {
 				httpapi.WriteError(c, 401, "UNAUTHORIZED", "invalid token")
 			} else {
 				httpapi.InternalError(c)
@@ -114,13 +123,17 @@ func structured(reply a.Reply) gin.H {
 	return out
 }
 
+func readOnlyDenied(c *gin.Context, tool a.ToolMeta) bool {
+	return c.GetString("agent_scope") == "read" && tool.Kind != a.KindRead
+}
+
 func (h *Handler) call(c *gin.Context) {
 	tool, ok := h.tools.Lookup(c.Param("name"))
 	if !ok {
 		httpapi.WriteError(c, 404, "TOOL_NOT_FOUND", "tool not found")
 		return
 	}
-	if c.GetString("agent_scope") == "read" && tool.Kind != a.KindRead {
+	if readOnlyDenied(c, tool) {
 		httpapi.WriteError(c, 403, "READ_ONLY_TOKEN", "write scope required")
 		return
 	}
