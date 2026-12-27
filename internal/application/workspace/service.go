@@ -53,11 +53,30 @@ func NewID() string {
 	return uuid(data[:])
 }
 
+func normalizeActor(actor string) string {
+	runes := []rune(strings.TrimSpace(actor))
+	return string(runes[:min(len(runes), 64)])
+}
+
 func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch, error) {
 	if !w.ValidID(r.ID) {
 		return w.Batch{}, w.ErrInvalid
 	}
-	raw, err := json.Marshal(r)
+	r.Actor = normalizeActor(r.Actor)
+	// Keep pre-version-check hashes stable and exclude mutable actor names.
+	type hashOperation struct {
+		*w.Operation
+		ExpectedVersion int64 `json:",omitempty"`
+	}
+	var ops []hashOperation
+	for i := range r.Ops {
+		ops = append(ops, hashOperation{&r.Ops[i], r.Ops[i].ExpectedVersion})
+	}
+	raw, err := json.Marshal(struct {
+		ID        string
+		Ops       []hashOperation
+		UndoOfSeq int64
+	}{r.ID, ops, r.UndoOfSeq})
 	if err != nil {
 		return w.Batch{}, err
 	}
@@ -66,20 +85,32 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 }
 
 func (s *Service) Mutate(ctx context.Context, user, id string, ops []w.Operation) (w.Batch, error) {
+	return s.MutateAs(ctx, user, "", id, ops)
+}
+
+func (s *Service) MutateAs(ctx context.Context, user, actor, id string, ops []w.Operation) (w.Batch, error) {
 	if len(ops) == 0 {
 		return w.Batch{}, w.ErrInvalid
 	}
-	return s.apply(ctx, user, w.Request{ID: id, Ops: ops})
+	return s.apply(ctx, user, w.Request{ID: id, Actor: actor, Ops: ops})
 }
 
 func (s *Service) Undo(ctx context.Context, user, id string, seq int64) (w.Batch, error) {
+	return s.UndoAs(ctx, user, "", id, seq)
+}
+
+func (s *Service) UndoAs(ctx context.Context, user, actor, id string, seq int64) (w.Batch, error) {
 	if seq <= 0 {
 		return w.Batch{}, w.ErrInvalid
 	}
-	return s.apply(ctx, user, w.Request{ID: id, UndoOfSeq: seq})
+	return s.apply(ctx, user, w.Request{ID: id, Actor: actor, UndoOfSeq: seq})
 }
 
 func (s *Service) ExamplePlan(ctx context.Context, user, id string) (w.Batch, error) {
+	return s.ExamplePlanAs(ctx, user, "", id)
+}
+
+func (s *Service) ExamplePlanAs(ctx context.Context, user, actor, id string) (w.Batch, error) {
 	// Reproduce the same entity IDs and hash if the response was lost.
 	derive := func(label string) string {
 		h := sha256.Sum256([]byte(user + ":" + id + ":" + label))
@@ -94,7 +125,7 @@ func (s *Service) ExamplePlan(ctx context.Context, user, id string) (w.Batch, er
 	for _, pair := range [][2]int{{0, 1}, {0, 2}, {2, 3}, {1, 4}, {3, 4}} {
 		ops = append(ops, w.Operation{Type: "add_dependency", Edge: g.Edge{BeforeID: derive(titles[pair[0]]), AfterID: derive(titles[pair[1]])}})
 	}
-	return s.Mutate(ctx, user, id, ops)
+	return s.MutateAs(ctx, user, actor, id, ops)
 }
 
 func (s *Service) CreateToken(ctx context.Context, user, name, scope string, expires *int64) (w.Token, string, error) {
@@ -113,9 +144,13 @@ func (s *Service) CreateToken(ctx context.Context, user, name, scope string, exp
 	return token, secret, nil
 }
 
-func (s *Service) Authenticate(ctx context.Context, secret string, write bool) (string, error) {
+func (s *Service) AuthenticateIdentity(ctx context.Context, secret string) (w.Token, error) {
 	hash := sha256.Sum256([]byte(secret))
-	token, err := s.repo.AuthenticateToken(ctx, hash[:], time.Now().UnixMilli())
+	return s.repo.AuthenticateToken(ctx, hash[:], time.Now().UnixMilli())
+}
+
+func (s *Service) Authenticate(ctx context.Context, secret string, write bool) (string, error) {
+	token, err := s.AuthenticateIdentity(ctx, secret)
 	if err != nil {
 		return "", err
 	}

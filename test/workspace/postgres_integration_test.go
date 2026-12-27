@@ -326,3 +326,35 @@ func TestBatchRollback(t *testing.T) {
 		t.Fatal("number escaped aborted transaction", got)
 	}
 }
+
+func TestMutationAttribution(t *testing.T) {
+	p, s := database(t)
+	ctx := t.Context()
+	u, id := user(t, p), app.NewID()
+	ops := []w.Operation{task("A")}
+	b, err := s.MutateAs(ctx, u, "writer", id, ops)
+	if err != nil || b.Actor != "writer" {
+		t.Fatal(b, err)
+	}
+	var actor string
+	if err := p.QueryRow(ctx, "SELECT actor FROM mutations WHERE seq=$1", b.Seq).Scan(&actor); err != nil || actor != b.Actor {
+		t.Fatal(actor, err)
+	}
+	replay, err := s.MutateAs(ctx, u, "renamed", id, ops)
+	if err != nil || replay.Seq != b.Seq || replay.Actor != b.Actor {
+		t.Fatal(replay, err)
+	}
+	ops[0].Type = "update_task"
+	ops[0].ExpectedVersion = 2
+	if _, err := s.Mutate(ctx, u, app.NewID(), ops); !errors.Is(err, w.ErrConflict) {
+		t.Fatal(err)
+	}
+	_, changes, _, err := s.Changes(ctx, u, 0, 10)
+	if err != nil || len(changes) != 1 || changes[0].Actor != b.Actor {
+		t.Fatal(changes, err)
+	}
+	history, err := s.History(ctx, u, 10)
+	if err != nil || len(history) != 1 || history[0].Actor != b.Actor {
+		t.Fatal(history, err)
+	}
+}

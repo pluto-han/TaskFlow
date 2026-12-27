@@ -57,10 +57,14 @@ func TestHTTP(t *testing.T) {
 	id, taskID := app.NewID(), app.NewID()
 	body := fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_task","task":{"id":"%s","title":"A"}}]}`, id, taskID)
 	first := call("POST", "mutations", write, body, 200, taskID)
+	if !strings.Contains(first, `"actor":"writer"`) {
+		t.Fatal(first)
+	}
 	if first != call("POST", "mutations", write, body, 200, taskID) {
 		t.Fatal("unstable replay")
 	}
 	call("POST", "mutations", write, strings.Replace(body, "A", "B", 1), 409, "IDEMPOTENCY_CONFLICT")
+	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"update_task","expected_version":2,"task":{"id":"%s","title":"B"}}]}`, app.NewID(), taskID), 409, `"code":"CONFLICT"`)
 	update := func(title string) string {
 		return call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"update_task","task":{"id":"%s","title":"%s"}}]}`, app.NewID(), taskID, title), 200, title)
 	}
@@ -73,7 +77,9 @@ func TestHTTP(t *testing.T) {
 	call("GET", "snapshot", read, "", 200, `"title":"C"`)
 	call("GET", "changes?since=0&limit=1", read, "", 200, `"has_more":true`)
 	call("GET", "changes?since=-1", read, "", 410, "RESYNC_REQUIRED")
-	call("GET", "history", read, "", 200, taskID)
+	if history := call("GET", "history", read, "", 200, taskID); !strings.Contains(history, `"actor":"writer"`) {
+		t.Fatal(history)
+	}
 	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"add_dependency","edge":{"before_id":"%s","after_id":"%s"}}]}`, app.NewID(), taskID, taskID), 400, `"cycle_path"`)
 	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
 	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {

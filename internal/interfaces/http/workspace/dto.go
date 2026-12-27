@@ -43,12 +43,13 @@ type edge struct {
 }
 
 type operation struct {
-	Type     string `json:"type"`
-	Folder   folder `json:"folder"`
-	Task     task   `json:"task"`
-	Edge     edge   `json:"edge"`
-	Timezone string `json:"timezone"`
-	SortKey  string `json:"sort_key"`
+	ExpectedVersion int64  `json:"expected_version,omitempty"`
+	Type            string `json:"type"`
+	Folder          folder `json:"folder"`
+	Task            task   `json:"task"`
+	Edge            edge   `json:"edge"`
+	Timezone        string `json:"timezone"`
+	SortKey         string `json:"sort_key"`
 }
 
 type request struct {
@@ -59,7 +60,7 @@ type request struct {
 func (r request) operations() []w.Operation {
 	ops := make([]w.Operation, len(r.Ops))
 	for i, o := range r.Ops {
-		ops[i] = w.Operation{Type: o.Type, Folder: g.Folder(o.Folder), Task: g.Task(o.Task), Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
+		ops[i] = w.Operation{Type: o.Type, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: g.Task(o.Task), Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
 	}
 	return ops
 }
@@ -97,7 +98,7 @@ func snapshotDTO(s w.Snapshot) gin.H {
 }
 
 func batchDTO(b w.Batch) gin.H {
-	return gin.H{"id": b.ID, "seq": b.Seq, "created_at": b.CreatedAt, "undo_of_seq": b.UndoOfSeq, "effects": gin.H{"before": boardDTO(b.Effects.Before), "after": boardDTO(b.Effects.After)}}
+	return gin.H{"id": b.ID, "actor": b.Actor, "seq": b.Seq, "created_at": b.CreatedAt, "undo_of_seq": b.UndoOfSeq, "effects": gin.H{"before": boardDTO(b.Effects.Before), "after": boardDTO(b.Effects.After)}}
 }
 
 func batchesDTO(bs []w.Batch) []gin.H {

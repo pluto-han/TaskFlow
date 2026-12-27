@@ -89,12 +89,17 @@ func (h *Handler) authenticate(sessionAuth gin.HandlerFunc) gin.HandlerFunc {
 				}
 			}
 		}
-		id, err := h.service.Authenticate(c.Request.Context(), fields[1], c.Request.Method != "GET")
+		tok, err := h.service.AuthenticateIdentity(c.Request.Context(), fields[1])
 		if err != nil {
 			fail(c, err)
 			return
 		}
-		c.Set("workspace_user", id)
+		if c.Request.Method != "GET" && tok.Scope != "write" {
+			fail(c, w.ErrReadOnlyToken)
+			return
+		}
+		c.Set("workspace_user", tok.UserID)
+		c.Set("workspace_actor", tok.Name)
 		c.Next()
 	}
 }
@@ -161,6 +166,7 @@ func (h *Handler) history(c *gin.Context) {
 
 func (h *Handler) mutate(c *gin.Context) {
 	ctx, u := c.Request.Context(), user(c)
+	actor := c.GetString("workspace_actor")
 	var b w.Batch
 	var err error
 	var r request
@@ -168,7 +174,7 @@ func (h *Handler) mutate(c *gin.Context) {
 		if !decode(c, &r, false) {
 			return
 		}
-		b, err = h.service.Mutate(ctx, u, r.ID, r.operations())
+		b, err = h.service.MutateAs(ctx, u, actor, r.ID, r.operations())
 	} else {
 		var body struct {
 			ID string `json:"id"`
@@ -180,14 +186,14 @@ func (h *Handler) mutate(c *gin.Context) {
 			body.ID = app.NewID()
 		}
 		if c.FullPath() == "/v1/example-plan" {
-			b, err = h.service.ExamplePlan(ctx, u, body.ID)
+			b, err = h.service.ExamplePlanAs(ctx, u, actor, body.ID)
 		} else {
 			seq, parseErr := strconv.ParseInt(c.Param("seq"), 10, 64)
 			if parseErr != nil {
 				fail(c, w.ErrInvalid)
 				return
 			}
-			b, err = h.service.Undo(ctx, u, body.ID, seq)
+			b, err = h.service.UndoAs(ctx, u, actor, body.ID, seq)
 		}
 	}
 	if err != nil {

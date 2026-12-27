@@ -109,6 +109,9 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		if hasFolder != (op.Type == "update_folder") {
 			return ErrConflict
 		}
+		if hasFolder && op.ExpectedVersion > 0 && oldFolder.Version != op.ExpectedVersion {
+			return ErrConflict
+		}
 		f.Version = oldFolder.Version + 1
 		f.SortKey = cmp.Or(f.SortKey, oldFolder.SortKey, "a0")
 		f.SortMode = cmp.Or(f.SortMode, oldFolder.SortMode, "manual")
@@ -128,6 +131,9 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 			return ErrInvalid
 		}
 		if hasTask != (op.Type == "update_task") {
+			return ErrConflict
+		}
+		if hasTask && op.ExpectedVersion > 0 && oldTask.Version != op.ExpectedVersion {
 			return ErrConflict
 		}
 		t.Number, t.CreatedAt = oldTask.Number, oldTask.CreatedAt

@@ -26,12 +26,14 @@ type Operation struct {
 	Task              g.Task
 	Edge              g.Edge
 	Timezone, SortKey string
+	ExpectedVersion   int64
 }
 
 type Request struct {
 	ID        string
 	Ops       []Operation
 	UndoOfSeq int64
+	Actor     string
 }
 
 type Snapshot struct {
@@ -48,6 +50,7 @@ type Batch struct {
 	ID                        string
 	Seq, UndoOfSeq, CreatedAt int64
 	Effects                   Effects
+	Actor                     string
 }
 
 type Token struct {

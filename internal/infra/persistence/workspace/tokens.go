@@ -15,7 +15,8 @@ func (r *Repository) CreateToken(ctx context.Context, t w.Token, hash []byte) er
 
 func (r *Repository) AuthenticateToken(ctx context.Context, hash []byte, now int64) (w.Token, error) {
 	var t w.Token
-	err := r.pool.QueryRow(ctx, `UPDATE api_tokens SET last_used_at=$2 WHERE secret_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>$2) RETURNING user_id::text,scope`, hash, now).Scan(&t.UserID, &t.Scope)
+	err := r.pool.QueryRow(ctx, `UPDATE api_tokens SET last_used_at=$2 WHERE secret_hash=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>$2) RETURNING id::text,user_id::text,name,scope,created_at,last_used_at,revoked_at,expires_at`, hash, now).
+		Scan(&t.ID, &t.UserID, &t.Name, &t.Scope, &t.CreatedAt, &t.LastUsedAt, &t.RevokedAt, &t.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, w.ErrUnauthorized
 	}

@@ -84,7 +84,7 @@ func (r *Repository) LoadSnapshot(ctx context.Context, user string) (w.Snapshot,
 
 func scanBatch(row pgx.CollectableRow) (w.Batch, error) {
 	var b w.Batch
-	err := row.Scan(&b.ID, &b.Seq, &b.UndoOfSeq, &b.CreatedAt, &b.Effects)
+	err := row.Scan(&b.ID, &b.Seq, &b.UndoOfSeq, &b.CreatedAt, &b.Effects, &b.Actor)
 	return b, err
 }
 
@@ -102,7 +102,7 @@ func (r *Repository) LoadChanges(ctx context.Context, user string, since int64, 
 	if since < pruned || since > latest {
 		return latest, nil, false, w.ErrResyncRequired
 	}
-	rows, err := tx.Query(ctx, `SELECT m.id::text,d.seq,coalesce(m.undo_of_seq,0),m.created_at,d.effects FROM deliveries d JOIN mutations m USING(seq)
+	rows, err := tx.Query(ctx, `SELECT m.id::text,d.seq,coalesce(m.undo_of_seq,0),m.created_at,d.effects,m.actor FROM deliveries d JOIN mutations m USING(seq)
  WHERE d.user_id=$1 AND d.seq>$2 ORDER BY d.seq LIMIT $3`, user, since, limit+1)
 	if err != nil {
 		return 0, nil, false, err
@@ -115,7 +115,7 @@ func (r *Repository) LoadChanges(ctx context.Context, user string, since int64, 
 }
 
 func (r *Repository) History(ctx context.Context, user string, limit int) ([]w.Batch, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id::text,seq,coalesce(undo_of_seq,0),created_at,effects FROM mutations WHERE owner_id=$1 AND effects IS NOT NULL AND created_at >= $2 ORDER BY seq DESC LIMIT $3`, user, time.Now().Add(-retention).UnixMilli(), limit)
+	rows, err := r.pool.Query(ctx, `SELECT id::text,seq,coalesce(undo_of_seq,0),created_at,effects,actor FROM mutations WHERE owner_id=$1 AND effects IS NOT NULL AND created_at >= $2 ORDER BY seq DESC LIMIT $3`, user, time.Now().Add(-retention).UnixMilli(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	}
 	var previous, raw []byte
 	b.ID = req.ID
-	err = tx.QueryRow(ctx, `SELECT seq,coalesce(undo_of_seq,0),created_at,request_hash,effects FROM mutations WHERE owner_id=$1 AND id=$2`, user, req.ID).Scan(&b.Seq, &b.UndoOfSeq, &b.CreatedAt, &previous, &raw)
+	err = tx.QueryRow(ctx, `SELECT seq,coalesce(undo_of_seq,0),created_at,request_hash,effects,actor FROM mutations WHERE owner_id=$1 AND id=$2`, user, req.ID).Scan(&b.Seq, &b.UndoOfSeq, &b.CreatedAt, &previous, &raw, &b.Actor)
 	if err == nil {
 		if !bytes.Equal(previous, hash) {
 			return w.Batch{}, w.ErrIdempotencyConflict
@@ -196,6 +196,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	}
 	b.CreatedAt = now.UnixMilli()
 	b.UndoOfSeq = req.UndoOfSeq
+	b.Actor = req.Actor
 	b.Effects, err = w.Plan(board, req.Ops, inverse, b.CreatedAt, func() (int64, error) {
 		var n int64
 		err := tx.QueryRow(ctx, `UPDATE users SET next_task_number = next_task_number + 1 WHERE id = $1 RETURNING next_task_number - 1`, user).Scan(&n)
@@ -220,7 +221,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	if err != nil {
 		return b, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO mutations(seq,id,owner_id,request_hash,undo_of_seq,ops,effects,created_at) VALUES($1,$2,$3,$4,nullif($5::bigint,0),$6,$7,$8)`, b.Seq, b.ID, user, hash, b.UndoOfSeq, ops, effects, b.CreatedAt)
+	_, err = tx.Exec(ctx, `INSERT INTO mutations(seq,id,owner_id,request_hash,undo_of_seq,ops,effects,created_at,actor) VALUES($1,$2,$3,$4,nullif($5::bigint,0),$6,$7,$8,$9)`, b.Seq, b.ID, user, hash, b.UndoOfSeq, ops, effects, b.CreatedAt, b.Actor)
 	if err != nil {
 		return b, err
 	}
