@@ -131,6 +131,50 @@ it.each([false, true])(
     expect(screen.queryByText("Undo")).toBeNull();
   },
 );
+it.each([
+  ["CONFLICT", 409, "The workspace has changed.", false],
+  ["NETWORK_ERROR", 0, "We could not reach the server.", false],
+  ["CYCLE_DETECTED", 409, "This dependency would create a cycle.", false],
+  ["CYCLE_DETECTED", 409, "", true],
+] as const)(
+  "handles general write error %s with suppressCycle=%s",
+  async (code, status, expected, suppressCycle) => {
+    const fetch = setup();
+    if (status === 0) fetch.mockRejectedValueOnce(new TypeError("offline"));
+    else {
+      fetch.mockResolvedValueOnce(
+        Response.json({ error: { code } }, { status }),
+      );
+      if (code === "CONFLICT")
+        fetch.mockResolvedValueOnce(Response.json({ ...empty, seq: 2 }));
+    }
+    function WriteAction() {
+      const { loadExamplePlan } = useWorkspace();
+      return (
+        <>
+          <button onClick={() => void loadExamplePlan()}>Trigger</button>
+          <UndoSnackbar suppressCycle={suppressCycle} />
+        </>
+      );
+    }
+    render(
+      <WorkspaceProvider>
+        <WriteAction />
+      </WorkspaceProvider>,
+    );
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByText("Trigger"));
+    const expectedCalls = code === "CONFLICT" ? 3 : 2;
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(expectedCalls));
+    if (suppressCycle) {
+      expect(screen.queryByRole("alert")).toBeNull();
+    } else {
+      expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+      fireEvent.click(screen.getByLabelText("Dismiss error"));
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
+  },
+);
 const token = {
   id: "t",
   name: "Assistant",

@@ -108,3 +108,29 @@ it("keeps the graph and prerequisite after a cycle error", async () => {
   expect(screen.getByText("B")).toBe(b);
   expect(screen.getByRole("status")).toHaveTextContent('after "B"');
 });
+it("toggles link mode with K and consumes Escape before outer listeners", async () => {
+  await setup();
+  const outer = vi.fn();
+  window.addEventListener("keydown", outer);
+  try {
+    const linkButton = screen.getByRole("button", { name: "Link" });
+    expect(linkButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(linkButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Select prerequisite task",
+    );
+    outer.mockClear();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(linkButton).toHaveAttribute("aria-pressed", "false");
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(outer).toHaveBeenCalledOnce();
+    fireEvent.keyDown(document.body, { key: "K" });
+    expect(linkButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(linkButton).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    window.removeEventListener("keydown", outer);
+  }
+});

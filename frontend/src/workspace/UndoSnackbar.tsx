@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { errorMessage } from "../api/client";
 import { useWorkspace } from "./store";
 
 export function UndoButton({ seq }: { seq: number }) {
@@ -17,7 +18,9 @@ export function UndoButton({ seq }: { seq: number }) {
     </button>
   );
 }
-export function UndoSnackbar() {
+export function UndoSnackbar({
+  suppressCycle = false,
+}: { suppressCycle?: boolean } = {}) {
   const { undoToast, dismissUndo, lastError, clearError } = useWorkspace();
   if (lastError?.code === "UNDO_CONFLICT")
     return (
@@ -33,6 +36,15 @@ export function UndoSnackbar() {
             clearError();
           }}
         >
+          ×
+        </button>
+      </div>
+    );
+  if (lastError && !(suppressCycle && lastError.code === "CYCLE_DETECTED"))
+    return (
+      <div role="alert" className="ws-line">
+        <span>{errorMessage(lastError)}</span>
+        <button aria-label="Dismiss error" onClick={clearError}>
           ×
         </button>
       </div>

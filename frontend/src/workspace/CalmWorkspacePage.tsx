@@ -173,7 +173,7 @@ function Workspace() {
         ) : undefined
       }
       onCloseDetail={() => select("")}
-      snackbar={<UndoSnackbar />}
+      snackbar={<UndoSnackbar suppressCycle={inFolders && mode === "graph"} />}
     >
       {view}
     </WorkspaceShell>

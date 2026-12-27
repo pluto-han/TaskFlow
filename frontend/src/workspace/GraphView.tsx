@@ -103,9 +103,44 @@ export function GraphView({ folderId, onSelect, onViewChange }: FolderProps) {
     };
   }, [topology, width, across]);
   const error = lastError?.code === "CYCLE_DETECTED" ? lastError : null;
+  const linkRef = useRef(link);
   useEffect(() => {
-    if (error) cycle.current?.showModal();
+    linkRef.current = link;
+  }, [link]);
+  useEffect(() => {
+    if (error && !cycle.current?.open) cycle.current?.showModal();
   }, [error]);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target;
+      if (
+        (target instanceof HTMLElement &&
+          (target.isContentEditable ||
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) ||
+        e.defaultPrevented ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (e.key === "Escape" && linkRef.current !== null) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setLink(null);
+        return;
+      }
+      if (
+        e.key.toLowerCase() === "k" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey
+      ) {
+        e.preventDefault();
+        setLink((v) => (v === null ? "" : null));
+      }
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const focus = link ?? selected;
   const { up, down } = lineage(links, focus);
   const lit = (id: string) => id === focus || up.has(id) || down.has(id);
