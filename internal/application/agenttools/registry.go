@@ -52,7 +52,13 @@ type Executor struct {
 }
 
 func New(service *app.Service) *Executor {
-	return &Executor{service: service, handlers: map[string]handler{}}
+	e := &Executor{service: service}
+	e.handlers = map[string]handler{
+		"tree": e.read(tree),
+		"next": e.read(next),
+		"list": e.read(list),
+	}
+	return e
 }
 
 // Construct fresh schemas so discovery clients can annotate them independently.
