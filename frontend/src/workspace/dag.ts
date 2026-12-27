@@ -1,0 +1,360 @@
+import { generateKeyBetween } from "fractional-indexing";
+
+export interface WorkspaceFolder {
+  id: string;
+  parent_id: string;
+  name: string;
+  color: string;
+  icon: string;
+  description: string;
+  sort_mode: "manual" | "due" | "start" | "created";
+  sort_key: string;
+  archived: boolean;
+  hidden_from_next: boolean;
+  version: number;
+}
+
+export interface WorkspaceTask {
+  id: string;
+  folder_id: string;
+  title: string;
+  description: string;
+  sort_key: string;
+  status: "open" | "done" | "dropped";
+  start_date: string;
+  due_from: string;
+  due: string;
+  paused: boolean;
+  archived: boolean;
+  number: number;
+  created_at: number;
+  version: number;
+}
+
+export interface WorkspaceEdge {
+  before_id: string;
+  after_id: string;
+}
+
+export interface WorkspaceBoard {
+  folders: Record<string, WorkspaceFolder>;
+  tasks: Record<string, WorkspaceTask>;
+  edges: WorkspaceEdge[];
+  next_order: Record<string, string>;
+  timezone: string;
+}
+
+export interface TaskSummary {
+  status: "done" | "dropped" | "archived" | "paused" | "waiting" | "ready";
+  not_started: boolean;
+  waiting_on: number;
+  unlocks: number;
+  steps: { step: number; total: number };
+  effective_deadline: string;
+}
+
+export interface BoardView {
+  summary: Record<string, TaskSummary>;
+  next_tasks: string[];
+}
+
+interface Node {
+  parents: string[];
+  children: string[];
+}
+
+function index(edges: WorkspaceEdge[], ids: string[] = []) {
+  const graph = new Map<string, Node>();
+  function node(id: string) {
+    if (!graph.has(id)) graph.set(id, { parents: [], children: [] });
+    return graph.get(id)!;
+  }
+  ids.forEach(node);
+  const seen = new Set<string>();
+  for (const { before_id, after_id } of edges) {
+    const key = JSON.stringify([before_id, after_id]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    node(before_id).children.push(after_id);
+    node(after_id).parents.push(before_id);
+  }
+  for (const n of graph.values()) n.children.sort();
+  return graph;
+}
+
+function topo(graph: Map<string, Node>) {
+  const degree = new Map<string, number>();
+  const order: string[] = [];
+  for (const [id, node] of graph) {
+    degree.set(id, node.parents.length);
+    if (!node.parents.length) order.push(id);
+  }
+  order.sort();
+  for (const id of order) {
+    for (const child of graph.get(id)!.children) {
+      const remaining = degree.get(child)! - 1;
+      degree.set(child, remaining);
+      if (!remaining) order.push(child);
+    }
+  }
+  return order;
+}
+
+export function acyclic(edges: WorkspaceEdge[]) {
+  const graph = index(edges);
+  return topo(graph).length === graph.size;
+}
+
+function path(
+  graph: Map<string, Node>,
+  from: string,
+  to: string,
+  skipDirect: boolean,
+) {
+  const queue = [from];
+  const prev = new Map([[from, from]]);
+  for (const id of queue) {
+    if (id === to) {
+      const result = [id];
+      for (let u = id; u !== from;) {
+        u = prev.get(u)!;
+        result.push(u);
+      }
+      return result.reverse();
+    }
+    for (const child of graph.get(id)?.children ?? []) {
+      if (prev.has(child) || (skipDirect && id === from && child === to))
+        continue;
+      prev.set(child, id);
+      queue.push(child);
+    }
+  }
+  return null;
+}
+
+export function findPath(edges: WorkspaceEdge[], from: string, to: string) {
+  return path(index(edges), from, to, false);
+}
+
+export function transitiveReduction(edges: WorkspaceEdge[]) {
+  const graph = index(edges);
+  const result: WorkspaceEdge[] = [];
+  for (const before_id of topo(graph)) {
+    for (const after_id of graph.get(before_id)!.children) {
+      if (!path(graph, before_id, after_id, true))
+        result.push({ before_id, after_id });
+    }
+  }
+  return result;
+}
+
+// IDs and fractional keys use binary order, independent of the UI locale.
+function compare(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function optional(value: string) {
+  return value || "~";
+}
+
+function deadline(t: WorkspaceTask) {
+  const date = t.due_from || t.due;
+  return date.length === 10 ? date + (t.due_from ? "T00:00" : "T24:00") : date;
+}
+
+function folderOrder(folders: WorkspaceBoard["folders"]) {
+  const children = new Map<string, string[]>();
+  const info = new Map<
+    string,
+    { rank: number; archived: boolean; hidden: boolean }
+  >();
+  for (const [id, f] of Object.entries(folders)) {
+    if (!children.has(f.parent_id)) children.set(f.parent_id, []);
+    children.get(f.parent_id)!.push(id);
+  }
+  function visit(parent: string) {
+    const ids = children.get(parent) ?? [];
+    ids.sort(
+      (a, b) =>
+        compare(folders[a].sort_key, folders[b].sort_key) || compare(a, b),
+    );
+    for (const id of ids) {
+      if (!id) continue;
+      info.set(id, {
+        rank: info.size + 1,
+        archived: !!info.get(parent)?.archived || folders[id].archived,
+        hidden: !!info.get(parent)?.hidden || folders[id].hidden_from_next,
+      });
+      visit(id);
+    }
+  }
+  visit("");
+  return info;
+}
+
+export function deriveView(board: WorkspaceBoard, now = new Date()): BoardView {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: board.timezone || "UTC",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  // Compare ISO dates independently of the browser's locale separators and order.
+  const part = (type: "year" | "month" | "day") =>
+    parts.find((p) => p.type === type)!.value;
+  const today = [part("year"), part("month"), part("day")].join("-");
+  const { tasks, next_order } = board;
+  const ids = Object.keys(tasks);
+  const graph = index(board.edges, ids);
+  const order = topo(graph);
+  const folders = folderOrder(board.folders);
+  if (
+    order.length !== graph.size ||
+    graph.size !== ids.length ||
+    folders.size !== Object.keys(board.folders).length
+  ) {
+    throw new Error("invalid board");
+  }
+
+  const summary: BoardView["summary"] = Object.create(null);
+  for (const id of order) {
+    const t = tasks[id];
+    const { parents, children } = graph.get(id)!;
+    let step = 0;
+    let waiting_on = 0;
+    for (const p of parents) {
+      if (tasks[p].status === "open") waiting_on++;
+      step = Math.max(step, summary[p].steps.step);
+    }
+    if (parents.length || children.length) step++;
+    const not_started = t.start_date > today;
+    let status: TaskSummary["status"];
+    if (t.status !== "open") status = t.status;
+    else if (t.archived || folders.get(t.folder_id)?.archived)
+      status = "archived";
+    else if (t.paused) status = "paused";
+    else status = not_started || waiting_on ? "waiting" : "ready";
+    summary[id] = {
+      status,
+      not_started,
+      waiting_on,
+      unlocks: 0,
+      steps: { step, total: step },
+      effective_deadline: deadline(t),
+    };
+  }
+
+  const next_tasks: string[] = [];
+  for (const id of order.reverse()) {
+    const s = summary[id];
+    for (const child of graph.get(id)!.children) {
+      const c = summary[child];
+      s.steps.total = Math.max(
+        s.steps.total,
+        s.steps.step + 1 + c.steps.total - c.steps.step,
+      );
+      if (tasks[child].status !== "open") continue;
+      if (
+        tasks[id].status === "open" &&
+        c.status === "waiting" &&
+        !c.not_started &&
+        c.waiting_on === 1
+      )
+        s.unlocks++;
+      if (optional(c.effective_deadline) < optional(s.effective_deadline))
+        s.effective_deadline = c.effective_deadline;
+    }
+    if (s.status === "ready" && !folders.get(tasks[id].folder_id)?.hidden)
+      next_tasks.push(id);
+  }
+  const rank = (id: string) => folders.get(tasks[id].folder_id)?.rank ?? 0;
+  next_tasks.sort(
+    (a, b) =>
+      compare(
+        optional(summary[a].effective_deadline),
+        optional(summary[b].effective_deadline),
+      ) ||
+      compare(optional(next_order[a]), optional(next_order[b])) ||
+      rank(a) - rank(b) ||
+      compare(tasks[a].sort_key, tasks[b].sort_key) ||
+      compare(a, b),
+  );
+  return { summary, next_tasks };
+}
+
+export function folderOpenTasks(board: WorkspaceBoard, folderId: string) {
+  const { tasks } = board;
+  const open = (id: string) => tasks[id].status === "open";
+  const edges = board.edges.filter(
+    (e) => open(e.before_id) && open(e.after_id),
+  );
+  const graph = index(edges, Object.keys(tasks).filter(open));
+  function primary(t: WorkspaceTask) {
+    switch (board.folders[folderId]?.sort_mode) {
+      case "due":
+        return optional(deadline(t));
+      case "start":
+        return optional(t.start_date);
+      case "created":
+        return t.created_at;
+      default:
+        return t.sort_key;
+    }
+  }
+  function earlier(a: string, b: string) {
+    const x = primary(tasks[a]),
+      y = primary(tasks[b]);
+    return x === y ? a < b : x < y;
+  }
+  const external: string[] = [],
+    ready: string[] = [],
+    result: string[] = [];
+  const degree = new Map<string, number>();
+  function enqueue(id: string) {
+    if (tasks[id].folder_id === folderId) ready.push(id);
+    else external.push(id);
+  }
+  for (const [id, node] of graph) {
+    degree.set(id, node.parents.length);
+    if (!node.parents.length) enqueue(id);
+  }
+  // Drain external nodes before choosing the next local task, including after each unlock.
+  while (external.length || ready.length) {
+    let id: string;
+    if (external.length) id = external.pop()!;
+    else {
+      const best = ready.reduce(
+        (best, item, i) => (earlier(item, ready[best]) ? i : best),
+        0,
+      );
+      id = ready.splice(best, 1)[0];
+      result.push(id);
+    }
+    for (const child of graph.get(id)!.children) {
+      const remaining = degree.get(child)! - 1;
+      degree.set(child, remaining);
+      if (!remaining) enqueue(child);
+    }
+  }
+  return result;
+}
+
+export function sortKeyBetween(a: string, b: string) {
+  // The library accepts reversed bounds and unlimited lengths, unlike Go.
+  if (
+    (b && a >= b) ||
+    ![a, b].every((key) => /^[A-Za-z0-9]{0,64}$/.test(key))
+  ) {
+    throw new Error("invalid sort key bounds");
+  }
+  const key = generateKeyBetween(a || null, b || null);
+  if (key.length > 64) throw new Error("exhausted sort key");
+  return key;
+}
+
+export function sortKeyBefore(b: string) {
+  return sortKeyBetween("", b);
+}
+export function sortKeyAfter(a: string) {
+  return sortKeyBetween(a, "");
+}
