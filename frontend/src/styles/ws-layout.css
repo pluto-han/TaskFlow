@@ -438,3 +438,96 @@
   pointer-events: none;
   z-index: -1;
 }
+.tf-ws .ws-quick {
+  position: relative;
+  margin: 12px 0;
+}
+.tf-ws .ws-quick .ws-search {
+  border-radius: 25px;
+  padding: 3px 4px 3px 18px;
+}
+.tf-ws .ws-quick .badge,
+.tf-ws .ws-editor .badge[data-status="ready"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.tf-ws .ws-suggestions {
+  position: absolute;
+  inset: auto 0;
+  z-index: 4;
+  max-height: 30dvh;
+  overflow: auto;
+  display: grid;
+  box-shadow: var(--shadow-3);
+}
+.tf-ws .ws-editor {
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px 16px 0;
+}
+.tf-ws .ws-editor .ws-card {
+  padding: 12px;
+  margin: 16px 0;
+  overflow: auto;
+}
+.tf-ws .ws-editor .ws-card .group-title {
+  margin: 0;
+}
+.tf-ws .ws-editor .ws-circle::before {
+  width: 26px;
+  height: 26px;
+}
+.tf-ws .ws-editor .task-number {
+  white-space: nowrap;
+}
+.tf-ws .ws-editor .badge {
+  text-transform: capitalize;
+}
+.tf-ws .ws-editor input[type="date"] {
+  width: 150px;
+}
+.tf-ws .ws-editor input[type="checkbox"] {
+  width: auto;
+  height: auto;
+}
+.tf-ws .ws-editor :is(select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  background: var(--surface-container);
+  color: inherit;
+  border: none;
+  border-radius: var(--r-field);
+  padding: 8px;
+}
+.tf-ws .ws-editor textarea {
+  width: 100%;
+  resize: vertical;
+}
+.tf-ws .ws-editor footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bar-bg);
+  backdrop-filter: blur(16px);
+  padding: 10px 0;
+  margin-top: 24px;
+}
+@media (width < 768px) {
+  .tf-ws .ws-sheet .ws-editor {
+    height: auto;
+    max-height: calc(92dvh - 44px - env(safe-area-inset-bottom));
+  }
+  .tf-ws .ws-quick {
+    position: fixed;
+    inset: auto 12px calc(10px + var(--tab-height));
+    z-index: 3;
+    margin: 0;
+  }
+  .tf-ws .ws-main:has(.ws-quick) {
+    padding-bottom: calc(145px + var(--tab-height));
+  }
+  .tf-ws .ws-suggestions {
+    bottom: 100%;
+  }
+}

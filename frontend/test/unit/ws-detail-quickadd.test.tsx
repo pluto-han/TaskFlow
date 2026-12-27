@@ -1,0 +1,188 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { WorkspaceProvider } from "../../src/workspace/store";
+import { DetailPane } from "../../src/workspace/DetailPane";
+import { QuickAddBar } from "../../src/workspace/QuickAddBar";
+import { shortSyntax } from "../../src/workspace/shortSyntax";
+vi.mock("../../src/auth/AuthProvider", () => ({
+  useAuth: () => ({ authorize: (fn: CallableFunction) => fn({}) }),
+}));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+const options = ["Ship", "Ship v1.0", "Ship/Ops", "tomorrow"].map((path) => ({
+  id: path,
+  name: path.split("/").at(-1)!,
+  path,
+}));
+const today = "2026-12-27";
+it.each([
+  ["today", today],
+  ["tomorrow", "2026-12-28"],
+  ["tomorrow 3pm", "2026-12-28T15:00"],
+  ["next mon", "2026-12-28"],
+  ["in 3d", "2026-12-30"],
+  ["due:fri", "2027-01-01"],
+  ["due:tomorrow", "2026-12-28"],
+])("parses %s", (text, due) => {
+  expect(shortSyntax("Plan " + text, options, today)).toMatchObject({
+    title: "Plan",
+    due,
+  });
+});
+it.each(["Ship", "Ship v1.0", "Ship/Ops", "tomorrow"])(
+  "binds @%s only as a folder",
+  (name) => {
+    const result = shortSyntax(
+      "Plan @" + (name.includes(" ") ? '"' + name + '"' : name),
+      options,
+      today,
+    );
+    expect(result).toMatchObject({ title: "Plan", folderId: name, due: "" });
+  },
+);
+it("respects explicit priority and leaves dismissed tokens verbatim", () => {
+  const input = "Plan tomorrow @Ship due:2026-12-30 #tag";
+  const result = shortSyntax(input, options, today);
+  expect(result).toMatchObject({
+    title: "Plan tomorrow #tag",
+    due: "2026-12-30",
+    folderId: "Ship",
+  });
+  expect(result.tokens).toHaveLength(3);
+  expect(
+    shortSyntax(input, options, today, new Set(result.tokens.map((t) => t.id))),
+  ).toEqual({ title: input, due: "", folderId: "", tokens: [] });
+  expect(shortSyntax("Plan due:2026-02-31 today", options, today).due).toBe("");
+});
+const task = {
+  id: "a",
+  title: "Plan",
+  version: 3,
+  number: 8,
+  description: "**Ready** ~~done~~",
+  folder_id: "f",
+  sort_key: "a0",
+  status: "open",
+  due: "",
+  start_date: "",
+};
+const empty = {
+  tasks: {},
+  folders: {},
+  edges: [],
+  next_order: {},
+  timezone: "Pacific/Kiritimati",
+};
+async function setup() {
+  vi.stubGlobal("EventSource", undefined);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...empty,
+        seq: 0,
+        tasks: { a: task },
+        folders: { f: { id: "f", name: "Ship", parent_id: "" } },
+      }),
+    );
+  let seq = 0;
+  fetch.mockImplementation((_url, init) => {
+    const op = JSON.parse(init.body).ops[0];
+    const after =
+      op.type === "delete_task"
+        ? empty
+        : {
+            ...empty,
+            tasks: { [op.task.id]: { ...task, ...op.task, version: 4 + seq } },
+          };
+    return Promise.resolve(
+      Response.json({
+        seq: ++seq,
+        actor: "Claude Code",
+        effects: {
+          before: {
+            ...empty,
+            tasks: op.type === "create_task" ? {} : { a: task },
+          },
+          after,
+        },
+      }),
+    );
+  });
+  vi.stubGlobal("fetch", fetch);
+  const close = vi.fn();
+  render(
+    <WorkspaceProvider>
+      <QuickAddBar />
+      <DetailPane taskId="a" onClose={close} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  await screen.findByLabelText("Title");
+  return {
+    close,
+    fetch,
+    op: () => JSON.parse(fetch.mock.calls.at(-1)![1].body).ops[0],
+  };
+}
+it("autocompletes and submits after escaping a due chip", async () => {
+  const { op, fetch } = await setup();
+  const input = screen.getByLabelText("Quick add");
+  fireEvent.change(input, { target: { value: "Write @Sh" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ship" }));
+  expect(input).toHaveValue("Write @Ship ");
+  fireEvent.change(input, { target: { value: "Write @Ship due:fri #tag" } });
+  fireEvent.click(screen.getByLabelText("Dismiss due:fri"));
+  expect(input).toHaveValue("Write @Ship due:fri #tag");
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(op()).toMatchObject({
+    type: "create_task",
+    task: {
+      title: "Write due:fri #tag",
+      folder_id: "f",
+      due: "",
+      sort_key: "a1",
+    },
+  });
+  expect(input).toHaveValue("");
+});
+it("renders GFM, edits with the current version and displays attribution", async () => {
+  const { op } = await setup();
+  expect(screen.getByText("#8 · v3")).toBeVisible();
+  expect((await screen.findByText("done")).tagName).toBe("DEL");
+  const input = screen.getByLabelText("Title");
+  fireEvent.change(input, { target: { value: "Release" } });
+  fireEvent.blur(input);
+  expect(await screen.findByText("by Claude Code")).toBeVisible();
+  expect(op()).toMatchObject({
+    type: "update_task",
+    expected_version: 3,
+    task: { title: "Release" },
+  });
+  fireEvent.click(screen.getByText("Edit"));
+  const area = screen.getByLabelText("Description");
+  fireEvent.change(area, { target: { value: "**Approved**" } });
+  fireEvent.blur(area);
+  fireEvent.click(screen.getByText("Preview"));
+  expect((await screen.findByText("Approved")).tagName).toBe("STRONG");
+  expect(op().expected_version).toBe(4);
+});
+it("defers on the workspace calendar and only deletes on confirmation", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-27T18:00Z"));
+  const { fetch, op, close } = await setup();
+  fireEvent.click(screen.getByText("Tomorrow"));
+  await screen.findByText("by Claude Code");
+  expect(op()).toMatchObject({
+    expected_version: 3,
+    task: { start_date: "2026-12-29" },
+  });
+  fireEvent.click(screen.getByText("Delete"));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("Delete task"));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(op()).toEqual({ type: "delete_task", task: { id: "a" } });
+});
