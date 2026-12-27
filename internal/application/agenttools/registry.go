@@ -63,6 +63,7 @@ func New(service *app.Service) *Executor {
 		"dep_add":    e.write(dependencies(true)),
 		"dep_remove": e.write(dependencies(false)),
 		"undo":       e.undo,
+		"apply":      e.apply,
 		"log":        e.log,
 		"mkdir":      e.write(mkdir),
 		"add":        e.write(addTask),
@@ -143,7 +144,26 @@ func (e *Executor) Tools() []ToolMeta {
 		{"required": []string{"tasks"}, "not": object{"anyOf": []object{{"required": []string{"before"}}, {"required": []string{"after"}}}}},
 	}
 	add("dep_remove", "Remove a dependency.", KindWrite, object{"before": ref(), "after": ref()}, "before", "after")
-	add("apply", "Preview or atomically create a plan. Split large plans into batches.", KindWrite, object{"folders": object{"type": "array"}, "tasks": object{"type": "array"}, "edges": object{"type": "array"}, "dry_run": flag()})
+	items := func(properties object, required ...string) object {
+		return object{"type": "array", "items": object{"type": "object", "properties": properties, "required": required}}
+	}
+	planRef := func() object {
+		r := ref()
+		r["description"] = "Local task ref, #N, number or UUID"
+		return r
+	}
+	task := fields()
+	task["ref"] = object{"type": "string", "minLength": 1}
+	for _, key := range []string{"before", "after"} {
+		task[key] = object{"type": "array", "items": planRef()}
+	}
+	folder := object{"path": str(), "description": str(), "icon": str(), "color": str(), "sort_mode": object{"enum": []string{"manual", "due", "start", "created"}}}
+	add("apply", "Preview or atomically create a plan. Preview numbers are provisional. Split large plans into batches.", KindWrite, object{
+		"folders": items(folder, "path"),
+		"tasks":   items(task, "title"),
+		"edges":   items(object{"before": planRef(), "after": planRef()}, "before", "after"),
+		"dry_run": flag(),
+	})
 	add("undo", "Undo a mutation by sequence number.", KindWrite, object{"seq": object{"type": "integer", "minimum": 1}}, "seq")
 	targets("delete", "Delete tasks or entire folder subtrees. Undoable via undo.", KindDestructive, true)
 	return tools
