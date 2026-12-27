@@ -152,9 +152,11 @@ func SecurityWithClock(options SecurityOptions, now func() time.Time) gin.Handle
 				return
 			}
 		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
-		defer cancel()
-		c.Request = c.Request.WithContext(ctx)
+		if path != "/v1/sync" {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+			defer cancel()
+			c.Request = c.Request.WithContext(ctx)
+		}
 		// Bound decoded bodies, including unknown-length/chunked input.
 		limit := int64(64 * 1024)
 		if path == "/auth/login" || path == "/auth/browser/login" || path == "/auth/register" || path == "/auth/password/change" || path == "/auth/email/verification" || path == "/auth/email/verification/confirm" || path == "/auth/password/reset/request" || path == "/auth/password/reset/confirm" {

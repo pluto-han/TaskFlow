@@ -21,6 +21,7 @@ import (
 	applicationrecurrence "github.com/pluto-han/taskflow/internal/application/recurrence"
 	applicationsession "github.com/pluto-han/taskflow/internal/application/session"
 	applicationtask "github.com/pluto-han/taskflow/internal/application/task"
+	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
 	infracache "github.com/pluto-han/taskflow/internal/infra/cache"
 	infraconfig "github.com/pluto-han/taskflow/internal/infra/config"
 	infradatabase "github.com/pluto-han/taskflow/internal/infra/database"
@@ -36,6 +37,7 @@ import (
 	infrarecurrence "github.com/pluto-han/taskflow/internal/infra/persistence/recurrence"
 	infrasession "github.com/pluto-han/taskflow/internal/infra/persistence/session"
 	infratask "github.com/pluto-han/taskflow/internal/infra/persistence/task"
+	infraworkspace "github.com/pluto-han/taskflow/internal/infra/persistence/workspace"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
 	interfaceshttprouter "github.com/pluto-han/taskflow/internal/interfaces/http/router"
@@ -158,6 +160,7 @@ func main() {
 	mailWorker := applicationmail.New(inframail.New(pool), mailSender).WithObserver(metrics)
 	bindings := applicationintegration.New(infraintegration.New(pool), len(discordKey) > 0)
 	router := interfaceshttprouter.New(interfaceshttprouter.Dependencies{
+		Workspace:     applicationworkspace.New(infraworkspace.New(pool)),
 		Mail:          mailService,
 		Notifications: applicationnotification.New(infranotification.New(pool, "default"), nil),
 		Discord:       interfaceshttpdiscord.New(discordKey, discordApp, bindings, infradiscord.Verify),
@@ -177,22 +180,23 @@ func main() {
 		Logger:   slog.New(slog.NewJSONHandler(os.Stdout, nil)),
 	})
 
-	server := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    16 * 1024,
-	}
-
 	shutdownCtx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
 		syscall.SIGTERM,
 	)
 	defer stop()
+
+	server := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           router,
+		BaseContext:       func(net.Listener) context.Context { return shutdownCtx },
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
+	}
 
 	serverErrors := make(chan error, 2)
 	var metricsServer *http.Server

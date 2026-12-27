@@ -14,6 +14,7 @@ import (
 	applicationrecurrence "github.com/pluto-han/taskflow/internal/application/recurrence"
 	applicationsession "github.com/pluto-han/taskflow/internal/application/session"
 	applicationtask "github.com/pluto-han/taskflow/internal/application/task"
+	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
 	"github.com/pluto-han/taskflow/internal/httpapi"
 	interfaceshttpaccount "github.com/pluto-han/taskflow/internal/interfaces/http/account"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
@@ -24,9 +25,11 @@ import (
 	interfaceshttprecurrence "github.com/pluto-han/taskflow/internal/interfaces/http/recurrence"
 	interfaceshttpsession "github.com/pluto-han/taskflow/internal/interfaces/http/session"
 	interfaceshttptask "github.com/pluto-han/taskflow/internal/interfaces/http/task"
+	interfaceshttpworkspace "github.com/pluto-han/taskflow/internal/interfaces/http/workspace"
 )
 
 type Dependencies struct {
+	Workspace     *applicationworkspace.Service
 	Mail          *applicationaccount.CapabilityService
 	Notifications *applicationnotification.Service
 	Discord       *interfaceshttpdiscord.Handler
@@ -62,6 +65,9 @@ func New(d Dependencies) *gin.Engine {
 	sessions := RegisterSessions(router, d.Sessions, d.Security)
 	RegisterAccounts(router, d.Users)
 	authentication := sessions.RequireSession
+	if d.Workspace != nil {
+		interfaceshttpworkspace.Register(router, d.Workspace, authentication)
+	}
 	RegisterMails(router, d.Mail, authentication)
 	router.POST(interfaceshttpdiscord.Path, d.Discord.Handle)
 	RegisterIntegrations(router, d.Integrations, authentication)
