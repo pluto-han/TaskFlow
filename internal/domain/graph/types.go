@@ -1,0 +1,39 @@
+package domaingraph
+
+type Folder struct {
+	ID, ParentID, Name, Color, Icon, Description, SortMode, SortKey string
+	Archived, HiddenFromNext                                        bool
+	Version                                                         int64
+}
+
+type Task struct {
+	ID, FolderID, Title, Description, SortKey string
+	Status, StartDate, DueFrom, Due           string
+	Paused, Archived                          bool
+	Number, CreatedAt, Version                int64
+}
+
+func (t Task) Closed() bool { return t.Status == "done" || t.Status == "dropped" }
+
+type Steps struct{ Step, Total int }
+
+type Summary struct {
+	Status             string
+	WaitingOn, Unlocks int
+	NotStarted         bool
+	Steps              Steps
+	EffectiveDeadline  string
+}
+
+type Board struct {
+	Tasks     map[string]Task
+	Folders   map[string]Folder
+	Edges     []Edge
+	NextOrder map[string]string
+	Timezone  string
+}
+
+type View struct {
+	Summary   map[string]Summary
+	NextTasks []string
+}
