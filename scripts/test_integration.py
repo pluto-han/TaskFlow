@@ -30,7 +30,7 @@ SUITES = [
     ("TASKFLOW_CACHE_INVALIDATION_TEST_DATABASE_URL", 40, 17),
     ("TASKFLOW_BROWSER_SESSION_TEST_DATABASE_URL", 45, 17),
     ("TASKFLOW_ACCOUNT_TEST_DATABASE_URL", 47, 17),
-    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 18),
+    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 19),
 ]
 
 
@@ -75,7 +75,7 @@ def round_tests(number, output, browser=False):
             url = f"postgres://taskflow:{password}@127.0.0.1:{port}/{db}?sslmode=disable"
             run(["migrate", "-path", "migrations", "-database", url, "goto", str(9 if lesson in (29, 35) else 10 if lesson == 31 else 12 if lesson == 34 else 13 if lesson == 45 else 14 if lesson == 47 else version)], capture=True, env=env)
             if lesson == 48:
-                for target in (17, 18):
+                for target in (17, 18, 19, 18, 19):
                     run(["migrate", "-path", "migrations", "-database", url, "goto", str(target)], capture=True, env=env)
             def sql(query):
                 return run(["docker", "exec", "-i", name, "psql", "-X", "-U", "taskflow", "-d", db,
