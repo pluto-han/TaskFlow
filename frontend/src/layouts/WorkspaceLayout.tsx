@@ -183,6 +183,7 @@ export function WorkspaceLayout() {
             >
               Settings
             </Link>
+            <Link to="/next">DAG Workspace</Link>
           </nav>
           <div className="workspace-identity">
             <span title={user.email}>{user.email}</span>

@@ -12,7 +12,7 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
   await browserSession.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   const email = "browser-flow@example.com";
   const password = "a long browser integration passphrase";
-  await page.goto("/");
+  await page.goto("/tasks");
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await page.getByRole("link", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/register$/);

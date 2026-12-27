@@ -20,6 +20,7 @@ import { ProjectSettingsPage } from "./pages/ProjectSettingsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { WorkspaceLayout } from "./layouts/WorkspaceLayout";
+import { CalmWorkspacePage } from "./workspace/CalmWorkspacePage";
 
 const pageTitles: Record<string, string> = {
   "/login": "Sign in",
@@ -35,6 +36,11 @@ const pageTitles: Record<string, string> = {
   "/settings/account": "Account",
   "/settings/security": "Security",
   "/settings/integrations": "Integrations",
+  "/next": "Next",
+  "/folders": "Folders",
+  "/done": "Done",
+  "/agent": "Agent & MCP",
+  "/workspace/settings": "Workspace settings",
 };
 
 function SessionGate({ children }: { children: ReactNode }) {
@@ -99,7 +105,9 @@ export function App({
         ? pathname.endsWith("/settings")
           ? "Project settings"
           : "Tasks"
-        : "Page not found");
+        : pathname.startsWith("/folders/")
+          ? "Folders"
+          : "Page not found");
     document.title = `${title} · TaskFlow`;
   }, [pathname]);
   return (
@@ -143,7 +151,7 @@ export function App({
           }
         >
           <Route element={<PublicLayout />}>
-            <Route path="/" element={<Navigate to="/tasks" replace />} />
+            <Route path="/" element={<Navigate to="/next" replace />} />
             <Route path="/login" element={<AuthPage key="login" />} />
             <Route
               path="/register"
@@ -158,6 +166,14 @@ export function App({
                 />
               }
             />
+          </Route>
+          <Route element={<CalmWorkspacePage />}>
+            <Route path="/next" element={null} />
+            <Route path="/folders" element={null} />
+            <Route path="/folders/:folderId" element={null} />
+            <Route path="/done" element={null} />
+            <Route path="/agent" element={null} />
+            <Route path="/workspace/settings" element={null} />
           </Route>
           <Route element={<WorkspaceLayout />}>
             <Route path="/tasks" element={<WorkspacePage />} />

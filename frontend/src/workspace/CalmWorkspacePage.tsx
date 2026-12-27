@@ -1,0 +1,192 @@
+import { lazy, Suspense, useEffect, useRef } from "react";
+import {
+  Navigate,
+  useLocation,
+  useMatch,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
+import { useAuth } from "../auth/AuthProvider";
+import { loginTarget } from "../auth/navigation";
+import { AgentSettingsView } from "./AgentSettingsView";
+import { DetailPane } from "./DetailPane";
+import { DoneView } from "./DoneView";
+import { FolderListView } from "./FolderListView";
+import { NextView } from "./NextView";
+import { QuickAddBar } from "./QuickAddBar";
+import { Sidebar } from "./Sidebar";
+import { useWorkspace, WorkspaceProvider } from "./store";
+import { UndoSnackbar } from "./UndoSnackbar";
+import { WorkspaceSettingsView } from "./WorkspaceSettingsView";
+import { WorkspaceShell } from "./WorkspaceShell";
+import type { useWorkspaceTheme } from "./theme";
+
+const GraphView = lazy(() => import("./GraphView"));
+
+function typing(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+// Shell-owned controls are driven through their accessible buttons so the
+// shell stays the single owner of sidebar and drawer state.
+const find = <T extends HTMLElement>(selector: string) =>
+  document.querySelector<T>(`.tf-ws ${selector}`);
+
+function Workspace() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const folder = useMatch("/folders/:folderId");
+  const folderId = folder?.params.folderId ?? "";
+  const inFolders = pathname === "/folders" || !!folder;
+  const mode = params.get("view") === "graph" ? "graph" : "list";
+  const query = params.get("q") ?? "";
+  const taskId = params.get("task") ?? "";
+  const { undoToast, undo } = useWorkspace();
+
+  function update(key: string, value: string) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  }
+  const select = (id: string) => update("task", id);
+  const setMode = (view: "list" | "graph") =>
+    update("view", view === "graph" ? "graph" : "");
+  function search(q: string) {
+    if (pathname === "/next") update("q", q);
+    else navigate(q ? `/next?q=${encodeURIComponent(q)}` : "/next");
+  }
+
+  const keys = useRef({ inFolders, setMode, undoToast, undo, update });
+  useEffect(() => {
+    keys.current = { inFolders, setMode, undoToast, undo, update };
+  });
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const k = keys.current;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod && !e.altKey && key === "k") {
+        e.preventDefault();
+        const input = find<HTMLInputElement>('input[type="search"]');
+        if (input) return input.focus();
+        find<HTMLButtonElement>(".ws-open")?.click();
+        requestAnimationFrame(() =>
+          find<HTMLInputElement>('input[type="search"]')?.focus(),
+        );
+        return;
+      }
+      if (e.key === "Escape") {
+        const target = e.target as HTMLElement | null;
+        if (target?.matches?.('.tf-ws input[type="search"]')) {
+          // Clear search before the shell closes the detail pane.
+          e.preventDefault();
+          k.update("q", "");
+          target.blur();
+        }
+        return;
+      }
+      if (typing(e.target) || e.altKey || e.defaultPrevented) return;
+      if (mod && key === "z" && !e.shiftKey) {
+        if (!k.undoToast) return;
+        e.preventDefault();
+        void k.undo(k.undoToast.seq);
+        return;
+      }
+      // Single-key shortcuts never act behind an open dialog or sheet.
+      if (mod || e.shiftKey || document.querySelector("dialog[open]")) return;
+      if (key === "n") {
+        const input = find<HTMLInputElement>('input[aria-label="Quick add"]');
+        if (input) {
+          e.preventDefault();
+          input.focus();
+        }
+      } else if ((key === "l" || key === "g") && k.inFolders) {
+        k.setMode(key === "g" ? "graph" : "list");
+      } else if (e.key === "[" && window.innerWidth >= 768) {
+        (
+          find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
+          find<HTMLButtonElement>(".ws-open")
+        )?.click();
+      }
+    }
+    // Capture so Escape in search is handled before the shell's listener.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  function view(theme: ReturnType<typeof useWorkspaceTheme>) {
+    if (pathname === "/done") return <DoneView onSelect={select} />;
+    if (pathname === "/agent") return <AgentSettingsView />;
+    if (pathname === "/workspace/settings")
+      return <WorkspaceSettingsView theme={theme} />;
+    if (inFolders)
+      return (
+        <>
+          <QuickAddBar folderId={folderId} />
+          {mode === "graph" ? (
+            <Suspense fallback={<p role="status">Loading graph…</p>}>
+              <GraphView
+                folderId={folderId}
+                onSelect={select}
+                onViewChange={setMode}
+              />
+            </Suspense>
+          ) : (
+            <FolderListView
+              folderId={folderId}
+              onSelect={select}
+              onViewChange={setMode}
+            />
+          )}
+        </>
+      );
+    return (
+      <>
+        <QuickAddBar />
+        <NextView onSelect={select} query={query} />
+      </>
+    );
+  }
+
+  return (
+    <WorkspaceShell
+      sidebar={(collapse) => (
+        <Sidebar onCollapse={collapse} onSearch={search} query={query} />
+      )}
+      detail={
+        taskId ? (
+          <DetailPane
+            taskId={taskId}
+            onClose={() => select("")}
+            onSelect={select}
+          />
+        ) : undefined
+      }
+      onCloseDetail={() => select("")}
+      snackbar={<UndoSnackbar />}
+    >
+      {view}
+    </WorkspaceShell>
+  );
+}
+
+export function CalmWorkspacePage() {
+  const { user } = useAuth();
+  const { pathname, search } = useLocation();
+  if (!user) return <Navigate to={loginTarget(pathname + search)} replace />;
+  return (
+    <WorkspaceProvider>
+      <Workspace />
+    </WorkspaceProvider>
+  );
+}
