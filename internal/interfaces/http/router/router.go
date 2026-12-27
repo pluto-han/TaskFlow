@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
+	applicationagenttools "github.com/pluto-han/taskflow/internal/application/agenttools"
 	applicationintegration "github.com/pluto-han/taskflow/internal/application/integration"
 	applicationnotification "github.com/pluto-han/taskflow/internal/application/notification"
 	applicationproject "github.com/pluto-han/taskflow/internal/application/project"
@@ -17,6 +18,7 @@ import (
 	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
 	"github.com/pluto-han/taskflow/internal/httpapi"
 	interfaceshttpaccount "github.com/pluto-han/taskflow/internal/interfaces/http/account"
+	interfaceshttpagent "github.com/pluto-han/taskflow/internal/interfaces/http/agent"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpintegration "github.com/pluto-han/taskflow/internal/interfaces/http/integration"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
@@ -68,6 +70,8 @@ func New(d Dependencies) *gin.Engine {
 	if d.Workspace != nil {
 		notifier := interfaceshttpworkspace.NewNotifier()
 		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier)
+		agentTools := applicationagenttools.New(d.Workspace)
+		interfaceshttpagent.Register(router, d.Workspace, agentTools, authentication, notifier, d.Security.PublicOrigin)
 	}
 	RegisterMails(router, d.Mail, authentication)
 	router.POST(interfaceshttpdiscord.Path, d.Discord.Handle)
