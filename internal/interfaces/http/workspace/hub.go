@@ -10,16 +10,22 @@ import (
 	"github.com/pluto-han/taskflow/internal/httpapi"
 )
 
-type hub struct {
+// Notifier broadcasts wake events to local workspace sync subscribers.
+type Notifier struct {
 	mu    sync.Mutex
 	users map[string]map[chan int64]bool
 }
 
-func (h *hub) subscribe(user string) chan int64 {
+func NewNotifier() *Notifier { return &Notifier{} }
+
+func (h *Notifier) subscribe(user string) chan int64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.users[user]) >= 5 {
 		return nil
+	}
+	if h.users == nil {
+		h.users = make(map[string]map[chan int64]bool)
 	}
 	if h.users[user] == nil {
 		h.users[user] = map[chan int64]bool{}
@@ -29,7 +35,7 @@ func (h *hub) subscribe(user string) chan int64 {
 	return ch
 }
 
-func (h *hub) unsubscribe(user string, ch chan int64) {
+func (h *Notifier) unsubscribe(user string, ch chan int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.users[user], ch)
@@ -38,7 +44,10 @@ func (h *hub) unsubscribe(user string, ch chan int64) {
 	}
 }
 
-func (h *hub) wake(user string, seq int64) {
+func (h *Notifier) Wake(user string, seq int64) {
+	if h == nil {
+		return
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for ch := range h.users[user] {
@@ -53,12 +62,12 @@ func (h *hub) wake(user string, seq int64) {
 
 func (h *Handler) sync(c *gin.Context) {
 	u := user(c)
-	ch := h.hub.subscribe(u)
+	ch := h.notifier.subscribe(u)
 	if ch == nil {
 		httpapi.WriteError(c, 429, "RATE_LIMITED", "Too many sync connections")
 		return
 	}
-	defer h.hub.unsubscribe(u, ch)
+	defer h.notifier.unsubscribe(u, ch)
 	ctl := http.NewResponseController(c.Writer)
 	if err := ctl.SetWriteDeadline(time.Time{}); err != nil {
 		httpapi.InternalError(c)

@@ -16,12 +16,15 @@ import (
 )
 
 type Handler struct {
-	service *app.Service
-	hub     hub
+	service  *app.Service
+	notifier *Notifier
 }
 
-func Register(router *gin.Engine, service *app.Service, sessionAuth gin.HandlerFunc) {
-	h := &Handler{service: service, hub: hub{users: make(map[string]map[chan int64]bool)}}
+func Register(router *gin.Engine, service *app.Service, sessionAuth gin.HandlerFunc, notifier *Notifier) {
+	if notifier == nil {
+		notifier = NewNotifier()
+	}
+	h := &Handler{service: service, notifier: notifier}
 	group := router.Group("/v1", h.authenticate(sessionAuth))
 	group.GET("/snapshot", h.snapshot)
 	group.GET("/changes", h.changes)
@@ -200,7 +203,7 @@ func (h *Handler) mutate(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	h.hub.wake(u, b.Seq)
+	h.notifier.Wake(u, b.Seq)
 	c.JSON(200, batchDTO(b))
 }
 

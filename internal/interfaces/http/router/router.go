@@ -66,7 +66,8 @@ func New(d Dependencies) *gin.Engine {
 	RegisterAccounts(router, d.Users)
 	authentication := sessions.RequireSession
 	if d.Workspace != nil {
-		interfaceshttpworkspace.Register(router, d.Workspace, authentication)
+		notifier := interfaceshttpworkspace.NewNotifier()
+		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier)
 	}
 	RegisterMails(router, d.Mail, authentication)
 	router.POST(interfaceshttpdiscord.Path, d.Discord.Handle)

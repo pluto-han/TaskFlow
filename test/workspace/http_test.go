@@ -14,8 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	app "github.com/pluto-han/taskflow/internal/application/workspace"
 	router "github.com/pluto-han/taskflow/internal/interfaces/http/router"
+	workspace "github.com/pluto-han/taskflow/internal/interfaces/http/workspace"
 )
 
 func api(s *app.Service) http.Handler {
@@ -165,4 +167,41 @@ func TestSync(t *testing.T) {
 		}
 	}
 	t.Fatal("stream ended before wake", lines.Err())
+}
+
+func TestSyncExternalWake(t *testing.T) {
+	s := app.New(new(stub))
+	_, secret, err := s.CreateToken(t.Context(), "user", "sync", "read", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notifier := workspace.NewNotifier()
+	engine := gin.New()
+	workspace.Register(engine, s, nil, notifier)
+	srv := httptest.NewServer(engine)
+	defer srv.Close()
+	req, err := http.NewRequestWithContext(t.Context(), "GET", srv.URL+"/v1/sync", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+secret)
+	client := http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	lines := bufio.NewScanner(resp.Body)
+	expect := func(want string) {
+		t.Helper()
+		if !lines.Scan() || lines.Text() != want {
+			t.Fatalf("want %q, got %q: %v", want, lines.Text(), lines.Err())
+		}
+	}
+	expect(": ping")
+	expect("")
+	notifier.Wake("user", 42)
+	expect("event: wake")
+	expect(`data: {"seq":42}`)
+	expect("")
 }
