@@ -1,0 +1,295 @@
+package infraworkspace
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	g "github.com/pluto-han/taskflow/internal/domain/graph"
+	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+)
+
+type Repository struct{ pool *pgxpool.Pool }
+
+func New(pool *pgxpool.Pool) *Repository { return &Repository{pool} }
+
+var readOptions = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
+func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
+	b := g.Board{Folders: map[string]g.Folder{}, Tasks: map[string]g.Task{}, NextOrder: map[string]string{}}
+	rows, err := tx.Query(ctx, `SELECT id::text,coalesce(parent_id::text,''),name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,version FROM folders WHERE owner_id=$1`, user)
+	if err != nil {
+		return b, err
+	}
+	folders, err := pgx.CollectRows(rows, pgx.RowToStructByPos[g.Folder])
+	if err != nil {
+		return b, err
+	}
+	for _, f := range folders {
+		b.Folders[f.ID] = f
+	}
+	rows, err = tx.Query(ctx, `SELECT id::text,coalesce(folder_id::text,''),title,description,sort_key,status,start_date,due_from,due,paused,archived,number,created_at,version FROM workspace_tasks WHERE owner_id=$1`, user)
+	if err != nil {
+		return b, err
+	}
+	tasks, err := pgx.CollectRows(rows, pgx.RowToStructByPos[g.Task])
+	if err != nil {
+		return b, err
+	}
+	for _, t := range tasks {
+		b.Tasks[t.ID] = t
+	}
+	rows, err = tx.Query(ctx, `SELECT before_id::text,after_id::text FROM task_dependencies WHERE owner_id=$1 ORDER BY before_id,after_id`, user)
+	if err != nil {
+		return b, err
+	}
+	b.Edges, err = pgx.CollectRows(rows, pgx.RowToStructByPos[g.Edge])
+	if err != nil {
+		return b, err
+	}
+	rows, err = tx.Query(ctx, `SELECT task_id::text,sort_key FROM next_order WHERE owner_id=$1`, user)
+	if err != nil {
+		return b, err
+	}
+	var id, key string
+	_, err = pgx.ForEachRow(rows, []any{&id, &key}, func() error { b.NextOrder[id] = key; return nil })
+	if err != nil {
+		return b, err
+	}
+	err = tx.QueryRow(ctx, `SELECT coalesce((SELECT timezone FROM user_prefs WHERE user_id=$1),'UTC')`, user).Scan(&b.Timezone)
+	return b, err
+}
+
+func (r *Repository) LoadSnapshot(ctx context.Context, user string) (w.Snapshot, error) {
+	var s w.Snapshot
+	tx, err := r.pool.BeginTx(ctx, readOptions)
+	if err != nil {
+		return s, err
+	}
+	defer tx.Rollback(ctx)
+	if err = tx.QueryRow(ctx, "SELECT seq FROM workspace_sync_clock WHERE id=1").Scan(&s.Seq); err != nil {
+		return s, err
+	}
+	s.Board, err = load(ctx, tx, user)
+	if err != nil {
+		return s, err
+	}
+	return s, tx.Commit(ctx)
+}
+
+func scanBatch(row pgx.CollectableRow) (w.Batch, error) {
+	var b w.Batch
+	err := row.Scan(&b.ID, &b.Seq, &b.UndoOfSeq, &b.CreatedAt, &b.Effects)
+	return b, err
+}
+
+func (r *Repository) LoadChanges(ctx context.Context, user string, since int64, limit int) (int64, []w.Batch, bool, error) {
+	tx, err := r.pool.BeginTx(ctx, readOptions)
+	if err != nil {
+		return 0, nil, false, err
+	}
+	defer tx.Rollback(ctx)
+	var latest, pruned int64
+	err = tx.QueryRow(ctx, `SELECT seq,pruned_seq FROM workspace_sync_clock CROSS JOIN users u WHERE workspace_sync_clock.id=1 AND u.id=$1`, user).Scan(&latest, &pruned)
+	if err != nil {
+		return 0, nil, false, err
+	}
+	if since < pruned || since > latest {
+		return latest, nil, false, w.ErrResyncRequired
+	}
+	rows, err := tx.Query(ctx, `SELECT m.id::text,d.seq,coalesce(m.undo_of_seq,0),m.created_at,d.effects FROM deliveries d JOIN mutations m USING(seq)
+ WHERE d.user_id=$1 AND d.seq>$2 ORDER BY d.seq LIMIT $3`, user, since, limit+1)
+	if err != nil {
+		return 0, nil, false, err
+	}
+	batches, err := pgx.CollectRows(rows, scanBatch)
+	if err != nil {
+		return 0, nil, false, err
+	}
+	return latest, batches[:min(limit, len(batches))], len(batches) > limit, tx.Commit(ctx)
+}
+
+func (r *Repository) History(ctx context.Context, user string, limit int) ([]w.Batch, error) {
+	rows, err := r.pool.Query(ctx, `SELECT id::text,seq,coalesce(undo_of_seq,0),created_at,effects FROM mutations WHERE owner_id=$1 AND effects IS NOT NULL AND created_at >= $2 ORDER BY seq DESC LIMIT $3`, user, time.Now().Add(-retention).UnixMilli(), limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanBatch)
+}
+
+const retention = 90 * 24 * time.Hour
+
+// Prune under the same owner lock as writes, retaining the durable deduplication key.
+func prune(ctx context.Context, tx pgx.Tx, user string, cutoff int64) error {
+	_, err := tx.Exec(ctx, `WITH expired AS (
+ UPDATE mutations SET ops=NULL,effects=NULL WHERE owner_id=$1 AND ops IS NOT NULL AND created_at<$2 RETURNING seq
+ ), removed AS (
+ DELETE FROM deliveries WHERE user_id=$1 AND seq IN (SELECT seq FROM expired) RETURNING seq
+ )
+ UPDATE users SET pruned_seq=greatest(pruned_seq,(SELECT max(seq) FROM expired))
+ WHERE id=$1 AND EXISTS(SELECT FROM expired)`, user, cutoff)
+	return err
+}
+
+func (r *Repository) Apply(ctx context.Context, user string, req w.Request, hash []byte) (w.Batch, error) {
+	b, err := r.apply(ctx, user, req, hash)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if req.UndoOfSeq != 0 {
+			return w.Batch{}, w.ErrUndoConflict
+		}
+		return w.Batch{}, w.ErrConflict
+	}
+	return b, err
+}
+
+func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash []byte) (w.Batch, error) {
+	var b w.Batch
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return b, err
+	}
+	defer tx.Rollback(ctx)
+	// READ COMMITTED gives the statement after the lock a fresh snapshot.
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(18001,hashtext($1::uuid::text))`, user); err != nil {
+		return b, err
+	}
+	now := time.Now()
+	if err = prune(ctx, tx, user, now.Add(-retention).UnixMilli()); err != nil {
+		return b, err
+	}
+	var previous, raw []byte
+	b.ID = req.ID
+	err = tx.QueryRow(ctx, `SELECT seq,coalesce(undo_of_seq,0),created_at,request_hash,effects FROM mutations WHERE owner_id=$1 AND id=$2`, user, req.ID).Scan(&b.Seq, &b.UndoOfSeq, &b.CreatedAt, &previous, &raw)
+	if err == nil {
+		if !bytes.Equal(previous, hash) {
+			return w.Batch{}, w.ErrIdempotencyConflict
+		}
+		if raw != nil {
+			if err = json.Unmarshal(raw, &b.Effects); err != nil {
+				return b, err
+			}
+		}
+		return b, tx.Commit(ctx)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return b, err
+	}
+	var inverse *w.Effects
+	if req.UndoOfSeq != 0 {
+		err = tx.QueryRow(ctx, `SELECT effects FROM mutations WHERE owner_id=$1 AND seq=$2 AND effects IS NOT NULL`, user, req.UndoOfSeq).Scan(&inverse)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return b, w.ErrUndoConflict
+		}
+		if err != nil {
+			return b, err
+		}
+	}
+	board, err := load(ctx, tx, user)
+	if err != nil {
+		return b, err
+	}
+	b.CreatedAt = now.UnixMilli()
+	b.UndoOfSeq = req.UndoOfSeq
+	b.Effects, err = w.Plan(board, req.Ops, inverse, b.CreatedAt, func() (int64, error) {
+		var n int64
+		err := tx.QueryRow(ctx, `UPDATE users SET next_task_number = next_task_number + 1 WHERE id = $1 RETURNING next_task_number - 1`, user).Scan(&n)
+		return n, err
+	})
+	if err != nil {
+		return b, err
+	}
+	if err = save(ctx, tx, user, b); err != nil {
+		return b, err
+	}
+	effects, err := json.Marshal(b.Effects)
+	if err != nil {
+		return b, err
+	}
+	ops, err := json.Marshal(req.Ops)
+	if err != nil {
+		return b, err
+	}
+	// Hold the global row lock only through the two log inserts and commit.
+	err = tx.QueryRow(ctx, `UPDATE workspace_sync_clock SET seq = seq + 1 WHERE id = 1 RETURNING seq`).Scan(&b.Seq)
+	if err != nil {
+		return b, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO mutations(seq,id,owner_id,request_hash,undo_of_seq,ops,effects,created_at) VALUES($1,$2,$3,$4,nullif($5::bigint,0),$6,$7,$8)`, b.Seq, b.ID, user, hash, b.UndoOfSeq, ops, effects, b.CreatedAt)
+	if err != nil {
+		return b, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO deliveries(user_id,seq,effects) VALUES($1,$2,$3)`, user, b.Seq, effects)
+	if err != nil {
+		return b, err
+	}
+	return b, tx.Commit(ctx)
+}
+
+func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
+	p, a := b.Effects.Before, b.Effects.After
+	batch := new(pgx.Batch)
+	// Move surviving rows out of deleted subtrees before any cascades run.
+	for _, f := range a.Folders {
+		batch.Queue(`INSERT INTO folders AS f(owner_id,id,parent_id,name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,version)
+ VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+ ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,name=excluded.name,color=excluded.color,icon=excluded.icon,
+ description=excluded.description,sort_mode=excluded.sort_mode,sort_key=excluded.sort_key,archived=excluded.archived,
+ hidden_from_next=excluded.hidden_from_next,version=excluded.version WHERE f.owner_id=excluded.owner_id`,
+			user, f.ID, f.ParentID, f.Name, f.Color, f.Icon, f.Description, f.SortMode, f.SortKey, f.Archived, f.HiddenFromNext, f.Version)
+	}
+	for _, t := range a.Tasks {
+		batch.Queue(`INSERT INTO workspace_tasks AS t(owner_id,id,folder_id,title,description,sort_key,status,start_date,due_from,due,paused,archived,number,created_at,version)
+ VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+ ON CONFLICT(id) DO UPDATE SET folder_id=excluded.folder_id,title=excluded.title,description=excluded.description,
+ sort_key=excluded.sort_key,status=excluded.status,start_date=excluded.start_date,due_from=excluded.due_from,due=excluded.due,
+ paused=excluded.paused,archived=excluded.archived,number=excluded.number,created_at=excluded.created_at,version=excluded.version
+ WHERE t.owner_id=excluded.owner_id`,
+			user, t.ID, t.FolderID, t.Title, t.Description, t.SortKey, t.Status, t.StartDate, t.DueFrom, t.Due, t.Paused, t.Archived, t.Number, t.CreatedAt, t.Version)
+	}
+	upserts := batch.Len()
+	for _, e := range p.Edges {
+		batch.Queue("DELETE FROM task_dependencies WHERE owner_id=$1 AND before_id=$2 AND after_id=$3", user, e.BeforeID, e.AfterID)
+	}
+	for _, e := range a.Edges {
+		batch.Queue("INSERT INTO task_dependencies(owner_id,before_id,after_id) VALUES($1,$2,$3)", user, e.BeforeID, e.AfterID)
+	}
+	for id := range p.NextOrder {
+		batch.Queue("DELETE FROM next_order WHERE owner_id=$1 AND task_id=$2", user, id)
+	}
+	for id, key := range a.NextOrder {
+		batch.Queue("INSERT INTO next_order(owner_id,task_id,sort_key) VALUES($1,$2,$3)", user, id, key)
+	}
+	for id := range p.Tasks {
+		if _, ok := a.Tasks[id]; !ok {
+			batch.Queue("DELETE FROM workspace_tasks WHERE owner_id=$1 AND id=$2", user, id)
+		}
+	}
+	for id := range p.Folders {
+		if _, ok := a.Folders[id]; !ok {
+			batch.Queue("DELETE FROM folders WHERE owner_id=$1 AND id=$2", user, id)
+		}
+	}
+	if a.Timezone != "" {
+		batch.Queue(`INSERT INTO user_prefs(user_id,timezone,updated_at) VALUES($1,$2,$3)
+ ON CONFLICT(user_id) DO UPDATE SET timezone=excluded.timezone,updated_at=excluded.updated_at`, user, a.Timezone, b.CreatedAt)
+	}
+	batch.Queue("SET CONSTRAINTS ALL IMMEDIATE")
+	results := tx.SendBatch(ctx, batch)
+	defer results.Close()
+	for range upserts {
+		tag, err := results.Exec()
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return w.ErrConflict
+		}
+	}
+	return results.Close()
+}
