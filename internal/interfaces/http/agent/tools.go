@@ -79,7 +79,7 @@ func (h *Handler) authenticate(sessionAuth gin.HandlerFunc, bearerOnly bool) gin
 		tok, err := h.workspace.AuthenticateIdentity(c.Request.Context(), fields[1])
 		if err != nil {
 			c.Abort()
-			if bearerOnly || errors.Is(err, w.ErrUnauthorized) {
+			if errors.Is(err, w.ErrUnauthorized) {
 				httpapi.WriteError(c, 401, "UNAUTHORIZED", "invalid token")
 			} else {
 				httpapi.InternalError(c)

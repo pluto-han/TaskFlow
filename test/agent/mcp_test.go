@@ -1,10 +1,16 @@
 package agent_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	a "github.com/pluto-han/taskflow/internal/application/agenttools"
+	app "github.com/pluto-han/taskflow/internal/application/workspace"
+	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+	agent "github.com/pluto-han/taskflow/internal/interfaces/http/agent"
 	session "github.com/pluto-han/taskflow/internal/interfaces/http/session"
 )
 
@@ -101,5 +107,21 @@ func TestMCPBoundaries(t *testing.T) {
 	check(`{"jsonrpc":"2.0","id":7,"method":"missing"}`, -32601, float64(7))
 	for _, params := range []string{"null", "[]", "{}", `{"name":1}`, `{"name":"unknown"}`, `{"name":"next","arguments":[]}`} {
 		check(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":`+params+`}`, -32602, float64(7))
+	}
+}
+
+type failingAuthStore struct{ *store }
+
+func (failingAuthStore) AuthenticateToken(context.Context, []byte, int64) (w.Token, error) {
+	return w.Token{}, errors.New("db unavailable")
+}
+
+func TestMCPInternalAuthError(t *testing.T) {
+	r := gin.New()
+	ws := app.New(failingAuthStore{newStore()})
+	agent.New(ws, a.New(ws), &wakeSpy{}, "").RegisterMCP(r)
+	body := send(t, r, "POST", "/mcp", "tf_read", "", `{"jsonrpc":"2.0","id":1,"method":"ping"}`, 500)
+	if decoded(t, body)["error"].(object)["code"] != "INTERNAL_ERROR" {
+		t.Fatal(body)
 	}
 }
