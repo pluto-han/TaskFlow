@@ -1,0 +1,226 @@
+.tf-ws {
+  color-scheme: light;
+  --primary: #1b6b51;
+  --on-primary: #ffffff;
+  --primary-container: #a6f2d1;
+  --on-primary-container: #002116;
+  --secondary-container: #cee9db;
+  --on-secondary-container: #082016;
+  --surface: #f5fbf6;
+  --group-bg: #ffffff;
+  --surface-low: #eff5f0;
+  --surface-container: #e9efea;
+  --surface-high: #e4eae5;
+  --surface-highest: #dee4df;
+  --on-surface: #171d1a;
+  --on-surface-variant: #404944;
+  --on-surface-faint: #636b66;
+  --outline: #707973;
+  --outline-variant: #bfc9c2;
+  --rail: #bfc9c2;
+  --error: #ba1a1a;
+  --error-container: #ffdad6;
+  --warn: #8a5100;
+  --on-warn: #ffffff;
+  --inverse-surface: #2c322e;
+  --inverse-on-surface: #ecf2ed;
+  --inverse-primary: #8bd6b6;
+  --bar-bg: rgba(245, 251, 246, 0.8);
+  --press: rgba(23, 29, 26, 0.06);
+  --seg-on: #ffffff;
+  --accent: var(--primary);
+  --shadow-1:
+    0 1px 2px rgba(23, 29, 26, 0.08), 0 1px 3px rgba(23, 29, 26, 0.06);
+  --shadow-3: 0 4px 8px rgba(23, 29, 26, 0.1), 0 2px 3px rgba(23, 29, 26, 0.08);
+}
+
+:root[data-accent="lime"] .tf-ws {
+  --primary: #586420;
+  --primary-container: #dcea97;
+  --secondary-container: #e2e5c2;
+  --surface: #fbfaed;
+}
+
+:root[data-accent="cyan"] .tf-ws {
+  --primary: #006874;
+  --primary-container: #9eeffd;
+  --secondary-container: #cde7ec;
+  --surface: #f5fafb;
+}
+
+:root[data-accent="blue"] .tf-ws {
+  --primary: #3d5f90;
+  --primary-container: #d5e3ff;
+  --secondary-container: #d9e3f8;
+  --surface: #f9f9ff;
+}
+
+:root[data-accent="indigo"] .tf-ws {
+  --primary: #585992;
+  --primary-container: #e1dfff;
+  --secondary-container: #e2e0f9;
+  --surface: #fcf8ff;
+}
+
+:root[data-accent="purple"] .tf-ws {
+  --primary: #6e528a;
+  --primary-container: #f0dbff;
+  --secondary-container: #edddf6;
+  --surface: #fff7fe;
+}
+
+:root[data-accent="pink"] .tf-ws {
+  --primary: #884b6b;
+  --primary-container: #ffd8e8;
+  --secondary-container: #fdd9e8;
+  --surface: #fff8f8;
+}
+
+:root[data-accent="gray"] .tf-ws {
+  --primary: #5e5e5e;
+  --primary-container: #e2e2e2;
+  --secondary-container: #e2e2e2;
+  --surface: #f9f9f9;
+}
+
+:root[data-scheme="dark"] .tf-ws {
+  color-scheme: dark;
+  --primary: #8bd6b6;
+  --on-primary: #003827;
+  --primary-container: #00513b;
+  --on-primary-container: #a6f2d1;
+  --secondary-container: #334b40;
+  --on-secondary-container: #cee9db;
+  --surface: #0f1512;
+  --group-bg: #1b211e;
+  --surface-low: #171d1a;
+  --surface-container: #222825;
+  --surface-high: #2a302d;
+  --surface-highest: #343a37;
+  --on-surface: #dee4df;
+  --on-surface-variant: #bfc9c2;
+  --on-surface-faint: #969f99;
+  --outline: #89938d;
+  --outline-variant: #3f4944;
+  --rail: #56605a;
+  --error: #ffb4ab;
+  --error-container: #93000a;
+  --warn: #ffb870;
+  --on-warn: #4a2800;
+  --inverse-surface: #dee4df;
+  --inverse-on-surface: #2c322e;
+  --inverse-primary: #1b6b51;
+  --bar-bg: rgba(15, 21, 18, 0.78);
+  --press: rgba(222, 228, 223, 0.08);
+  --seg-on: #3a413d;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-scheme="dark"][data-accent="lime"] .tf-ws {
+  --primary: #c0ce7e;
+  --primary-container: #414b08;
+  --secondary-container: #45492f;
+  --surface: #13140d;
+}
+
+:root[data-scheme="dark"][data-accent="cyan"] .tf-ws {
+  --primary: #82d3e1;
+  --primary-container: #004f58;
+  --secondary-container: #334b4f;
+  --surface: #0e1415;
+}
+
+:root[data-scheme="dark"][data-accent="blue"] .tf-ws {
+  --primary: #a6c8ff;
+  --primary-container: #234776;
+  --secondary-container: #3d4758;
+  --surface: #111318;
+}
+
+:root[data-scheme="dark"][data-accent="indigo"] .tf-ws {
+  --primary: #c1c1ff;
+  --primary-container: #404178;
+  --secondary-container: #454559;
+  --surface: #131318;
+}
+
+:root[data-scheme="dark"][data-accent="purple"] .tf-ws {
+  --primary: #dab9f9;
+  --primary-container: #553b71;
+  --secondary-container: #4d4357;
+  --surface: #151218;
+}
+
+:root[data-scheme="dark"][data-accent="pink"] .tf-ws {
+  --primary: #fcb0d5;
+  --primary-container: #6c3353;
+  --secondary-container: #58404b;
+  --surface: #181114;
+}
+
+:root[data-scheme="dark"][data-accent="gray"] .tf-ws {
+  --primary: #c6c6c6;
+  --primary-container: #474747;
+  --secondary-container: #474747;
+  --surface: #131313;
+}
+
+.tf-ws {
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI",
+    Roboto, "Noto Sans", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --r-card: 14px;
+  --r-btn: 20px;
+  --r-field: 12px;
+  --r-capsule: 25px;
+  --r-modal: 28px;
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-move: cubic-bezier(0.2, 0, 0, 1);
+  --in-panel: 0s;
+  --out-panel: 0s;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: 400 15px/1.4 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tf-ws {
+    --in-panel: 0.28s;
+    --out-panel: 0.16s;
+  }
+}
+
+.tf-ws .main-title {
+  font: 700 28px/1.2 var(--font);
+  letter-spacing: -0.02em;
+}
+.tf-ws .large-title {
+  font: 700 clamp(28px, 8vw, 32px)/1.2 var(--font);
+}
+.tf-ws .d-title {
+  font: 600 22px/1.3 var(--font);
+}
+.tf-ws :is(button, .sidebar-item, .segment) {
+  font: 500 14px/1.35 var(--font);
+}
+.tf-ws :is(.group-title, .meta, .badge) {
+  font: 500 13px/1.3 var(--font);
+}
+.tf-ws :is(code, .task-number) {
+  font-family: var(--mono);
+}
+.tf-ws :is(time, .count, .task-number) {
+  font-variant-numeric: tabular-nums;
+}
+.tf-ws :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.tf-ws ::selection {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
