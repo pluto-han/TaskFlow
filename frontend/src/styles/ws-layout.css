@@ -1,0 +1,300 @@
+.tf-ws {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  --tab-height: 0px;
+}
+.tf-ws[data-dragging="true"] {
+  cursor: col-resize;
+  user-select: none;
+}
+.tf-ws :is(button, a) {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--r-btn);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+.tf-ws :is(button, a):hover {
+  background-color: var(--press);
+}
+.tf-ws input {
+  background: transparent;
+  border: none;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+}
+.tf-ws :is(.ws-side, .ws-detail) {
+  position: relative;
+  flex: none;
+  background: var(--surface-low);
+}
+.tf-ws .ws-detail {
+  border-left: 1px solid var(--outline-variant);
+}
+.tf-ws .ws-edge {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.tf-ws .ws-detail .ws-edge {
+  left: -4px;
+}
+.tf-ws .ws-edge:hover {
+  background: var(--primary);
+  opacity: 0.28;
+}
+.tf-ws .ws-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: calc(18px + env(safe-area-inset-top)) max(16px, 3vw)
+    calc(32px + var(--tab-height));
+}
+.tf-ws .ws-open {
+  float: left;
+  margin-right: 8px;
+}
+.tf-ws .main-title {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.tf-ws :is(.ws-sheet, .ws-drawer) {
+  position: fixed;
+  inset: 0 0 0 auto;
+  max-width: 100%;
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--surface-low);
+  color: inherit;
+  box-shadow: var(--shadow-3);
+  transition: translate var(--in-panel) var(--ease);
+}
+.tf-ws :is(.ws-sheet, .ws-drawer)::backdrop {
+  background: rgb(0 0 0 / 0.32);
+}
+.tf-ws .ws-overlay-body,
+.tf-ws .ws-drawer-content {
+  height: 100%;
+  overflow: auto;
+}
+.tf-ws .ws-grip {
+  display: flex;
+  margin-left: auto;
+  touch-action: none;
+}
+.tf-ws .ws-drawer {
+  inset: 0 auto 0 0;
+  width: min(280px, 100% - 56px);
+  border-radius: 0 var(--r-modal) var(--r-modal) 0;
+}
+.tf-ws .ws-tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: var(--tab-height);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--bar-bg);
+  backdrop-filter: blur(20px);
+  border-top: 0.5px solid var(--outline-variant);
+}
+.tf-ws .ws-tabs a {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.tf-ws .ws-tabs span {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: var(--r-btn);
+}
+.tf-ws .ws-tabs .active span,
+.tf-ws .sidebar-item.active {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.tf-ws .ws-snackbar {
+  position: fixed;
+  inset: auto auto calc(16px + var(--tab-height)) 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 94%;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  border-radius: var(--r-card);
+  padding: 6px 16px;
+  box-shadow: var(--shadow-3);
+}
+.tf-ws .ws-snackbar button {
+  color: var(--inverse-primary);
+}
+.tf-ws .ws-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(14px + env(safe-area-inset-top)) 12px
+    calc(10px + env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  overflow: auto;
+  gap: 4px;
+}
+.tf-ws :is(.ws-line, .ws-search, .ws-task) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tf-ws .ws-line {
+  justify-content: space-between;
+}
+.tf-ws .ws-search {
+  padding: 0 12px;
+  background: var(--surface-container);
+  border-radius: var(--r-field);
+  margin: 8px 0;
+}
+.tf-ws .sidebar-item {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tf-ws .count {
+  margin-left: auto;
+  color: var(--on-surface-variant);
+}
+.tf-ws .ws-account {
+  margin-top: auto;
+  padding: 14px 6px 0;
+  border-top: 1px solid var(--outline-variant);
+  overflow-wrap: anywhere;
+}
+.tf-ws .group-title {
+  margin: 24px 8px 8px;
+  color: var(--on-surface-variant);
+}
+.tf-ws .ws-card {
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-1);
+  background: var(--group-bg);
+}
+.tf-ws .ws-task {
+  padding: 8px;
+  gap: 4px;
+  border-radius: var(--r-card);
+}
+.tf-ws .ws-task + .ws-task {
+  border-top: 1px solid var(--surface-container);
+}
+.tf-ws .ws-task.unlocked {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.tf-ws .ws-circle::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+}
+.tf-ws .ws-circle:hover::before {
+  background: var(--primary-container);
+}
+.tf-ws .ws-task-title {
+  font: 400 16px/1.4 var(--font);
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+.tf-ws .meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--on-surface-variant);
+}
+.tf-ws .badge {
+  border-radius: var(--r-btn);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+}
+.tf-ws .ws-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 0 18px;
+}
+.tf-ws .ws-primary:hover {
+  background: var(--primary);
+  box-shadow: var(--shadow-3);
+}
+.tf-ws .ws-rail {
+  flex: none;
+  stroke: var(--rail);
+  fill: none;
+  stroke-width: 2;
+}
+.tf-ws .ws-graph {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(var(--outline-variant) 1px, transparent 1px) 0 0 /
+    22px 22px;
+}
+@media (width < 768px) {
+  .tf-ws {
+    --tab-height: calc(64px + env(safe-area-inset-bottom));
+  }
+  .tf-ws .ws-sheet {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    border-radius: var(--r-modal) var(--r-modal) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tf-ws .ws-grip {
+    width: 100%;
+    margin: 0;
+  }
+  .tf-ws .ws-grip svg {
+    display: none;
+  }
+  .tf-ws .ws-grip::before {
+    content: "";
+    width: 36px;
+    height: 5px;
+    border-radius: 5px;
+    background: var(--outline);
+  }
+}
+@starting-style {
+  .tf-ws .ws-drawer[open] {
+    translate: -100%;
+  }
+  .tf-ws .ws-sheet[open] {
+    translate: 0 100%;
+  }
+}
