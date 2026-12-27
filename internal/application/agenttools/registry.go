@@ -65,6 +65,9 @@ func New(service *app.Service) *Executor {
 		"add":    e.write(addTask),
 		"edit":   e.write(editTask),
 	}
+	for _, name := range []string{"done", "drop", "reopen", "pause", "resume", "delete"} {
+		e.handlers[name] = e.lifecycle(name)
+	}
 	return e
 }
 
@@ -109,16 +112,33 @@ func (e *Executor) Tools() []ToolMeta {
 	edit := fields()
 	edit["task"], edit["replace"], edit["append"] = ref(), object{"type": "object", "properties": object{"old": object{"type": "string", "minLength": 1}, "new": str()}, "required": []string{"old", "new"}}, str()
 	add("edit", "Update task fields, replace unique text or append text.", KindWrite, edit, "task")
-	add("done", "Complete a task.", KindWrite, object{"task": ref()}, "task")
-	add("drop", "Drop a task and optionally its dependents.", KindWrite, object{"task": ref(), "with_after": flag()}, "task")
-	add("reopen", "Reopen a closed task.", KindWrite, object{"task": ref()}, "task")
-	add("pause", "Pause a task.", KindWrite, object{"task": ref()}, "task")
-	add("resume", "Resume a paused task.", KindWrite, object{"task": ref()}, "task")
+	targets := func(name, description, kind string, folders bool) {
+		props := object{"task": ref(), "tasks": object{"type": "array", "items": ref(), "minItems": 1}}
+		keys := []string{"task", "tasks"}
+		if folders {
+			props["folder"], props["folders"] = str(), object{"type": "array", "items": str(), "minItems": 1}
+			keys = append(keys, "folder", "folders")
+		}
+		if name == "drop" {
+			props["with_after"] = flag()
+		}
+		add(name, description, kind, props)
+		var choices []object
+		for _, key := range keys {
+			choices = append(choices, object{"required": []string{key}})
+		}
+		tools[len(tools)-1].InputSchema["anyOf"] = choices
+	}
+	targets("done", "Complete tasks and report unlocked tasks.", KindWrite, false)
+	targets("drop", "Drop tasks and optionally their open dependents.", KindWrite, false)
+	targets("reopen", "Reopen closed tasks.", KindWrite, false)
+	targets("pause", "Pause tasks or archive folders.", KindWrite, true)
+	targets("resume", "Resume tasks or unarchive folders.", KindWrite, true)
 	add("dep_add", "Add a dependency or ordered task chain.", KindWrite, object{"before": ref(), "after": ref(), "tasks": object{"type": "array", "items": ref(), "minItems": 2}})
 	add("dep_remove", "Remove a dependency.", KindWrite, object{"before": ref(), "after": ref()}, "before", "after")
 	add("apply", "Preview or atomically create a plan. Split large plans into batches.", KindWrite, object{"folders": object{"type": "array"}, "tasks": object{"type": "array"}, "edges": object{"type": "array"}, "dry_run": flag()})
 	add("undo", "Undo a mutation by sequence number.", KindWrite, object{"seq": object{"type": "integer", "minimum": 1}}, "seq")
-	add("delete", "Permanently delete a task.", KindDestructive, object{"task": ref()}, "task")
+	targets("delete", "Delete tasks or entire folder subtrees. Undoable via undo.", KindDestructive, true)
 	return tools
 }
 
