@@ -12,6 +12,7 @@ export class ApiError extends Error {
     public code: string,
     public status = 0,
     public requestId?: string,
+    public cyclePath?: string[],
   ) {
     super(code);
     this.name = "ApiError";
@@ -56,8 +57,14 @@ export async function request<T>(
   }
   if (!response.ok) {
     let code = "HTTP_ERROR";
+    let cyclePath: string[] | undefined;
     try {
-      const payload = (await response.json()) as Partial<ErrorResponse>;
+      const payload = (await response.json()) as Partial<ErrorResponse> & {
+        error?: { cycle_path?: unknown };
+      };
+      const path = payload.error?.cycle_path;
+      if (Array.isArray(path) && path.every((id) => typeof id === "string"))
+        cyclePath = path;
       if (typeof payload.error?.code === "string") code = payload.error.code;
     } catch {
       /* Proxy failures may be non-JSON; never display their raw body. */
@@ -66,6 +73,7 @@ export async function request<T>(
       code,
       response.status,
       response.headers.get("X-Request-ID") || undefined,
+      cyclePath,
     );
   }
   onResponse?.(response);
@@ -110,6 +118,18 @@ export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError))
     return "We could not complete that just now. Please try again.";
   const messages: Record<string, string> = {
+    CYCLE_DETECTED: "This dependency would create a cycle.",
+    UNDO_CONFLICT:
+      "This change can no longer be undone because the workspace has changed.",
+    IDEMPOTENCY_CONFLICT:
+      "This request ID has already been used for another change.",
+    RESYNC_REQUIRED: "Refresh the workspace to get the latest changes.",
+    READ_ONLY_TOKEN:
+      "This token only allows reading. Use a token with write access.",
+    TOOL_NOT_FOUND: "This tool is unavailable.",
+    CONFLICT:
+      "The workspace has changed. Check the latest version and try again.",
+    INVALID_REQUEST: "Check the request details and try again.",
     CSRF_INVALID:
       "Your session has changed. Refresh your account settings before trying again.",
     AMBIGUOUS_CREDENTIALS:

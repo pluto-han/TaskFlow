@@ -1,0 +1,368 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { ApiError } from "../api/client";
+import { dagApi, openSyncStream, type Batch, type Operation } from "../api/dag";
+import type { BrowserAuth } from "../api/types";
+import { useAuth } from "../auth/AuthProvider";
+import {
+  deriveView,
+  type WorkspaceBoard,
+  type WorkspaceEdge,
+  type BoardView,
+} from "./dag";
+
+const empty: WorkspaceBoard = {
+  folders: {},
+  tasks: {},
+  next_order: {},
+  edges: [],
+  timezone: "UTC",
+};
+const matches = (edge: WorkspaceEdge) => (other: WorkspaceEdge) =>
+  edge.before_id === other.before_id && edge.after_id === other.after_id;
+
+function optimistic(board: WorkspaceBoard, ops: Operation[]) {
+  const b = structuredClone(board);
+  function removeTask(id: string) {
+    delete b.tasks[id];
+    delete b.next_order[id];
+    b.edges = b.edges.filter((e) => e.before_id !== id && e.after_id !== id);
+  }
+  function removeFolder(id: string) {
+    delete b.folders[id];
+    for (const f of Object.values(b.folders))
+      if (f.parent_id === id) removeFolder(f.id);
+    for (const t of Object.values(b.tasks))
+      if (t.folder_id === id) removeTask(t.id);
+  }
+  for (const op of ops) {
+    switch (op.type) {
+      case "create_folder":
+      case "update_folder": {
+        const f = op.folder;
+        b.folders[f.id] = {
+          parent_id: "",
+          description: "",
+          color: "",
+          icon: "",
+          archived: false,
+          hidden_from_next: false,
+          sort_mode: "manual",
+          sort_key: "a0",
+          ...f,
+          version: (b.folders[f.id]?.version ?? 0) + 1,
+        };
+        break;
+      }
+      case "delete_folder":
+        removeFolder(op.folder.id);
+        break;
+      case "create_task":
+      case "update_task": {
+        const t = op.task;
+        b.tasks[t.id] = {
+          folder_id: "",
+          description: "",
+          sort_key: "a0",
+          status: "open",
+          start_date: "",
+          due_from: "",
+          due: "",
+          paused: false,
+          archived: false,
+          number: 0,
+          created_at: Date.now(),
+          ...t,
+          version: (b.tasks[t.id]?.version ?? 0) + 1,
+        };
+        break;
+      }
+      case "delete_task":
+        removeTask(op.task.id);
+        break;
+      case "add_dependency":
+        if (!b.edges.some(matches(op.edge))) b.edges.push(op.edge);
+        break;
+      case "remove_dependency":
+        b.edges = b.edges.filter((e) => !matches(op.edge)(e));
+        break;
+      case "set_next_order":
+        if (op.sort_key) b.next_order[op.task.id] = op.sort_key;
+        else delete b.next_order[op.task.id];
+        break;
+      case "set_timezone":
+        b.timezone = op.timezone;
+        break;
+    }
+  }
+  return b;
+}
+
+function merge(board: WorkspaceBoard, { before, after }: Batch["effects"]) {
+  const b = { ...board };
+  for (const key of ["tasks", "folders", "next_order"] as const) {
+    const rows = { ...board[key] };
+    for (const id of Object.keys(before[key])) delete rows[id];
+    Object.assign(rows, after[key]);
+    Object.assign(b, { [key]: rows });
+  }
+  b.edges = board.edges
+    .filter((e) => !before.edges.some(matches(e)))
+    .concat(after.edges);
+  b.timezone = after.timezone || board.timezone;
+  return b;
+}
+
+interface State {
+  board: WorkspaceBoard;
+  view: BoardView;
+  seq: number;
+  syncState: "loading" | "synced" | "reconnecting" | "error";
+  undoToast: { seq: number; actor: string; label: string } | null;
+  unlockedIds: ReadonlySet<string>;
+  taskActors: Record<string, string>;
+  lastError: ApiError | null;
+}
+
+function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
+  let state: State = {
+    board: empty,
+    view: deriveView(empty),
+    seq: 0,
+    syncState: "loading",
+    undoToast: null,
+    unlockedIds: new Set(),
+    taskActors: {},
+    lastError: null,
+  };
+  const listeners = new Set<() => void>();
+  function patch(update: Partial<State>) {
+    state = { ...state, ...update };
+    listeners.forEach((fn) => fn());
+  }
+  function display(board: WorkspaceBoard, previous = state.view) {
+    const view = deriveView(board);
+    const unlockedIds = new Set(
+      Object.keys(view.summary).filter(
+        (id) =>
+          previous.summary[id]?.status === "waiting" &&
+          view.summary[id].status === "ready",
+      ),
+    );
+    return { board, view, unlockedIds };
+  }
+  // Serialize writes and wakes so a rollback never discards a remote batch.
+  let queue = Promise.resolve();
+  let active = false;
+  let connected = true;
+  function run(job: () => Promise<void>) {
+    const result = queue.then(async () => {
+      if (!active) return false;
+      try {
+        await job();
+        return true;
+      } catch (err) {
+        patch({
+          lastError:
+            err instanceof ApiError ? err : new ApiError("INVALID_RESPONSE"),
+          syncState: "error",
+        });
+        return false;
+      }
+    });
+    queue = result.then(() => {});
+    return result;
+  }
+  async function snapshot() {
+    const { seq, folders, tasks, edges, next_order, timezone } =
+      await authorize(dagApi.snapshot);
+    patch({
+      ...display({ folders, tasks, edges, next_order, timezone }),
+      seq,
+      taskActors: {},
+      syncState: connected ? "synced" : "reconnecting",
+    });
+  }
+  function apply(batch: Batch, base = state) {
+    const { seq, actor, effects } = batch;
+    const taskActors = { ...base.taskActors };
+    for (const id of Object.keys(effects.before.tasks)) delete taskActors[id];
+    for (const id of Object.keys(effects.after.tasks))
+      taskActors[id] = actor || "You";
+    patch({
+      ...display(merge(base.board, effects), base.view),
+      taskActors,
+      seq,
+    });
+  }
+  async function catchUp() {
+    try {
+      for (;;) {
+        const since = state.seq;
+        const page = await authorize(() => dagApi.changes(since));
+        for (const batch of page.batches)
+          if (batch.seq > state.seq) apply(batch);
+        // The global clock may advance without a delivery for this user.
+        if (page.seq > state.seq) patch({ seq: page.seq });
+        if (!page.has_more) break;
+        if (state.seq <= since) throw new ApiError("INVALID_RESPONSE");
+      }
+      patch({ syncState: connected ? "synced" : "reconnecting" });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "RESYNC_REQUIRED")
+        await snapshot();
+      else throw err;
+    }
+  }
+  function write(
+    send: (auth: BrowserAuth) => Promise<Batch>,
+    label: string,
+    ops?: Operation[],
+    undoSeq?: number,
+  ) {
+    return run(async () => {
+      const base = state;
+      patch({ lastError: null });
+      if (ops) {
+        // Never render an invalid graph. Let the server return the canonical cycle path.
+        try {
+          patch(display(optimistic(base.board, ops)));
+        } catch {
+          /* Await validation. */
+        }
+      }
+      let batch: Batch;
+      try {
+        batch = await authorize(send);
+      } catch (err) {
+        patch({
+          board: base.board,
+          view: base.view,
+          unlockedIds: base.unlockedIds,
+        });
+        if (!(err instanceof ApiError)) throw err;
+        patch({ lastError: err });
+        if (["CONFLICT", "UNDO_CONFLICT", "RESYNC_REQUIRED"].includes(err.code))
+          await snapshot();
+        return;
+      }
+      if (batch.seq === base.seq + 1) apply(batch, base);
+      else {
+        patch({
+          board: base.board,
+          view: base.view,
+          unlockedIds: base.unlockedIds,
+        });
+        await catchUp();
+      }
+      if (undoSeq === undefined)
+        patch({
+          undoToast: { seq: batch.seq, actor: batch.actor || "You", label },
+        });
+      else if (state.undoToast?.seq === undoSeq) patch({ undoToast: null });
+    }).then((ok) => ok && !state.lastError);
+  }
+  return {
+    subscribe(fn: () => void) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    read: () => state,
+    start() {
+      active = true;
+      void run(snapshot);
+      const close = openSyncStream(
+        (seq) => {
+          if (seq > state.seq)
+            void run(async () => {
+              if (seq > state.seq) await catchUp();
+            });
+        },
+        (status) => {
+          connected = status === "synced";
+          // The server sends no initial cursor. Check for missed wakes on every open.
+          if (connected)
+            void run(state.syncState === "error" ? snapshot : catchUp);
+          else patch({ syncState: status });
+        },
+      );
+      return () => {
+        active = false;
+        close();
+      };
+    },
+    midnight() {
+      patch(display(state.board));
+    },
+    actions: {
+      mutate: (ops: Operation[], label = "Workspace updated") =>
+        write(
+          (auth) => dagApi.mutate(auth, crypto.randomUUID(), ops),
+          label,
+          ops,
+        ),
+      undo: (seq: number) =>
+        write((auth) => dagApi.undo(auth, seq), "", undefined, seq),
+      loadExamplePlan: () => write(dagApi.examplePlan, "Loaded Ship v1.0"),
+      refreshSnapshot: () => run(snapshot),
+      dismissUndo: () => patch({ undoToast: null }),
+      clearError: () => patch({ lastError: null }),
+    },
+  };
+}
+
+// Find the next local date boundary even across DST and fractional UTC offsets.
+function untilMidnight(timeZone: string) {
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timeZone || "UTC",
+  });
+  const now = Date.now(),
+    today = date.format(now);
+  let low = now,
+    high = now + 36 * 3600000;
+  while (high - low > 1) {
+    const mid = Math.floor((high + low) / 2);
+    if (date.format(mid) === today) low = mid;
+    else high = mid;
+  }
+  return high - now;
+}
+const Context = createContext<
+  (State & ReturnType<typeof createStore>["actions"]) | null
+>(null);
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { authorize } = useAuth();
+  const [store] = useState(() => createStore(authorize));
+  const state = useSyncExternalStore(store.subscribe, store.read);
+  useEffect(() => store.start(), [store]);
+  const zone = state.board.timezone;
+  useEffect(() => {
+    let timer: number;
+    function schedule() {
+      timer = window.setTimeout(() => {
+        store.midnight();
+        schedule();
+      }, untilMidnight(zone));
+    }
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [store, zone]);
+  return (
+    <Context.Provider value={{ ...state, ...store.actions }}>
+      {children}
+    </Context.Provider>
+  );
+}
+export function useWorkspace() {
+  const context = useContext(Context);
+  if (!context) throw new Error("WorkspaceProvider is required");
+  return context;
+}
