@@ -577,3 +577,30 @@
   background: var(--seg-on);
   box-shadow: var(--shadow-1);
 }
+.tf-ws .ws-settings textarea {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  background: var(--surface-container);
+  color: inherit;
+  border: none;
+  border-radius: var(--r-field);
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.tf-ws .ws-settings .segment [aria-checked="true"] {
+  background: var(--seg-on);
+  box-shadow: var(--shadow-1);
+}
+.tf-ws .ws-settings .ws-swatch {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+}
+.tf-ws .ws-settings .ws-swatch[aria-checked="true"] {
+  outline: 3px solid var(--on-surface);
+  outline-offset: 2px;
+}

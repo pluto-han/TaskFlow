@@ -1,0 +1,343 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Operation } from "../../src/api/dag";
+import type { WorkspaceBoard } from "../../src/workspace/dag";
+import {
+  exportWorkspaceJSON,
+  parseImport,
+  parseTaskFlowImport,
+  parseTodoistImport,
+} from "../../src/workspace/importExport";
+import { WorkspaceProvider } from "../../src/workspace/store";
+import { useWorkspaceTheme } from "../../src/workspace/theme";
+import { WorkspaceSettingsView } from "../../src/workspace/WorkspaceSettingsView";
+
+vi.mock("../../src/auth/AuthProvider", () => {
+  const authorize = (fn: CallableFunction) => fn({ csrfToken: "test" });
+  return { useAuth: () => ({ authorize }) };
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const empty: WorkspaceBoard = {
+  folders: {},
+  tasks: {},
+  edges: [],
+  next_order: {},
+  timezone: "UTC",
+};
+const folder = (id: string, name: string, parent_id = "") => ({
+  id,
+  name,
+  parent_id,
+  color: "",
+  icon: "",
+  description: "",
+  sort_mode: "manual" as const,
+  sort_key: "a0",
+  archived: false,
+  hidden_from_next: false,
+  version: 1,
+});
+const task = (id: string, title: string, folder_id = "") => ({
+  id,
+  title,
+  folder_id,
+  description: "",
+  sort_key: "a0",
+  status: "open" as const,
+  start_date: "",
+  due_from: "",
+  due: "",
+  paused: false,
+  archived: false,
+  number: 1,
+  created_at: 1,
+  version: 1,
+});
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const tasksOf = (ops: Operation[]) =>
+  ops.flatMap((op) => (op.type === "create_task" ? [op.task] : []));
+const foldersOf = (ops: Operation[]) =>
+  ops.flatMap((op) => (op.type === "create_folder" ? [op.folder] : []));
+// Server-owned fields are assigned on create and never imported.
+const portable = (row: object) =>
+  Object.fromEntries(
+    Object.entries(row).filter(
+      ([k]) => !["version", "number", "created_at"].includes(k),
+    ),
+  );
+
+const csv = [
+  "\uFEFFTYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE",
+  'task,"Write docs, then review","Line one',
+  'with ""quotes""",4,1,,,2026-03-01,en,UTC',
+  ",,,,,,,,,",
+  "section,Launch,,,,,,,,",
+  "task,Announce,,1,1,,,every day,en,UTC",
+  "note,Ignored note,,,,,,,,",
+  "task,Ship,,1,1,,,2026-02-30 09:00,en,UTC",
+].join("\r\n");
+
+it("parses Todoist CSV with quoted fields into deterministic create ops", () => {
+  const ops = parseTodoistImport(csv, empty);
+  const [root, section] = foldersOf(ops);
+  expect(root).toMatchObject({ name: "Todoist import", parent_id: "" });
+  expect(section).toMatchObject({ name: "Launch", parent_id: root.id });
+  const tasks = tasksOf(ops);
+  expect(tasks.map((t) => [t.title, t.folder_id, t.due])).toEqual([
+    ["Write docs, then review", root.id, "2026-03-01"],
+    ["Announce", section.id, ""],
+    ["Ship", section.id, ""],
+  ]);
+  expect(tasks[0].description).toBe('Line one\r\nwith "quotes"');
+  expect([...foldersOf(ops), ...tasks].every((r) => uuid.test(r.id))).toBe(
+    true,
+  );
+  expect(tasks[1].sort_key! < tasks[2].sort_key!).toBe(true);
+  expect(parseTodoistImport(csv, empty)).toEqual(ops);
+});
+
+it("keeps sibling folder names unique and skips rows already imported", () => {
+  const board = {
+    ...empty,
+    folders: { [id(1)]: folder(id(1), "Todoist import") },
+  };
+  const [root] = foldersOf(parseTodoistImport(csv, board));
+  expect(root.name).toBe("Todoist import (2)");
+  const imported = structuredClone(empty);
+  for (const op of parseTodoistImport(csv, empty))
+    if (op.type === "create_task")
+      imported.tasks[op.task.id] = task(op.task.id, op.task.title);
+    else if (op.type === "create_folder")
+      imported.folders[op.folder.id] = folder(op.folder.id, op.folder.name);
+  expect(() => parseTodoistImport(csv, imported)).toThrow(
+    "Nothing new to import.",
+  );
+});
+
+it("parses Todoist JSON projects, sections, and completed items", () => {
+  const raw = JSON.stringify({
+    projects: [
+      { id: "p1", name: "Work" },
+      { id: "p2", name: "Q/A", parent_id: "p1" },
+    ],
+    sections: [{ id: "s1", name: "Backlog", project_id: "p2" }],
+    items: [
+      { id: 1, content: "Plan", project_id: "p1", due: { date: "2026-04-02" } },
+      {
+        id: 2,
+        content: "Test",
+        project_id: "p2",
+        section_id: "s1",
+        checked: true,
+      },
+      { id: 3, content: "Loose", due: { datetime: "2026-04-03T10:30:00Z" } },
+      { id: 4, content: "   " },
+    ],
+  });
+  const ops = parseImport(raw, empty);
+  const folders = foldersOf(ops);
+  expect(folders.map((f) => f.name)).toEqual([
+    "Work",
+    "Q-A",
+    "Backlog",
+    "Todoist import",
+  ]);
+  expect(folders[1].parent_id).toBe(folders[0].id);
+  expect(folders[2].parent_id).toBe(folders[1].id);
+  expect(
+    tasksOf(ops).map((t) => [t.title, t.folder_id, t.due, t.status]),
+  ).toEqual([
+    ["Plan", folders[0].id, "2026-04-02", "open"],
+    ["Test", folders[2].id, "", "done"],
+    ["Loose", folders[3].id, "2026-04-03T10:30", "open"],
+  ]);
+});
+
+it.each([
+  ["", "The import is empty."],
+  ["{not json", "The JSON file is malformed."],
+  ["{}", "No Todoist tasks found."],
+  ["name,notes\nA,B", "Expected a Todoist CSV with TYPE and CONTENT columns."],
+  ['TYPE,CONTENT\ntask,"open', "The CSV file has an unclosed quote."],
+  [
+    '{"version":1,"tasks":{"x":{"id":"x","title":"Bad"}}}',
+    "invalid references",
+  ],
+])("rejects invalid import %j", (raw, error) => {
+  expect(() => parseImport(raw, empty)).toThrow(error);
+});
+
+it("round-trips a TaskFlow export into equivalent operations", () => {
+  const board: WorkspaceBoard = {
+    timezone: "Europe/Berlin",
+    folders: {
+      [id(2)]: { ...folder(id(2), "Child", id(1)), sort_key: "a1" },
+      [id(1)]: folder(id(1), "Parent"),
+    },
+    tasks: {
+      [id(3)]: { ...task(id(3), "First", id(2)), due: "2026-05-01T09:00" },
+      [id(4)]: {
+        ...task(id(4), "Second", id(2)),
+        status: "done",
+        sort_key: "a1",
+      },
+    },
+    edges: [{ before_id: id(3), after_id: id(4) }],
+    next_order: { [id(3)]: "a5" },
+  };
+  const json = exportWorkspaceJSON(board, new Date("2026-06-01T00:00:00Z"));
+  expect(JSON.parse(json)).toMatchObject({
+    version: 1,
+    exported_at: "2026-06-01T00:00:00.000Z",
+    timezone: "Europe/Berlin",
+    edges: board.edges,
+    next_order: board.next_order,
+  });
+  const ops = parseTaskFlowImport(json, empty);
+  expect(ops.map((op) => op.type)).toEqual([
+    "create_folder",
+    "create_folder",
+    "create_task",
+    "create_task",
+    "add_dependency",
+    "set_next_order",
+  ]);
+  const folders = foldersOf(ops);
+  expect(folders.map((f) => f.id)).toEqual([id(1), id(2)]);
+  for (const f of folders) expect(f).toEqual(portable(board.folders[f.id]));
+  for (const t of tasksOf(ops)) expect(t).toEqual(portable(board.tasks[t.id]));
+  expect(parseImport(json, empty)).toEqual(ops);
+  expect(() => parseTaskFlowImport(json, board)).toThrow(
+    "Nothing new to import.",
+  );
+});
+
+function View() {
+  return <WorkspaceSettingsView theme={useWorkspaceTheme()} />;
+}
+function mount(board = empty) {
+  vi.stubGlobal("EventSource", undefined);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...board, seq: 1 }));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <MemoryRouter>
+      <WorkspaceProvider>
+        <View />
+      </WorkspaceProvider>
+    </MemoryRouter>,
+  );
+  return fetch;
+}
+// Batches without a timezone change carry an empty zone.
+const unchanged = { ...empty, timezone: "" };
+const sent = (fetch: ReturnType<typeof vi.fn>, call: number) =>
+  JSON.parse(fetch.mock.calls[call][1].body);
+
+it("switches theme live without storing defaults on mount", async () => {
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  mount();
+  await waitFor(() =>
+    expect(screen.getByLabelText("Timezone")).toHaveValue("UTC"),
+  );
+  expect(write).not.toHaveBeenCalled();
+  expect(localStorage.length).toBe(0);
+  expect(screen.getByText(/Copyright \(c\) 2026 JunieXD/)).toBeVisible();
+  expect(screen.getByText("Account settings")).toHaveAttribute(
+    "href",
+    "/settings/account",
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
+  expect(document.documentElement.dataset).toMatchObject({
+    scheme: "dark",
+    accent: "pink",
+  });
+  expect(screen.getByRole("radio", { name: "Dark" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  expect(localStorage.getItem("taskflow.workspace.scheme")).toBe("dark");
+  expect(localStorage.getItem("taskflow.workspace.accent")).toBe("pink");
+});
+
+it("commits timezone, loads the example plan, imports, and exports", async () => {
+  const fetch = mount();
+  const zone = screen.getByLabelText("Timezone");
+  await waitFor(() => expect(zone).toHaveValue("UTC"));
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      seq: 2,
+      actor: "",
+      effects: { before: empty, after: { ...empty, timezone: "Asia/Tokyo" } },
+    }),
+  );
+  fireEvent.change(zone, { target: { value: "Asia/Tokyo" } });
+  expect(await screen.findByText("Timezone set to Asia/Tokyo.")).toBeVisible();
+  expect(zone).toHaveValue("Asia/Tokyo");
+  expect(fetch.mock.calls[1][0]).toBe("/api/v1/mutations");
+  expect(sent(fetch, 1).ops).toEqual([
+    { type: "set_timezone", timezone: "Asia/Tokyo" },
+  ]);
+
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      seq: 3,
+      actor: "",
+      effects: { before: unchanged, after: unchanged },
+    }),
+  );
+  fireEvent.click(screen.getByText('Load "Ship v1.0" example plan'));
+  expect(await screen.findByText('Loaded "Ship v1.0".')).toBeVisible();
+  expect(fetch.mock.calls[2][0]).toBe("/api/v1/example-plan");
+
+  fireEvent.change(screen.getByLabelText("Import data"), {
+    target: { value: "nonsense" },
+  });
+  fireEvent.click(screen.getByText("Import from Todoist / JSON"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "TYPE and CONTENT",
+  );
+  expect(fetch).toHaveBeenCalledTimes(3);
+
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      seq: 4,
+      actor: "",
+      effects: { before: unchanged, after: unchanged },
+    }),
+  );
+  fireEvent.change(screen.getByLabelText("Import data"), {
+    target: { value: csv },
+  });
+  fireEvent.click(screen.getByText("Import from Todoist / JSON"));
+  expect(await screen.findByText("Imported 3 tasks.")).toBeVisible();
+  expect(sent(fetch, 3).ops).toHaveLength(5);
+  expect(screen.getByLabelText("Import data")).toHaveValue("");
+
+  const blob = vi.fn<(file: Blob) => string>(() => "blob:export");
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = blob;
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  fireEvent.click(screen.getByText("Export workspace JSON"));
+  expect(click).toHaveBeenCalledOnce();
+  expect(JSON.parse(await blob.mock.calls[0][0].text())).toMatchObject({
+    version: 1,
+    timezone: "Asia/Tokyo",
+  });
+});
