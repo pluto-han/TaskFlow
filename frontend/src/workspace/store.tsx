@@ -226,6 +226,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     ops?: Operation[],
     undoSeq?: number,
   ) {
+    let succeeded = false;
     return run(async () => {
       const base = state;
       patch({ lastError: null });
@@ -261,12 +262,13 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
         });
         await catchUp();
       }
+      succeeded = true;
       if (undoSeq === undefined)
         patch({
           undoToast: { seq: batch.seq, actor: batch.actor || "You", label },
         });
       else if (state.undoToast?.seq === undoSeq) patch({ undoToast: null });
-    }).then((ok) => ok && !state.lastError);
+    }).then((ran) => ran && succeeded);
   }
   return {
     subscribe(fn: () => void) {

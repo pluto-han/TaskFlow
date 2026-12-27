@@ -136,3 +136,30 @@ it("loads the example plan from an empty workspace", async () => {
     expect.objectContaining({ method: "POST" }),
   );
 });
+it("expands a diamond downstream chain without duplicate React keys", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    setup({
+      ...empty,
+      tasks: {
+        Root: task("Root"),
+        Left: task("Left"),
+        Right: task("Right"),
+        End: task("End"),
+      },
+      edges: [
+        { before_id: "Root", after_id: "Left" },
+        { before_id: "Root", after_id: "Right" },
+        { before_id: "Left", after_id: "End" },
+        { before_id: "Right", after_id: "End" },
+      ],
+    });
+    fireEvent.click(await screen.findByLabelText("Downstream tasks for Root"));
+    expect(screen.getByText("Left")).toBeVisible();
+    expect(screen.getByText("Right")).toBeVisible();
+    expect(screen.getByText("End")).toBeVisible();
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    error.mockRestore();
+  }
+});

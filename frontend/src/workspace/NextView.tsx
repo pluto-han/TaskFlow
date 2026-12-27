@@ -54,7 +54,7 @@ function Chain({
               to = y.get(child)!;
             return (
               <path
-                key={child}
+                key={`${id}>${child}`}
                 stroke={id === root ? "var(--primary)" : undefined}
                 d={`M ${id === root ? 22 : 38} ${from} C 8 ${from + 12}, 8 ${to}, 38 ${to}`}
               />

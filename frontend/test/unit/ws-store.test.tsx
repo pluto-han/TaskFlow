@@ -158,3 +158,32 @@ it("retains undo conflict details after refreshing", async () => {
   expect(ws.current.seq).toBe(3);
   expect(ws.current.lastError?.code).toBe("UNDO_CONFLICT");
 });
+it("tracks per-write success across queued mutations", async () => {
+  const ws = await setup();
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json({ error: { code: "CYCLE_DETECTED" } }, { status: 409 }),
+    )
+    .mockResolvedValueOnce(Response.json(batch(2, { ...a, title: "Updated" })));
+  let results: boolean[] = [];
+  await act(async () => {
+    results = await Promise.all([
+      ws.current.mutate(
+        [{ type: "add_dependency", edge: { before_id: "b", after_id: "a" } }],
+        "Invalid edge",
+      ),
+      ws.current.mutate(
+        [
+          {
+            type: "update_task",
+            task: { ...ws.current.board.tasks.a, title: "Updated" },
+          },
+        ],
+        "Renamed",
+      ),
+    ]);
+  });
+  expect(results).toEqual([false, true]);
+  expect(ws.current.lastError).toBeNull();
+  expect(ws.current.board.tasks.a.title).toBe("Updated");
+});

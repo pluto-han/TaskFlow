@@ -242,7 +242,7 @@ export function Sidebar({ onCollapse, onSearch, query }: SidebarProps) {
       ))}
       <footer className="ws-account">
         <div className="ws-line">
-          <span className="badge">{user?.email[0].toUpperCase()}</span>
+          <span className="badge">{user?.email?.[0]?.toUpperCase() ?? "?"}</span>
           {user?.email}
         </div>
         <span

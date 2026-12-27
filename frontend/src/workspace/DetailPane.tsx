@@ -168,6 +168,7 @@ function Editor({ task, onClose, onSelect }: Props & { task: WorkspaceTask }) {
         </div>
         {editing ? (
           <textarea
+            key={task.description}
             aria-label="Description"
             rows={6}
             defaultValue={task.description}
