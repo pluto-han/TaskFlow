@@ -54,16 +54,19 @@ type Executor struct {
 func New(service *app.Service) *Executor {
 	e := &Executor{service: service}
 	e.handlers = map[string]handler{
-		"tree":   e.read(tree),
-		"next":   e.read(next),
-		"list":   e.read(list),
-		"show":   e.read(show),
-		"search": e.read(search),
-		"graph":  e.read(graph),
-		"log":    e.log,
-		"mkdir":  e.write(mkdir),
-		"add":    e.write(addTask),
-		"edit":   e.write(editTask),
+		"tree":       e.read(tree),
+		"next":       e.read(next),
+		"list":       e.read(list),
+		"show":       e.read(show),
+		"search":     e.read(search),
+		"graph":      e.read(graph),
+		"dep_add":    e.write(dependencies(true)),
+		"dep_remove": e.write(dependencies(false)),
+		"undo":       e.undo,
+		"log":        e.log,
+		"mkdir":      e.write(mkdir),
+		"add":        e.write(addTask),
+		"edit":       e.write(editTask),
 	}
 	for _, name := range []string{"done", "drop", "reopen", "pause", "resume", "delete"} {
 		e.handlers[name] = e.lifecycle(name)
@@ -135,6 +138,10 @@ func (e *Executor) Tools() []ToolMeta {
 	targets("pause", "Pause tasks or archive folders.", KindWrite, true)
 	targets("resume", "Resume tasks or unarchive folders.", KindWrite, true)
 	add("dep_add", "Add a dependency or ordered task chain.", KindWrite, object{"before": ref(), "after": ref(), "tasks": object{"type": "array", "items": ref(), "minItems": 2}})
+	tools[len(tools)-1].InputSchema["oneOf"] = []object{
+		{"required": []string{"before", "after"}, "not": object{"required": []string{"tasks"}}},
+		{"required": []string{"tasks"}, "not": object{"anyOf": []object{{"required": []string{"before"}}, {"required": []string{"after"}}}}},
+	}
 	add("dep_remove", "Remove a dependency.", KindWrite, object{"before": ref(), "after": ref()}, "before", "after")
 	add("apply", "Preview or atomically create a plan. Split large plans into batches.", KindWrite, object{"folders": object{"type": "array"}, "tasks": object{"type": "array"}, "edges": object{"type": "array"}, "dry_run": flag()})
 	add("undo", "Undo a mutation by sequence number.", KindWrite, object{"seq": object{"type": "integer", "minimum": 1}}, "seq")
