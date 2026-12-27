@@ -54,9 +54,13 @@ type Executor struct {
 func New(service *app.Service) *Executor {
 	e := &Executor{service: service}
 	e.handlers = map[string]handler{
-		"tree": e.read(tree),
-		"next": e.read(next),
-		"list": e.read(list),
+		"tree":   e.read(tree),
+		"next":   e.read(next),
+		"list":   e.read(list),
+		"show":   e.read(show),
+		"search": e.read(search),
+		"graph":  e.read(graph),
+		"log":    e.log,
 	}
 	return e
 }
