@@ -356,3 +356,85 @@
   white-space: nowrap;
   line-height: 22px;
 }
+.tf-ws .ws-tools {
+  justify-content: flex-start;
+  margin: 8px 0;
+}
+.tf-ws .ws-tools button {
+  background: var(--surface-container);
+}
+.tf-ws .ws-tools [aria-pressed="true"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.tf-ws .ws-graph {
+  height: max(320px, calc(100% - 170px));
+  isolation: isolate;
+}
+.tf-ws .ws-node {
+  display: grid;
+  align-items: center;
+  padding: 0 12px;
+  height: 100%;
+  border-radius: var(--r-card);
+  background: var(--group-bg);
+  border: 1px solid var(--outline-variant);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+.tf-ws .ws-node span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tf-ws .ws-node[data-status="ready"] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.tf-ws .ws-node:is([data-status="done"], [data-status="dropped"]) {
+  text-decoration: line-through;
+  color: var(--on-surface-faint);
+  background: var(--surface-container);
+}
+.tf-ws .ws-lit .ws-node {
+  outline: 2px solid var(--primary);
+}
+.tf-ws .ws-band {
+  position: absolute;
+  border-radius: var(--r-modal);
+  background: color-mix(in srgb, var(--secondary-container) 32%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+.tf-ws .ws-link-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50%;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  padding: 10px 16px;
+  border-radius: var(--r-btn);
+  z-index: 5;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.tf-ws dialog:not(.ws-sheet, .ws-drawer) {
+  border: none;
+  border-radius: var(--r-modal);
+  background: var(--surface-high);
+  color: inherit;
+  box-shadow: var(--shadow-3);
+  max-width: min(440px, 92vw);
+  overflow-wrap: anywhere;
+  padding: 24px;
+}
+.tf-ws .ws-node .react-flow__handle {
+  visibility: hidden;
+}
+.tf-ws .ws-graph .react-flow__viewport-portal {
+  pointer-events: none;
+  z-index: -1;
+}
