@@ -73,6 +73,11 @@ func setup() error {
  GRANT CONNECT ON DATABASE taskflow TO taskflow_app;
  GRANT USAGE ON SCHEMA public TO taskflow_app;
  GRANT SELECT,INSERT ON users TO taskflow_app;
+ GRANT UPDATE(next_task_number, pruned_seq) ON users TO taskflow_app;
+ GRANT SELECT,INSERT,UPDATE,DELETE ON folders,workspace_tasks TO taskflow_app;
+ GRANT SELECT,INSERT,DELETE ON task_dependencies,next_order,deliveries TO taskflow_app;
+ GRANT SELECT,INSERT,UPDATE ON mutations,user_prefs,api_tokens TO taskflow_app;
+ GRANT SELECT,UPDATE ON workspace_sync_clock TO taskflow_app;
  GRANT UPDATE(password_hash, credentials_version, email_verified_at) ON users TO taskflow_app;
  GRANT SELECT,INSERT,UPDATE ON sessions TO taskflow_app;
  GRANT SELECT,INSERT,UPDATE,DELETE ON email_tokens,email_outbox,email_reset_requests TO taskflow_app;
