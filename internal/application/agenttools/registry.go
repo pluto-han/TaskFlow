@@ -61,6 +61,9 @@ func New(service *app.Service) *Executor {
 		"search": e.read(search),
 		"graph":  e.read(graph),
 		"log":    e.log,
+		"mkdir":  e.write(mkdir),
+		"add":    e.write(addTask),
+		"edit":   e.write(editTask),
 	}
 	return e
 }
@@ -95,11 +98,16 @@ func (e *Executor) Tools() []ToolMeta {
 	add("log", "List recent changes and their actors.", KindRead, object{"limit": limit(20, 100)})
 	add("mkdir", "Create a folder by absolute path.", KindWrite, object{"path": str(), "description": str()}, "path")
 	fields := func() object {
-		return object{"title": str(), "description": str(), "folder": str(), "start_date": str(), "due_from": str(), "due": str()}
+		date := func() object { return object{"type": []string{"string", "null"}} }
+		return object{"title": str(), "description": str(), "folder": str(), "start_date": date(), "due_from": date(), "due": date()}
 	}
-	add("add", "Create a task.", KindWrite, fields(), "title")
+	create := fields()
+	for _, key := range []string{"before", "after"} {
+		create[key] = object{"oneOf": []object{ref(), {"type": "array", "items": ref()}}}
+	}
+	add("add", "Create a task, optionally before or after other tasks.", KindWrite, create, "title")
 	edit := fields()
-	edit["task"], edit["replace"], edit["append"] = ref(), object{"type": "object"}, str()
+	edit["task"], edit["replace"], edit["append"] = ref(), object{"type": "object", "properties": object{"old": object{"type": "string", "minLength": 1}, "new": str()}, "required": []string{"old", "new"}}, str()
 	add("edit", "Update task fields, replace unique text or append text.", KindWrite, edit, "task")
 	add("done", "Complete a task.", KindWrite, object{"task": ref()}, "task")
 	add("drop", "Drop a task and optionally its dependents.", KindWrite, object{"task": ref(), "with_after": flag()}, "task")
@@ -135,7 +143,7 @@ func (e *Executor) Call(ctx context.Context, user, actor, name string, rawArgs j
 			return Reply{}, invalid("arguments must be a JSON object")
 		}
 	}
-	if h := e.handlers[name]; h != nil {
+	if h := e.handlers[name]; h != nil && e.service != nil {
 		return h(ctx, user, actor, args)
 	}
 	return Reply{}, &ToolError{Code: "NOT_IMPLEMENTED", Message: name + " is not implemented", Status: 501}

@@ -1,0 +1,322 @@
+package applicationagenttools
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	g "github.com/pluto-han/taskflow/internal/domain/graph"
+	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+)
+
+func mapWorkspaceError(b g.Board, err error) error {
+	var cycle *w.CycleError
+	if errors.As(err, &cycle) {
+		labels := []string{}
+		for _, id := range cycle.Path {
+			label := id
+			if t, ok := b.Tasks[id]; ok {
+				label = fmt.Sprintf("#%d", t.Number)
+			}
+			labels = append(labels, label)
+		}
+		return &ToolError{Code: "CYCLE_DETECTED", Status: 400, Message: "Dependency cycle: " + strings.Join(labels, " -> "), CyclePath: cycle.Path}
+	}
+	for _, m := range []struct {
+		cause  error
+		code   string
+		status int
+	}{
+		{w.ErrConflict, "CONFLICT", 409},
+		{w.ErrIdempotencyConflict, "IDEMPOTENCY_CONFLICT", 409},
+		{w.ErrUndoConflict, "UNDO_CONFLICT", 409},
+		{w.ErrInvalid, "INVALID_REQUEST", 400},
+		{w.ErrReadOnlyToken, "READ_ONLY_TOKEN", 403},
+		{w.ErrUnauthorized, "UNAUTHORIZED", 401},
+	} {
+		if errors.Is(err, m.cause) {
+			return &ToolError{Code: m.code, Status: m.status, Message: m.cause.Error()}
+		}
+	}
+	return err
+}
+
+type writePlan struct {
+	board           g.Board
+	user, requestID string
+	ops             []w.Operation
+}
+
+func requestID(args object) (string, error) {
+	raw, err := option(args, "request_id", "")
+	if err != nil {
+		return "", err
+	}
+	return NormalizeRequestID(raw)
+}
+
+func (e *Executor) prepare(ctx context.Context, user string, args object) (*writePlan, error) {
+	id, err := requestID(args)
+	if err != nil {
+		return nil, err
+	}
+	snap, err := e.service.Snapshot(ctx, user)
+	if err != nil {
+		return nil, mapWorkspaceError(snap.Board, err)
+	}
+	// Rebuild versioned operations on retries. MutateAs still verifies the
+	// operation hash under the owner lock, including for a reused request ID.
+	if args["request_id"] == id && snap.Seq > 0 {
+		history, err := e.service.History(ctx, user, 500)
+		if err != nil {
+			return nil, mapWorkspaceError(snap.Board, err)
+		}
+		for i, b := range history {
+			if b.ID == id && b.Seq <= snap.Seq {
+				for _, change := range history[:i+1] {
+					if change.Seq <= snap.Seq {
+						snap.Board = withEffects(snap.Board, w.Effects{Before: change.Effects.After, After: change.Effects.Before})
+					}
+				}
+				break
+			}
+		}
+	}
+	return &writePlan{board: snap.Board, user: user, requestID: id}, nil
+}
+
+func (e *Executor) write(run func(*writePlan, object) (object, error)) handler {
+	return func(ctx context.Context, user, actor string, args object) (Reply, error) {
+		p, err := e.prepare(ctx, user, args)
+		if err != nil {
+			return Reply{}, err
+		}
+		p.board.Folders = patched(p.board.Folders, nil, nil)
+		data, err := run(p, args)
+		if err != nil {
+			return Reply{}, err
+		}
+		batch, err := e.service.MutateAs(ctx, user, actor, p.requestID, p.ops)
+		if err != nil {
+			return Reply{}, mapWorkspaceError(p.board, err)
+		}
+		if taskID, ok := data["task_id"].(string); ok {
+			t := batch.Effects.After.Tasks[taskID]
+			data["number"], data["ref"] = t.Number, fmt.Sprintf("#%d", t.Number)
+		}
+		reply, err := result(data)
+		reply.Seq = &batch.Seq
+		return reply, err
+	}
+}
+
+func patched[T any](current, before, after map[string]T) map[string]T {
+	out := make(map[string]T, len(current))
+	maps.Copy(out, current)
+	for id := range before {
+		delete(out, id)
+	}
+	maps.Copy(out, after)
+	return out
+}
+
+func withEffects(b g.Board, e w.Effects) g.Board {
+	b.Tasks = patched(b.Tasks, e.Before.Tasks, e.After.Tasks)
+	b.Folders = patched(b.Folders, e.Before.Folders, e.After.Folders)
+	b.NextOrder = patched(b.NextOrder, e.Before.NextOrder, e.After.NextOrder)
+	b.Edges = slices.DeleteFunc(slices.Clone(b.Edges), func(edge g.Edge) bool { return slices.Contains(e.Before.Edges, edge) })
+	b.Edges = append(b.Edges, e.After.Edges...)
+	if e.After.Timezone != "" {
+		b.Timezone = e.After.Timezone
+	}
+	return b
+}
+
+// Stable IDs keep creation operations identical across request retries.
+func (p *writePlan) entityID(label string) string {
+	h := sha256.Sum256([]byte(p.user + ":" + p.requestID + ":" + label))
+	h[6] = h[6]&15 | 64
+	h[8] = h[8]&63 | 128
+	return fmt.Sprintf("%x-%x-%x-%x-%x", h[:4], h[4:6], h[6:8], h[8:10], h[10:16])
+}
+
+func (p *writePlan) folder(path string, leaf *g.Folder) (string, error) {
+	if leaf == nil && w.ValidID(path) {
+		return ResolveFolderRef(p.board, path)
+	}
+	parts, err := ParseFolderPath(path)
+	if err != nil {
+		return "", err
+	}
+	if leaf != nil && path == "/" {
+		return "", conflict("root already exists")
+	}
+	parent, prefix := "", ""
+	for _, name := range parts {
+		prefix += "/" + name
+		found := ""
+		for id, f := range p.board.Folders {
+			if f.ParentID == parent && f.Name == name {
+				if found != "" {
+					return "", conflict("ambiguous folder path")
+				}
+				found = id
+			}
+		}
+		if found != "" {
+			if prefix == path && leaf != nil {
+				return "", conflict("folder already exists")
+			}
+			parent = found
+			continue
+		}
+		var f g.Folder
+		if prefix == path && leaf != nil {
+			f = *leaf
+		}
+		f.ID, f.ParentID, f.Name = p.entityID("folder:"+prefix), parent, name
+		p.ops = append(p.ops, w.Operation{Type: "create_folder", Folder: f})
+		p.board.Folders[f.ID] = f
+		parent = f.ID
+	}
+	return parent, nil
+}
+
+func mkdir(p *writePlan, args object) (object, error) {
+	path, _ := args["path"].(string)
+	desc, err := option(args, "description", "")
+	if err != nil {
+		return nil, err
+	}
+	id, err := p.folder(path, &g.Folder{Description: desc})
+	return object{"folder_id": id, "path": path}, err
+}
+
+func taskFields(t *g.Task, args object) error {
+	var err error
+	t.Title, err = option(args, "title", t.Title)
+	if err != nil || strings.TrimSpace(t.Title) == "" {
+		return invalid("title must be nonempty")
+	}
+	t.Description, err = option(args, "description", t.Description)
+	if err != nil {
+		return err
+	}
+	for _, field := range []struct {
+		name  string
+		value *string
+	}{{"start_date", &t.StartDate}, {"due_from", &t.DueFrom}, {"due", &t.Due}} {
+		raw, ok := args[field.name]
+		if !ok {
+			continue
+		}
+		if raw == nil || raw == "" {
+			*field.value = ""
+			continue
+		}
+		date, _ := raw.(string)
+		*field.value, err = NormalizeDate(date, field.name != "start_date")
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *writePlan) createTask(args object, id string) error {
+	t := g.Task{ID: id}
+	if err := taskFields(&t, args); err != nil {
+		return err
+	}
+	path, err := option(args, "folder", "/")
+	if err != nil {
+		return err
+	}
+	t.FolderID, err = p.folder(path, nil)
+	if err != nil {
+		return err
+	}
+	p.ops = append(p.ops, w.Operation{Type: "create_task", Task: t})
+	return nil
+}
+
+func (p *writePlan) links(id string, args object, resolve func(any) (string, error)) error {
+	for _, key := range []string{"after", "before"} {
+		raw, ok := args[key]
+		if !ok {
+			continue
+		}
+		refs, ok := raw.([]any)
+		if !ok {
+			refs = []any{raw}
+		}
+		for _, ref := range refs {
+			other, err := resolve(ref)
+			if err != nil {
+				return err
+			}
+			edge := g.Edge{BeforeID: other, AfterID: id}
+			if key == "before" {
+				edge.BeforeID, edge.AfterID = id, other
+			}
+			p.ops = append(p.ops, w.Operation{Type: "add_dependency", Edge: edge})
+		}
+	}
+	return nil
+}
+
+func addTask(p *writePlan, args object) (object, error) {
+	id := p.entityID("task")
+	if err := p.createTask(args, id); err != nil {
+		return nil, err
+	}
+	err := p.links(id, args, func(raw any) (string, error) { return ResolveTaskRef(p.board, raw) })
+	return object{"task_id": id}, err
+}
+
+func editTask(p *writePlan, args object) (object, error) {
+	id, err := ResolveTaskRef(p.board, args["task"])
+	if err != nil {
+		return nil, err
+	}
+	t := p.board.Tasks[id]
+	if err := taskFields(&t, args); err != nil {
+		return nil, err
+	}
+	if _, ok := args["folder"]; ok {
+		t.FolderID, err = folderArg(p.board, args)
+		if err != nil {
+			return nil, err
+		}
+	}
+	_, full := args["description"]
+	raw, replace := args["replace"]
+	_, appendText := args["append"]
+	if full && (replace || appendText) {
+		return nil, invalid("description cannot be combined with replace or append")
+	}
+	if replace {
+		pair, _ := raw.(object)
+		old, _ := pair["old"].(string)
+		next, ok := pair["new"].(string)
+		if old == "" || !ok {
+			return nil, invalid("replace requires nonempty old and string new")
+		}
+		i := strings.Index(t.Description, old)
+		if i < 0 || i != strings.LastIndex(t.Description, old) {
+			return nil, conflict("expected exactly one match; call show and retry")
+		}
+		t.Description = strings.Replace(t.Description, old, next, 1)
+	}
+	suffix, err := option(args, "append", "")
+	if err != nil {
+		return nil, err
+	}
+	t.Description += suffix
+	p.ops = append(p.ops, w.Operation{Type: "update_task", Task: t, ExpectedVersion: t.Version})
+	return object{"task_id": id}, nil
+}
