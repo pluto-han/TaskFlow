@@ -1,16 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { GitFork } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { useWorkspaceTheme } from "../workspace/theme";
 
 export function PublicLayout({
   navigation,
   children,
-  workspace = false,
 }: {
   navigation?: ReactNode;
   children?: ReactNode;
-  workspace?: boolean;
 }) {
+  useWorkspaceTheme();
   const { user } = useAuth();
   const main = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -22,12 +23,13 @@ export function PublicLayout({
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
-      <div
-        className={workspace ? "shell workspace-shell" : "shell public-shell"}
-      >
+      <div className="shell public-shell">
         <header className="topbar">
           <Link className="brand" to="/next" aria-label="TaskFlow home">
-            TaskFlow
+            <span className="brand-mark" aria-hidden="true">
+              <GitFork size={16} />
+            </span>
+            <span>TaskFlow</span>
           </Link>
           {navigation ??
             (user && (

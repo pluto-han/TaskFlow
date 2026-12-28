@@ -20,7 +20,7 @@
   color-scheme: dark;
 }
 
-.tf-ws {
+:is(.tf-ws, .public-shell) {
   color-scheme: light;
   --text-scale: 1;
   --text-weight: 400;
@@ -104,7 +104,7 @@
 }
 
 /* Light mode tone overrides */
-:root[data-accent="nordic"] .tf-ws {
+:root[data-accent="nordic"] :is(.tf-ws, .public-shell) {
   --surface: #f7f4ee;
   --surface-low: #f2ede4;
   --group-bg: #fdfbf7;
@@ -136,7 +136,7 @@
   --inverse-primary: #e06d4a;
 }
 
-:root[data-accent="cobalt"] .tf-ws {
+:root[data-accent="cobalt"] :is(.tf-ws, .public-shell) {
   --surface: #f5f7fa;
   --surface-low: #eef1f6;
   --group-bg: #ffffff;
@@ -165,7 +165,7 @@
   --inverse-primary: #4c8bf5;
 }
 
-:root[data-accent="swiss"] .tf-ws {
+:root[data-accent="swiss"] :is(.tf-ws, .public-shell) {
   --surface: #fafafa;
   --surface-low: #f4f4f5;
   --group-bg: #ffffff;
@@ -196,7 +196,7 @@
 }
 
 /* Dark mode default: Graphite Studio Dark */
-:root[data-scheme="dark"] .tf-ws {
+:root[data-scheme="dark"] :is(.tf-ws, .public-shell) {
   color-scheme: dark;
   --surface: #141415;
   --surface-low: #0f0f10;
@@ -234,7 +234,7 @@
 }
 
 /* Dark mode tone overrides */
-:root[data-scheme="dark"][data-accent="nordic"] .tf-ws {
+:root[data-scheme="dark"][data-accent="nordic"] :is(.tf-ws, .public-shell) {
   --surface: #161513;
   --surface-low: #12110f;
   --group-bg: #1c1a18;
@@ -266,7 +266,7 @@
   --inverse-primary: #b84321;
 }
 
-:root[data-scheme="dark"][data-accent="cobalt"] .tf-ws {
+:root[data-scheme="dark"][data-accent="cobalt"] :is(.tf-ws, .public-shell) {
   --surface: #0b0d14;
   --surface-low: #07080d;
   --group-bg: #11141c;
@@ -298,7 +298,7 @@
   --inverse-primary: #1d5fd6;
 }
 
-:root[data-scheme="dark"][data-accent="swiss"] .tf-ws {
+:root[data-scheme="dark"][data-accent="swiss"] :is(.tf-ws, .public-shell) {
   --surface: #141415;
   --surface-low: #0f0f10;
   --group-bg: #19191b;
