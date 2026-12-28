@@ -85,8 +85,7 @@
 .tf-ws .done-row-time,
 .tf-ws .row-value,
 .tf-ws .rhythm-stats,
-.tf-ws .heat-stat dd,
-.tf-ws .sb-inner .search kbd {
+.tf-ws .heat-stat dd {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }

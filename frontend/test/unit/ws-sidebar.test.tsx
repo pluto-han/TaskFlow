@@ -52,6 +52,7 @@ it("includes descendants in counts while branches or all are collapsed and omits
   expect(screen.queryByRole("link", { name: /Legacy Tasks/i })).toBeNull();
   expect(screen.queryByText(/Synced/i)).toBeNull();
   expect(screen.queryByText(/seq #/i)).toBeNull();
+  expect(screen.queryByText("⌘K")).toBeNull();
   expect(screen.getByRole("link", { name: /alex@example\.com/ })).toHaveAttribute(
     "href",
     "/workspace/settings",

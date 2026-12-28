@@ -7,6 +7,9 @@
   font-weight: 300 700;
   font-style: normal;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 28%;
+  line-gap-override: 0%;
 }
 
 :root[data-scheme="light"] {

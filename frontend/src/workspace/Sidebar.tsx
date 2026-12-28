@@ -212,7 +212,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
               className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
               to={`/folders/${folder.id}`}
             >
-              <Folder size={17} />
+              <Folder size={16} />
               <span className="sb-name">{folder.name}</span>
               <span className="count">
                 {count.ready}/{count.open}
@@ -324,7 +324,6 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
           value={query}
           onChange={(e) => onSearch(e.target.value)}
         />
-        <kbd>⌘K</kbd>
       </label>
 
       <div className="sb-scroll">
@@ -332,7 +331,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
           className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
           to="/next"
         >
-          <StepForward size={18} />
+          <StepForward size={16} />
           <span className="sb-name">Next</span>
           <span className="count">{view.next_tasks.length}</span>
         </NavLink>
@@ -341,7 +340,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
           className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
           to="/done"
         >
-          <CircleCheck size={18} />
+          <CircleCheck size={16} />
           <span className="sb-name">Done</span>
         </NavLink>
 
@@ -349,7 +348,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
           className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
           to="/calendar"
         >
-          <Calendar size={18} />
+          <Calendar size={16} />
           <span className="sb-name">Calendar</span>
         </NavLink>
 
