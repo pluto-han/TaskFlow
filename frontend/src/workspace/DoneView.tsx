@@ -30,6 +30,7 @@ import {
   formatTimeInZone,
   groupByFolder,
   listFolderOptions,
+  summarizeMatrix,
   type DoneGroup,
   type DoneItem,
 } from "./doneModel";
@@ -253,6 +254,10 @@ export function DoneView({
     () => buildMatrixWeeks(today, countsByDay, 12),
     [today, countsByDay],
   );
+  const matrixSummary = useMemo(
+    () => summarizeMatrix(matrix.cells),
+    [matrix.cells],
+  );
 
   const todayCount = countsByDay.get(today) ?? 0;
   const weekCutoff = plusDays(today, -6);
@@ -429,7 +434,7 @@ export function DoneView({
 
   return (
     <>
-      <header className="main-head cal-narrow">
+      <header className="main-head">
         <div className="head-left">
           <h1 className="main-title">Done</h1>
         </div>
@@ -635,63 +640,101 @@ export function DoneView({
             </div>
 
             {matrixOpen ? (
-              <div
-                className="heat-matrix-wrap"
-                onMouseLeave={() => setHoveredDay(null)}
-              >
-                <div className="heat-months" aria-hidden="true">
-                  {matrix.monthLabels.map((m) => (
-                    <span
-                      key={`${m.col}-${m.label}`}
-                      style={{ gridColumnStart: m.col + 1 }}
+              <div className="heat-expanded">
+                <div
+                  className="heat-matrix-wrap"
+                  onMouseLeave={() => setHoveredDay(null)}
+                >
+                  <div className="heat-months" aria-hidden="true">
+                    {matrix.monthLabels.map((m) => (
+                      <span
+                        key={`${m.col}-${m.label}`}
+                        style={{ gridColumnStart: m.col + 1 }}
+                      >
+                        {m.label}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="heat-matrix-body">
+                    <div className="heat-weekdays" aria-hidden="true">
+                      <span>Mon</span>
+                      <span />
+                      <span>Wed</span>
+                      <span />
+                      <span>Fri</span>
+                      <span />
+                      <span />
+                    </div>
+                    <div
+                      className="heat-matrix"
+                      role="group"
+                      aria-label="Last 12 weeks completion heatmap"
                     >
-                      {m.label}
-                    </span>
-                  ))}
-                </div>
-                <div className="heat-matrix-body">
-                  <div className="heat-weekdays" aria-hidden="true">
-                    <span>Mon</span>
-                    <span />
-                    <span>Wed</span>
-                    <span />
-                    <span>Fri</span>
-                    <span />
-                    <span />
+                      {matrix.cells.map((cell) =>
+                        cell.future ? (
+                          <span
+                            key={cell.iso}
+                            className="heat-cell future"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <button
+                            key={cell.iso}
+                            type="button"
+                            className={`heat-cell${cell.level ? ` h${cell.level}` : ""}${cell.isToday ? " is-today" : ""}${selectedDay === cell.iso ? " sel" : ""}`}
+                            aria-label={`${formatDayLabel(cell.iso, today)}: ${cell.count} completed`}
+                            aria-pressed={selectedDay === cell.iso}
+                            title={`${formatDayLabel(cell.iso, today)} · ${cell.count} completed`}
+                            onMouseEnter={() =>
+                              setHoveredDay({ iso: cell.iso, count: cell.count })
+                            }
+                            onFocus={() =>
+                              setHoveredDay({ iso: cell.iso, count: cell.count })
+                            }
+                            onBlur={() => setHoveredDay(null)}
+                            onClick={() => toggleDay(cell.iso)}
+                          />
+                        ),
+                      )}
+                    </div>
                   </div>
-                  <div
-                    className="heat-matrix"
-                    role="group"
-                    aria-label="Last 12 weeks completion heatmap"
-                  >
-                    {matrix.cells.map((cell) =>
-                      cell.future ? (
-                        <span
-                          key={cell.iso}
-                          className="heat-cell future"
-                          aria-hidden="true"
-                        />
+                </div>
+                <dl className="heat-summary" aria-label="12-week summary">
+                  <div className="heat-stat">
+                    <dt>12-week total</dt>
+                    <dd>{matrixSummary.total}</dd>
+                  </div>
+                  <div className="heat-stat">
+                    <dt>Active days</dt>
+                    <dd>
+                      {matrixSummary.activeDays}
+                      <span className="heat-stat-sub">
+                        {" "}
+                        / {matrixSummary.totalDays}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className="heat-stat">
+                    <dt>Weekly avg</dt>
+                    <dd>{matrixSummary.weeklyAvg}</dd>
+                  </div>
+                  <div className="heat-stat">
+                    <dt>Best day</dt>
+                    <dd>
+                      {matrixSummary.bestDay ? (
+                        <>
+                          {matrixSummary.bestDay.count}
+                          <span className="heat-stat-sub">
+                            {" "}
+                            · {formatDayLabel(matrixSummary.bestDay.iso, today)}
+                          </span>
+                        </>
                       ) : (
-                        <button
-                          key={cell.iso}
-                          type="button"
-                          className={`heat-cell${cell.level ? ` h${cell.level}` : ""}${cell.isToday ? " is-today" : ""}${selectedDay === cell.iso ? " sel" : ""}`}
-                          aria-label={`${formatDayLabel(cell.iso, today)}: ${cell.count} completed`}
-                          aria-pressed={selectedDay === cell.iso}
-                          title={`${formatDayLabel(cell.iso, today)} · ${cell.count} completed`}
-                          onMouseEnter={() =>
-                            setHoveredDay({ iso: cell.iso, count: cell.count })
-                          }
-                          onFocus={() =>
-                            setHoveredDay({ iso: cell.iso, count: cell.count })
-                          }
-                          onBlur={() => setHoveredDay(null)}
-                          onClick={() => toggleDay(cell.iso)}
-                        />
-                      ),
-                    )}
+                        "—"
+                      )}
+                    </dd>
                   </div>
-                </div>
+                </dl>
               </div>
             ) : (
               <div

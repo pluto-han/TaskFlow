@@ -197,6 +197,36 @@ export function buildMatrixWeeks(
   return { cells, monthLabels, totalWeeks: weeks };
 }
 
+export interface MatrixSummary {
+  total: number;
+  activeDays: number;
+  totalDays: number;
+  weeklyAvg: string;
+  bestDay: { iso: string; count: number } | null;
+}
+
+export function summarizeMatrix(cells: MatrixCell[]): MatrixSummary {
+  let total = 0;
+  let activeDays = 0;
+  let totalDays = 0;
+  let bestDay: { iso: string; count: number } | null = null;
+  for (const cell of cells) {
+    if (cell.future) continue;
+    totalDays++;
+    total += cell.count;
+    if (cell.count > 0) {
+      activeDays++;
+      if (!bestDay || cell.count > bestDay.count || (cell.count === bestDay.count && cell.iso > bestDay.iso)) {
+        bestDay = { iso: cell.iso, count: cell.count };
+      }
+    }
+  }
+  const weeks = totalDays > 0 ? totalDays / 7 : 1;
+  const avg = total / weeks;
+  const weeklyAvg = Number.isInteger(avg) ? String(avg) : avg.toFixed(1);
+  return { total, activeDays, totalDays, weeklyAvg, bestDay };
+}
+
 export function deriveHistoryMeta(batches: Batch[]): {
   completedAt: Record<string, number>;
   actors: Record<string, string>;

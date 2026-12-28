@@ -242,6 +242,8 @@ it("toggles 30-day strip and 12-week matrix and filters by clicking a day cell",
   const matrix = screen.getByRole("group", {
     name: "Last 12 weeks completion heatmap",
   });
+  expect(screen.getByText("12-week total")).toBeVisible();
+  expect(screen.getByText("Active days")).toBeVisible();
   const nov15 = within(matrix).getByRole("button", {
     name: "Sun, Nov 15: 1 completed",
   });
