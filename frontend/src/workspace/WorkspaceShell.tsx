@@ -18,6 +18,7 @@ import { useColumns, useWindowWidth } from "./columns";
 import { useWorkspaceTheme } from "./theme";
 import "../styles/ws-shell.css";
 import "../styles/ws-lists.css";
+import "../styles/ws-done.css";
 import "../styles/ws-detail.css";
 import "../styles/ws-dates.css";
 import "../styles/ws-controls.css";

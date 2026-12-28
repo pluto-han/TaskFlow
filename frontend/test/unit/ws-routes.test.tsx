@@ -218,7 +218,7 @@ it("renders /calendar, /done, /agent, and legacy /tasks link coexistence", async
   cal.unmount();
 
   const first = mount("/done");
-  await screen.findByRole("heading", { name: "Done & History" });
+  await screen.findByRole("heading", { name: "Done" });
   first.unmount();
 
   const second = mount("/agent");

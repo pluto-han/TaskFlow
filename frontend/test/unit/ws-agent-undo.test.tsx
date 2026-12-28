@@ -63,14 +63,19 @@ it("lists completed tasks and attributed history with undo references", async ()
       <DoneView onSelect={select} />
     </WorkspaceProvider>,
   );
-  fireEvent.click(await screen.findByText("#3 Launch"));
+  await screen.findByText("November 2023 · 1 completed");
+  fireEvent.click(screen.getByText("Launch"));
   expect(select).toHaveBeenCalledWith("a");
-  expect(await screen.findByText("by Claude Code")).toBeVisible();
-  expect(screen.getByText("by You")).toBeVisible();
-  expect(screen.getByText("Undo of #2")).toBeVisible();
-  expect(screen.getAllByText('Created "Launch"')).toHaveLength(2);
-  expect(screen.getAllByText("Undo")).toHaveLength(2);
   expect(fetch.mock.calls[1][0]).toBe("/api/v1/history?limit=100");
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  const activity = within(
+    await screen.findByRole("region", { name: "Recent activity" }),
+  );
+  expect(await activity.findByText("by Claude Code")).toBeVisible();
+  expect(activity.getByText("by You")).toBeVisible();
+  expect(activity.getByText("Undo of #2")).toBeVisible();
+  expect(activity.getAllByText('Created "Launch"')).toHaveLength(2);
+  expect(activity.getAllByText("Undo")).toHaveLength(2);
   fetch
     .mockResolvedValueOnce(
       Response.json({
@@ -80,8 +85,8 @@ it("lists completed tasks and attributed history with undo references", async ()
       }),
     )
     .mockResolvedValueOnce(Response.json({ batches: [] }));
-  fireEvent.click(screen.getAllByText("Undo")[1]);
-  await screen.findByText("No recent activity.");
+  fireEvent.click(activity.getAllByText("Undo")[1]);
+  await activity.findByText("No recent activity.");
   expect(fetch.mock.calls[2][0]).toBe("/api/v1/undo/2");
 });
 function Action() {

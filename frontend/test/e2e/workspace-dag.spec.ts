@@ -483,6 +483,26 @@ test("desktop calm DAG workspace smoke flow with zero CSP or storage pollution",
     await expect(page).toHaveURL(/\/calendar$/);
     await expect(page.getByRole("button", { name: "Month" })).toBeVisible();
 
+    // Open Done calm logbook, toggle 12-week heatmap matrix, and open Activity drawer.
+    await page.getByRole("link", { name: "Done" }).click();
+    await expect(page).toHaveURL(/\/done$/);
+    await expect(page.getByRole("heading", { name: "Done" })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Last 30 days completion heatmap" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "12 weeks" }).click();
+    await expect(
+      page.getByRole("group", { name: "Last 12 weeks completion heatmap" }),
+    ).toBeVisible();
+    await page
+      .getByRole("region", { name: "Completion rhythm" })
+      .getByRole("button", { name: "30 days" })
+      .click();
+    await page.getByRole("button", { name: "Activity" }).click();
+    await expect(
+      page.getByRole("region", { name: "Recent activity" }),
+    ).toBeVisible();
+
     // Sidebar has no Synced/seq # chrome and bottom-left user row opens Settings -> Developer (Agent & MCP).
     await expect(page.locator("aside.sidebar")).not.toContainText(/Synced|seq #/i);
     await page.getByRole("link", { name: /calm-e2e@example\.com/ }).click();

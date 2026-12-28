@@ -1,0 +1,494 @@
+/* Calm Logbook Done page: rhythm heatmap (30d strip / 12w matrix), filters, activity drawer, and archive folds */
+
+.tf-ws.desk .done-page {
+  max-width: 680px;
+  margin-inline: auto;
+  padding-bottom: 40px;
+}
+
+.tf-ws .done-tool-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--outline-variant);
+  background: var(--group-bg);
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+@media (hover: hover) {
+  .tf-ws .done-tool-btn:hover {
+    background: var(--press);
+    color: var(--on-surface);
+  }
+}
+
+.tf-ws .done-tool-btn.on,
+.tf-ws .done-tool-btn[aria-expanded="true"] {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
+
+.tf-ws .done-tool-btn[data-copied] {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--outline-variant));
+}
+
+.tf-ws .done-tool-btn[data-failed] {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 45%, var(--outline-variant));
+}
+
+/* Activity slide-down drawer */
+.tf-ws .done-activity {
+  margin: 0 16px 14px;
+  background: var(--group-bg);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  --sep-left: 60px;
+}
+
+.tf-ws .done-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 0.5px solid var(--outline-variant);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .done-activity-empty {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .done-activity-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.tf-ws .done-activity-list .log-row + .log-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 60px;
+  right: 0;
+  height: 0.5px;
+  background: var(--outline-variant);
+}
+
+/* Rhythm heatmap card */
+.tf-ws .rhythm-card {
+  margin: 0 16px 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--group-bg);
+}
+
+.tf-ws .rhythm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tf-ws .rhythm-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-ws .rhythm-stats .rhythm-sub {
+  font-weight: 400;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .rhythm-clear {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (hover: hover) {
+  .tf-ws .rhythm-clear:hover {
+    background: var(--press);
+    color: var(--on-surface);
+  }
+}
+
+.tf-ws .rhythm-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.tf-ws .rhythm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--on-surface-faint);
+}
+
+.tf-ws .rhythm-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: block;
+}
+
+.tf-ws .rhythm-toggle {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .rhythm-toggle svg {
+  transition: transform 0.18s var(--ease);
+}
+
+.tf-ws .rhythm-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .tf-ws .rhythm-toggle:hover {
+    background: var(--press);
+    color: var(--on-surface);
+  }
+}
+
+/* Heatmap cells (theme-aware across all 8 presets × Light & Dark) */
+.tf-ws .heat-cell,
+.tf-ws .rhythm-swatch {
+  background: var(--surface-container);
+  border-radius: 4px;
+}
+
+.tf-ws .heat-cell.h1,
+.tf-ws .rhythm-swatch.h1 {
+  background: color-mix(in srgb, var(--primary) 24%, var(--surface-container));
+}
+
+.tf-ws .heat-cell.h2,
+.tf-ws .rhythm-swatch.h2 {
+  background: color-mix(in srgb, var(--primary) 46%, var(--surface-container));
+}
+
+.tf-ws .heat-cell.h3,
+.tf-ws .rhythm-swatch.h3 {
+  background: color-mix(in srgb, var(--primary) 72%, var(--surface-container));
+}
+
+.tf-ws .heat-cell.h4,
+.tf-ws .rhythm-swatch.h4 {
+  background: var(--primary);
+}
+
+.tf-ws .heat-cell {
+  display: block;
+  width: 100%;
+  outline: 1px solid transparent;
+  outline-offset: 0;
+  transition:
+    transform 0.12s var(--ease),
+    outline-color 0.12s;
+}
+
+.tf-ws .heat-cell.is-today {
+  outline: 1.5px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.tf-ws .heat-cell.sel {
+  outline: 2px solid var(--on-surface);
+  outline-offset: 1px;
+}
+
+.tf-ws .heat-cell.future {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .tf-ws .heat-cell:not(.future, .sel, .is-today):hover {
+    outline-color: var(--outline);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tf-ws .heat-cell:not(.future):hover {
+    transform: scale(1.14);
+  }
+}
+
+/* 30-day compact single-row strip */
+.tf-ws .heat-strip {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tf-ws .heat-strip .heat-cell {
+  height: 18px;
+}
+
+/* Expanded 12-week Monday–Sunday matrix */
+.tf-ws .heat-matrix-wrap {
+  padding-top: 2px;
+}
+
+.tf-ws .heat-months {
+  margin-left: 30px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  font-size: 11px;
+  color: var(--on-surface-faint);
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.tf-ws .heat-months span {
+  white-space: nowrap;
+}
+
+.tf-ws .heat-matrix-body {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 4px;
+  align-items: stretch;
+}
+
+.tf-ws .heat-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 16px);
+  gap: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--on-surface-faint);
+  align-items: center;
+}
+
+.tf-ws .heat-matrix {
+  display: grid;
+  grid-template-rows: repeat(7, 16px);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.tf-ws .heat-matrix .heat-cell {
+  height: 16px;
+  border-radius: 4px;
+}
+
+/* Filter bar */
+.tf-ws .done-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 16px 14px;
+}
+
+.tf-ws .done-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tf-ws .done-pill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px;
+  border: 1px solid var(--outline-variant);
+  background: var(--group-bg);
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+@media (hover: hover) {
+  .tf-ws .done-pill:hover {
+    background: var(--press);
+    color: var(--on-surface);
+  }
+}
+
+.tf-ws .done-pill.on,
+.tf-ws .done-pill[aria-pressed="true"] {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+  font-weight: 600;
+}
+
+.tf-ws .done-folder-wrap {
+  position: relative;
+}
+
+.tf-ws .done-folder-wrap .menu {
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 210px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+/* Task rows & archive sections */
+.tf-ws .done-section {
+  margin-top: 18px;
+}
+
+.tf-ws .done-section:first-child {
+  margin-top: 4px;
+}
+
+.tf-ws .done-section .group-title {
+  margin-top: 0;
+}
+
+.tf-ws .done-row-time {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--on-surface-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tf-ws .done-badge-dropped {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tf-ws .done-archive {
+  margin-top: 14px;
+}
+
+.tf-ws .done-empty {
+  margin: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--on-surface-variant);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .tf-ws .main-head .head-actions.done-head-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .tf-ws.phone .main-head .head-actions.done-head-actions {
+    margin-left: -40px;
+    width: calc(100% + 40px);
+  }
+
+  .tf-ws .main-head .head-actions.done-head-actions .seg {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .tf-ws .main-head .head-actions.done-head-actions .seg button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .tf-ws .main-head .head-actions.done-head-actions .done-tool-btn {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  .tf-ws .heat-strip {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .tf-ws .heat-strip .heat-cell {
+    height: 14px;
+  }
+
+  .tf-ws .heat-months {
+    margin-left: 0;
+  }
+
+  .tf-ws .heat-matrix-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tf-ws .heat-weekdays {
+    display: none;
+  }
+
+  .tf-ws .done-row-time {
+    display: none;
+  }
+
+  .tf-ws .rhythm-legend {
+    display: none;
+  }
+}
