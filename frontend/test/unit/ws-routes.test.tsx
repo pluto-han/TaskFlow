@@ -244,12 +244,12 @@ it("synchronizes theme changes live between WorkspaceSettingsView and WorkspaceS
 
   const user = userEvent.setup();
   await user.click(screen.getByRole("radio", { name: "Dark" }));
-  await user.click(screen.getByRole("radio", { name: "Blue" }));
+  await user.click(screen.getByRole("radio", { name: "Cobalt Ink" }));
 
   expect(document.documentElement.dataset.scheme).toBe("dark");
-  expect(document.documentElement.dataset.accent).toBe("blue");
+  expect(document.documentElement.dataset.accent).toBe("cobalt");
   expect(localStorage.getItem("taskflow.workspace.scheme")).toBe("dark");
-  expect(localStorage.getItem("taskflow.workspace.accent")).toBe("blue");
+  expect(localStorage.getItem("taskflow.workspace.accent")).toBe("cobalt");
 });
 
 it("handles keyboard shortcuts and skips single-key shortcuts while typing", async () => {

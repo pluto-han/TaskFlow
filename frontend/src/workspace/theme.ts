@@ -1,18 +1,48 @@
 import { useLayoutEffect, useState } from "react";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import "../styles/ws-tokens.css";
 import "../styles/ws-base.css";
 
 export const ACCENT_PRESETS = [
-  { id: "emerald", label: "Emerald", preview: "#1B6B51" },
-  { id: "lime", label: "Lime", preview: "#586420" },
-  { id: "cyan", label: "Cyan", preview: "#006874" },
-  { id: "blue", label: "Blue", preview: "#3D5F90" },
-  { id: "indigo", label: "Indigo", preview: "#585992" },
-  { id: "purple", label: "Purple", preview: "#6E528A" },
-  { id: "pink", label: "Pink", preview: "#884B6B" },
-  { id: "gray", label: "Gray", preview: "#5E5E5E" },
+  {
+    id: "nordic",
+    label: "Nordic Paper",
+    description: "Warm paper & terracotta",
+    preview: "#B84321",
+    surfacePreview: "#F7F4EE",
+    darkPreview: "#E06D4A",
+    darkSurfacePreview: "#161513",
+  },
+  {
+    id: "graphite",
+    label: "Graphite Studio",
+    description: "Neutral graphite & moss",
+    preview: "#1B7A52",
+    surfacePreview: "#FAFAFA",
+    darkPreview: "#46B385",
+    darkSurfacePreview: "#141415",
+  },
+  {
+    id: "cobalt",
+    label: "Cobalt Ink",
+    description: "Deep ink & cobalt",
+    preview: "#1D5FD6",
+    surfacePreview: "#F5F7FA",
+    darkPreview: "#4C8BF5",
+    darkSurfacePreview: "#0B0D14",
+  },
+  {
+    id: "swiss",
+    label: "Swiss Daylight",
+    description: "Pure neutral & ochre",
+    preview: "#A85108",
+    surfacePreview: "#FFFFFF",
+    darkPreview: "#E08A2E",
+    darkSurfacePreview: "#141415",
+  },
 ] as const;
+
+export const THEME_PRESETS = ACCENT_PRESETS;
 
 export type AccentPreset = (typeof ACCENT_PRESETS)[number]["id"];
 export type SchemePreference = "system" | "light" | "dark";
@@ -25,7 +55,7 @@ export function readThemePrefs(): {
   scheme: SchemePreference;
   accent: AccentPreset;
 } {
-  const defaults = { scheme: "system", accent: "emerald" } as const;
+  const defaults = { scheme: "system", accent: "graphite" } as const;
   try {
     const scheme = localStorage.getItem(schemeKey);
     const accent = localStorage.getItem(accentKey);

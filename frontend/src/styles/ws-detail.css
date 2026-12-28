@@ -1,4 +1,4 @@
-/* NextTodo right-side task detail pane, vertical dependency rails, property chips, and sticky bar */
+/* TaskFlow right-side task detail pane, vertical dependency rails, property chips, and sticky bar */
 
 .tf-ws .detail {
   padding-bottom: 8px;
@@ -284,9 +284,9 @@
   outline: none;
   resize: none;
   background: none;
-  font: 600 22px / 1.3 var(--font);
+  font: 600 20px / 1.3 var(--font);
   color: var(--on-surface);
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
   field-sizing: content;
 }
 
@@ -302,12 +302,13 @@
 
 .tf-ws .pill {
   min-height: 22px;
-  border-radius: 11px;
-  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--outline-variant);
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   text-transform: capitalize;
 }
 
@@ -518,7 +519,7 @@
   font-size: 14px;
 }
 
-/* Sticky frosted bottom action bar */
+/* Sticky bottom action bar */
 .tf-ws .pane-inner .d-bar,
 .tf-ws .ws-overlay-body .d-bar {
   position: sticky;
@@ -537,9 +538,8 @@
   min-height: 60px;
   padding: 6px 16px calc(6px + var(--safe-bottom)) 8px;
   background: var(--bar-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 -0.5px 0 var(--outline-variant);
+  border-top: 1px solid var(--outline-variant);
+  box-shadow: none;
 }
 
 .tf-ws .d-act {
@@ -547,7 +547,7 @@
   min-width: 54px;
   height: 48px;
   padding: 0 6px;
-  border-radius: 12px;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -569,6 +569,6 @@
   min-width: 0;
   height: 44px;
   margin-left: 8px;
-  border-radius: 22px;
+  border-radius: var(--r-btn);
   font-size: 15px;
 }

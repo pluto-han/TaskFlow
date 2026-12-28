@@ -134,17 +134,17 @@ export function WorkspaceSettingsView({
               <div style={{ padding: "8px 4px 10px" }}>
                 <div
                   style={{
-                    padding: "4px 12px 6px",
+                    padding: "4px 12px 2px",
                     fontSize: 13,
                     color: "var(--on-surface-variant)",
                   }}
                 >
-                  Accent color
+                  Workspace tone
                 </div>
                 <div
                   role="radiogroup"
-                  aria-label="Accent color"
-                  className="color-choices"
+                  aria-label="Workspace tone"
+                  className="tone-grid"
                 >
                   {ACCENT_PRESETS.map((p) => {
                     const checked = theme.accent === p.id;
@@ -155,14 +155,29 @@ export function WorkspaceSettingsView({
                         role="radio"
                         aria-checked={checked}
                         aria-label={p.label}
-                        title={p.label}
-                        className="color-choice"
-                        style={{ "--swatch": p.preview } as CSSProperties}
+                        className="tone-card"
+                        style={
+                          {
+                            "--swatch-bg": p.surfacePreview,
+                            "--swatch-accent": p.preview,
+                            "--swatch-dark-bg": p.darkSurfacePreview,
+                            "--swatch-dark-accent": p.darkPreview,
+                          } as CSSProperties
+                        }
                         onClick={() => theme.setAccent(p.id)}
                       >
-                        <span className="swatch">
-                          {checked && <Check size={14} strokeWidth={2.75} />}
+                        <span className="tone-swatch" aria-hidden="true" />
+                        <span className="tone-meta">
+                          <span className="tone-name">{p.label}</span>
+                          <span className="tone-desc">{p.description}</span>
                         </span>
+                        {checked && (
+                          <Check
+                            size={16}
+                            strokeWidth={2}
+                            className="tone-check"
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -356,18 +371,6 @@ export function WorkspaceSettingsView({
               </div>
             </Link>
           </div>
-
-          <p
-            style={{
-              margin: "20px 32px 0",
-              fontSize: 12,
-              lineHeight: 1.55,
-              color: "var(--on-surface-faint)",
-            }}
-          >
-            The calm DAG workspace adapts ideas from NextTodo, MIT License,
-            Copyright (c) 2026 JunieXD.
-          </p>
         </section>
       </div>
     </>

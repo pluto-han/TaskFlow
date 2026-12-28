@@ -1,9 +1,9 @@
-/* NextTodo controls, buttons, settings cards, swatches, menus, modals, dialogs, and snackbar */
+/* TaskFlow controls, buttons, settings cards, tone picker, menus, dialogs, and snackbar */
 
 .tf-ws .icon-btn {
   width: 36px;
   height: 36px;
-  border-radius: 18px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   color: var(--on-surface-variant);
@@ -16,7 +16,7 @@
 .tf-ws .icon-btn.sm {
   width: 30px;
   height: 30px;
-  border-radius: 15px;
+  border-radius: 6px;
 }
 
 @media (hover: hover) {
@@ -41,7 +41,7 @@
   border-radius: var(--r-btn);
   padding: 0 20px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -54,13 +54,15 @@
 }
 
 .tf-ws .filled-btn {
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--btn-pri-bg);
+  color: var(--btn-pri-ink);
+  box-shadow: var(--top-edge);
 }
 
 .tf-ws .tonal-btn {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+  border: 1px solid var(--outline-variant);
 }
 
 .tf-ws :is(.filled-btn, .tonal-btn):disabled {
@@ -77,14 +79,14 @@
 .tf-ws .text-btn {
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 18px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   color: var(--primary);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   transition: background-color 0.15s;
 }
@@ -203,40 +205,107 @@
   outline: none;
 }
 
-/* Accent color swatch grid (28px circles) */
-.tf-ws .color-choices {
+/* Workspace tone selector (2×2 neutral-ramp cards) */
+.tf-ws .tone-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+
+@media (max-width: 480px) {
+  .tf-ws .tone-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tf-ws .tone-card {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--outline-variant);
+  background: var(--surface);
   padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: var(--on-surface);
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease);
 }
 
-.tf-ws .color-choice {
-  height: 36px;
+@media (hover: hover) {
+  .tf-ws .tone-card:hover {
+    background: var(--surface-container);
+    border-color: var(--outline);
+  }
+}
+
+.tf-ws .tone-card[aria-checked="true"] {
+  border-color: var(--primary);
+  background: var(--primary-container);
+}
+
+.tf-ws .tone-swatch {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  flex: none;
+  background: var(--swatch-bg);
+  border: 1px solid rgba(0, 0, 0, 0.12);
   display: grid;
   place-items: center;
-  border-radius: 50%;
 }
 
-.tf-ws .color-choice .swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--swatch);
-  color: #ffffff;
-  transition: transform 0.15s;
+.tf-ws .tone-swatch::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--swatch-accent);
 }
 
-.tf-ws .color-choice:hover .swatch {
-  transform: scale(1.08);
+:root[data-scheme="dark"] .tf-ws .tone-swatch {
+  background: var(--swatch-dark-bg);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
-.tf-ws .color-choice[aria-checked="true"] .swatch,
-.tf-ws .color-choice[aria-pressed="true"] .swatch {
-  outline: 2px solid var(--swatch);
-  outline-offset: 2px;
+:root[data-scheme="dark"] .tf-ws .tone-swatch::after {
+  background: var(--swatch-dark-accent);
+}
+
+.tf-ws .tone-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tf-ws .tone-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-ws .tone-desc {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-ws .tone-check {
+  flex: none;
+  color: var(--primary);
 }
 
 /* Monospace secret / code block */
@@ -407,10 +476,10 @@
 .tf-ws .snackbar button {
   height: 36px;
   padding: 0 12px;
-  border-radius: 18px;
+  border-radius: 8px;
   color: var(--inverse-primary);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   flex: none;
 }
 

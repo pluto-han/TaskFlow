@@ -1,4 +1,4 @@
-// Adapted from NextTodo (MIT), Copyright (c) 2026 JunieXD. See NOTICE.
+// Adapted from NextTodo (MIT License), Copyright (c) 2026 JunieXD.
 import type { BoardView, WorkspaceBoard, WorkspaceTask } from "./dag";
 type Edge = [string, string];
 const LANE = 24;

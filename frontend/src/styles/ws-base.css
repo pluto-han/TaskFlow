@@ -79,11 +79,19 @@
 .tf-ws code,
 .tf-ws pre,
 .tf-ws kbd,
-.tf-ws .mono {
+.tf-ws .mono,
+.tf-ws .count,
+.tf-ws .d-number,
+.tf-ws .done-row-time,
+.tf-ws .row-value,
+.tf-ws .rhythm-stats,
+.tf-ws .heat-stat dd,
+.tf-ws .sb-inner .search kbd {
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.tf-ws :is(time, .count, .d-number, .tabular) {
+.tf-ws :is(time, .count, .d-number, .done-row-time, .row-value, .rhythm-stats, .heat-stat dd, .tabular) {
   font-variant-numeric: tabular-nums;
 }
 

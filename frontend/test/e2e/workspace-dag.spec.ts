@@ -564,7 +564,7 @@ test("mobile calm DAG workspace tabs, drawer, bottom sheet, and live theme switc
     await tabBar.getByRole("link", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
     await page.getByRole("radio", { name: "Dark" }).click();
-    await page.getByRole("radio", { name: "Blue" }).click();
+    await page.getByRole("radio", { name: "Cobalt Ink" }).click();
 
     await expect
       .poll(() =>
@@ -573,7 +573,7 @@ test("mobile calm DAG workspace tabs, drawer, bottom sheet, and live theme switc
           accent: document.documentElement.dataset.accent,
         })),
       )
-      .toEqual({ scheme: "dark", accent: "blue" });
+      .toEqual({ scheme: "dark", accent: "cobalt" });
 
     await env.assertCleanRuntime();
   } finally {

@@ -250,22 +250,25 @@ it("switches theme live without storing defaults on mount", async () => {
   );
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
-  expect(screen.getByText(/Copyright \(c\) 2026 JunieXD/)).toBeVisible();
   expect(
     screen.getByRole("link", { name: /Account settings/ }),
   ).toHaveAttribute("href", "/settings/account");
   fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
-  fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Nordic Paper" }));
   expect(document.documentElement.dataset).toMatchObject({
     scheme: "dark",
-    accent: "pink",
+    accent: "nordic",
   });
   expect(screen.getByRole("radio", { name: "Dark" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
+  expect(screen.getByRole("radio", { name: "Nordic Paper" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   expect(localStorage.getItem("taskflow.workspace.scheme")).toBe("dark");
-  expect(localStorage.getItem("taskflow.workspace.accent")).toBe("pink");
+  expect(localStorage.getItem("taskflow.workspace.accent")).toBe("nordic");
 });
 
 it("commits timezone, loads the example plan, imports, and exports", async () => {

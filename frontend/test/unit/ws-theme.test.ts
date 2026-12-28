@@ -19,7 +19,7 @@ it("follows system changes without storing defaults", () => {
   expect(result.current.scheme).toBe("system");
   expect(document.documentElement.dataset).toMatchObject({
     scheme: "light",
-    accent: "emerald",
+    accent: "graphite",
   });
   expect(localStorage.length).toBe(0);
   media.matches = true;
@@ -35,8 +35,8 @@ it("persists only explicitly selected preferences", () => {
   const { result } = renderHook(useWorkspaceTheme);
   act(() => result.current.setScheme("dark"));
   expect(localStorage.length).toBe(1);
-  act(() => result.current.setAccent("blue"));
-  const prefs = { scheme: "dark", accent: "blue" };
+  act(() => result.current.setAccent("cobalt"));
+  const prefs = { scheme: "dark", accent: "cobalt" };
   expect(document.documentElement.dataset).toMatchObject(prefs);
   expect(readThemePrefs()).toEqual(prefs);
 });
@@ -47,7 +47,7 @@ it("ignores invalid preferences without repairing storage on mount", () => {
   const write = vi.spyOn(Storage.prototype, "setItem");
   expect(renderHook(useWorkspaceTheme).result.current).toMatchObject({
     scheme: "system",
-    accent: "emerald",
+    accent: "graphite",
   });
   expect(write).not.toHaveBeenCalled();
 });
@@ -55,21 +55,17 @@ it("ignores invalid preferences without repairing storage on mount", () => {
 it("works in memory with blocked storage", () => {
   vi.stubGlobal("localStorage", undefined);
   const { result } = renderHook(useWorkspaceTheme);
-  expect(result.current.accent).toBe("emerald");
-  act(() => result.current.setAccent("pink"));
-  expect(document.documentElement.dataset.accent).toBe("pink");
+  expect(result.current.accent).toBe("graphite");
+  act(() => result.current.setAccent("nordic"));
+  expect(document.documentElement.dataset.accent).toBe("nordic");
   vi.unstubAllGlobals();
 });
 
-it("offers the eight design presets", () => {
+it("offers the four workspace tone presets", () => {
   expect(ACCENT_PRESETS.map((p) => p.id)).toEqual([
-    "emerald",
-    "lime",
-    "cyan",
-    "blue",
-    "indigo",
-    "purple",
-    "pink",
-    "gray",
+    "nordic",
+    "graphite",
+    "cobalt",
+    "swiss",
   ]);
 });

@@ -1,4 +1,4 @@
-// Adapted from NextTodo (MIT), Copyright (c) 2026 JunieXD. See NOTICE.
+// Adapted from NextTodo (MIT License), Copyright (c) 2026 JunieXD.
 import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import workerUrl from "elkjs/lib/elk-worker.min.js?url";
 

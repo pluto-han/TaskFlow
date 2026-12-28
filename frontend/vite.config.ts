@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    build: {
+      assetsInlineLimit: (filePath) =>
+        filePath.endsWith(".woff2") ? false : undefined,
+    },
     server: {
       port: 5173,
       strictPort: true,

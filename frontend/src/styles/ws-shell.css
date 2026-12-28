@@ -1,4 +1,4 @@
-/* NextTodo 3-column desktop shell, sidebar, mobile tabbar, drawer, and bottom sheet */
+/* TaskFlow 3-column desktop shell, sidebar, mobile tabbar, drawer, and bottom sheet */
 
 .tf-ws {
   position: relative;
@@ -118,8 +118,8 @@
 .tf-ws .brand {
   font-family: var(--font);
   font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -129,15 +129,15 @@
 .tf-ws .brand-mark {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
-  background: var(--primary);
-  color: var(--on-primary);
+  border-radius: 6px;
+  background: var(--btn-pri-bg);
+  color: var(--btn-pri-ink);
   display: grid;
   place-items: center;
   flex: none;
 }
 
-/* Floating NextTodo sidebar toggle button */
+/* Floating sidebar toggle button */
 .tf-ws .side-toggle {
   position: absolute;
   z-index: 5;
@@ -200,7 +200,7 @@
   width: 100%;
   height: 36px;
   margin-bottom: 2px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -226,7 +226,8 @@
 .tf-ws .sb-item.active {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
-  font-weight: 600;
+  font-weight: 500;
+  box-shadow: var(--top-edge);
 }
 
 .tf-ws .sb-item > span.sb-name {
@@ -270,7 +271,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 10px;
+  border-radius: 8px;
   margin-bottom: 2px;
   padding-left: 4px;
 }
@@ -381,7 +382,7 @@
   gap: 4px;
   height: 36px;
   padding: 0 6px 0 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
 }
@@ -399,7 +400,7 @@
   width: 100%;
   height: 34px;
   margin-top: 4px;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 0 10px;
   display: flex;
   align-items: center;
@@ -433,7 +434,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
-  border-radius: 12px;
+  border-radius: 8px;
   transition: background-color 0.15s;
 }
 
@@ -449,10 +450,11 @@
 .tf-ws .avatar {
   width: 32px;
   height: 32px;
-  border-radius: 16px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
+  border-radius: 8px;
+  background: var(--surface-high);
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+  font-weight: 500;
   font-size: 14px;
   display: grid;
   place-items: center;
@@ -541,10 +543,10 @@
 
 .tf-ws .main-title {
   margin: 0;
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   color: var(--on-surface);
   overflow-wrap: anywhere;
 }
@@ -657,9 +659,8 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   background: var(--bar-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 -0.5px 0 var(--outline-variant);
+  border-top: 1px solid var(--outline-variant);
+  box-shadow: none;
 }
 
 .tf-ws .tab {
@@ -679,7 +680,7 @@
 .tf-ws .tab-ic {
   width: 52px;
   height: 30px;
-  border-radius: 15px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   transition: background-color calc(0.22s * var(--pace));
