@@ -2,35 +2,35 @@
 
 # TaskFlow
 
-TaskFlow is a web application for personal task management and project collaboration. It supports daily planning, shared projects, recurring tasks, and Discord channel reminders. You can use the hosted application or run your own instance.
+TaskFlow is a self-hostable task management and DAG-first workspace built with Go, PostgreSQL, and React. It combines a dependency-aware workspace, real-time sync, AI agent/MCP tooling, daily planning, shared projects, recurring tasks, and Discord channel reminders.
 
 [Open TaskFlow](https://taskflow.hancongzhang.com) · [Run locally](#run-locally) · [Report an issue](https://github.com/pluto-han/TaskFlow/issues)
 
 ## Features
 
-**Daily planning.** Create and manage tasks in Today. At midnight, tasks from the previous day leave the Today view and remain available in All tasks through the planned date filter. Daily planning follows the Europe/Amsterdam time zone, including daylight saving changes.
+**DAG Workspace.** Plan work across **Next** (derived ready queue with expandable downstream chains), nested **Folders** (multi-lane dependency rails and interactive ELK **Graph** with link mode and cycle detection), **Calendar** (Month / Week / Year), and a full-width **Done** logbook with a 12-week rhythm heatmap and Undo activity drawer. Changes sync in real time over SSE (`/api/v1/sync`).
 
-**Projects and collaboration.** Organize tasks into projects, assign priorities and due dates, and filter by status or priority. Invite other users to shared projects. Personal tasks remain private; project members can edit, complete, and delete tasks within shared projects.
+**Typography and Themes.** Self-hosted `PT Root UI VF` and `JetBrains Mono Variable` under a strict CSP (`default-src 'self'`), with four selectable neutral-ramp workspace tones (**Graphite Studio**, **Nordic Paper**, **Cobalt Ink**, and **Swiss Daylight**) across Light, Dark, and System modes.
 
-**Recurring tasks.** Schedule tasks to repeat daily or at a chosen interval in days. New occurrences appear in Today on their scheduled dates. Preview upcoming dates, edit schedules, or pause recurring tasks while retaining existing task history.
+**Agent & MCP Integration.** Open **Settings → Developer → Agent & MCP** to manage scoped API tokens and copy ready-to-use configurations for Claude Desktop, Cursor, and Codex. TaskFlow exposes a stateless Streamable HTTP `/mcp` endpoint with 20 unified tools for querying and updating folders, tasks, dependencies, and history with actor attribution and one-click Undo.
+
+**Daily planning & collaboration.** Alongside the DAG workspace, TaskFlow retains **Today** planning (Europe/Amsterdam with DST), **Projects** with member invitations, **Recurring tasks** with schedule previews and pause/resume, and optional **Discord channel reminders**.
 
 ## Get started
 
-Visit [TaskFlow](https://taskflow.hancongzhang.com), create an account, and add your first task in Today. Use Projects to organize related tasks and Recurring tasks to configure repeating schedules.
+Visit [TaskFlow](https://taskflow.hancongzhang.com), create an account, and start in **Next** or load the **Ship v1.0** starter plan from **Settings → Data & starter plan**. Import Todoist CSV/JSON or TaskFlow JSON exports directly, and export a full backup anytime.
 
-To share a project, ask the other person for the account ID shown in their Profile. Open Members & invitations in your project, create an invitation for that account, and share the link with them.
-
-Tasks are saved to your account. Your sign-in stays available across page refreshes and tabs for up to 24 hours. Signing out ends the session on the server.
+Tasks are saved to your account. Sessions stay active across refreshes and tabs for up to 24 hours; signing out revokes the session on the server.
 
 ## Discord reminders
 
-Connect a Discord channel from your Profile and enable reminders for selected recurring tasks. When a scheduled task is created, the bot sends a reminder to the connected channel and mentions the bound Discord user. Delivery is independent of task completion, and the bot does not send follow-up reminders.
+Connect a Discord channel from your account integrations and enable reminders for selected recurring tasks. When a scheduled task is created, the bot sends a reminder to the connected channel and mentions the bound Discord user.
 
-The TaskFlow bot must already be installed in your Discord server. Generate a connection code in Profile and use the supplied `/taskflow bind` command in the channel you want to connect. You need permission to manage that channel, and the bot needs permission to view it and send messages. Task titles in reminders are visible to everyone who can read the channel.
+The TaskFlow bot must already be installed in your Discord server. Generate a connection code in Integrations and run `/taskflow bind` in the target channel. You need permission to manage that channel, and the bot needs permission to view it and send messages. Task titles in reminders are visible to everyone who can read the channel.
 
 ## Run locally
 
-You can also run TaskFlow on your own computer. You will need Docker with Compose v2, Python 3, and OpenSSL. Docker builds the application, so you do not need to install Go or Node.js for this setup.
+You will need Docker with Compose v2, Python 3, and OpenSSL. Docker builds both the Go API and React frontend, so you do not need to install Go or Node.js locally to run the stack.
 
 ```bash
 git clone https://github.com/pluto-han/TaskFlow.git
@@ -40,12 +40,12 @@ docker compose -f compose.production.yaml build
 docker compose -f compose.production.yaml up -d --wait --wait-timeout 180
 ```
 
-Open [https://localhost:8443](https://localhost:8443) and create your account. The local setup generates a test certificate; your browser will not trust it until you import `.local/stack/ca.crt` as a certificate authority for local testing. These certificates are for local use, not a public server.
+Open [https://localhost:8443](https://localhost:8443) and create your account. The local setup generates a test certificate; import `.local/stack/ca.crt` as a certificate authority if you want your browser to trust it for local testing. These certificates are for local use only.
 
-Run the initialization script only once. Keep `.local/stack` with your installation, as it contains the credentials needed by your existing database. Task data is stored in a Docker volume and survives container restarts.
+Run the initialization script only once. Keep `.local/stack` with your installation, as it holds the credentials needed by your existing database. Task data is stored in a Docker volume and survives container restarts.
 
-Automatic recurring task generation, Discord delivery, and Redis caching are disabled by default in this local setup. Their settings are separate from starting the app; see the [Compose configuration](compose.production.yaml) and [developer notes](README_dev.md) if you want to configure your own instance.
+Automatic recurring task generation, Discord delivery, and Redis caching are disabled by default in this local setup. See [compose.production.yaml](compose.production.yaml) and [Makefile](Makefile) for configuration and verification commands.
 
 ## Feedback and development
 
-For bug reports and feature requests, [open an issue](https://github.com/pluto-han/TaskFlow/issues). Include the steps to reproduce the problem, the expected behavior, and the actual result. Contributions through pull requests are welcome.
+For bug reports and feature requests, [open an issue](https://github.com/pluto-han/TaskFlow/issues). Include reproduction steps, expected behavior, and actual behavior. Contributions through pull requests are welcome.
