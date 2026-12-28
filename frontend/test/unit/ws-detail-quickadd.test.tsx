@@ -150,7 +150,8 @@ it("autocompletes and submits after escaping a due chip", async () => {
 });
 it("renders GFM, edits with the current version and displays attribution", async () => {
   const { op } = await setup();
-  expect(screen.getByText("#8 · v3")).toBeVisible();
+  expect(screen.getByText("#8")).toBeVisible();
+  expect(screen.queryByText(/v3/)).toBeNull();
   expect((await screen.findByText("done")).tagName).toBe("DEL");
   const input = screen.getByLabelText("Title");
   fireEvent.change(input, { target: { value: "Release" } });
@@ -161,11 +162,11 @@ it("renders GFM, edits with the current version and displays attribution", async
     expected_version: 3,
     task: { title: "Release" },
   });
-  fireEvent.click(screen.getByText("Edit"));
+  fireEvent.click(screen.getByLabelText("Edit description"));
   const area = screen.getByLabelText("Description");
   fireEvent.change(area, { target: { value: "**Approved**" } });
   fireEvent.blur(area);
-  fireEvent.click(screen.getByText("Preview"));
+  fireEvent.click(screen.getByText("Done"));
   expect((await screen.findByText("Approved")).tagName).toBe("STRONG");
   expect(op().expected_version).toBe(4);
 });
@@ -173,13 +174,15 @@ it("defers on the workspace calendar and only deletes on confirmation", async ()
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-27T18:00Z"));
   const { fetch, op, close } = await setup();
-  fireEvent.click(screen.getByText("Tomorrow"));
+  fireEvent.click(screen.getByRole("button", { name: "Defer" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Tomorrow" }));
   await screen.findByText("by Claude Code");
   expect(op()).toMatchObject({
     expected_version: 3,
     task: { start_date: "2026-12-29" },
   });
-  fireEvent.click(screen.getByText("Delete"));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(screen.getByRole("dialog")).toBeVisible();
   expect(fetch).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText("Delete task"));

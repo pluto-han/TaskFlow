@@ -1,8 +1,32 @@
-import { lazy, Suspense, useRef, useState } from "react";
-import { X } from "lucide-react";
-import { useWorkspace } from "./store";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useInRouterContext, useNavigate } from "react-router";
+import {
+  ArrowUpRight,
+  CalendarArrowRight,
+  Clock,
+  Ellipsis,
+  Folder,
+  FolderInput,
+  Hourglass,
+  Pause,
+  Play,
+  Plus,
+  Search,
+  Trash2,
+  X,
+  XCircle,
+} from "lucide-react";
 import type { WorkspaceTask } from "./dag";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
+import { useWorkspace } from "./store";
+import { TaskCheck } from "./TaskCheck";
 
 const Preview = lazy(async () => {
   const [{ default: Markdown }, { default: gfm }] = await Promise.all([
@@ -17,34 +41,117 @@ const Preview = lazy(async () => {
     ),
   };
 });
+
 interface Props {
   taskId: string;
   onClose: () => void;
   onSelect: (id: string) => void;
 }
+
+function RevealFolderButton({
+  folderId,
+  taskId,
+}: {
+  folderId: string;
+  taskId: string;
+}) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="icon-btn sm"
+      aria-label="Reveal in folder"
+      title="Reveal in folder"
+      onClick={() => navigate(`/folders/${folderId}?task=${taskId}`)}
+    >
+      <ArrowUpRight size={15} />
+    </button>
+  );
+}
+
 export function DetailPane(props: Props) {
   const { board } = useWorkspace();
+  const [motion, setMotion] = useState<"" | "from-pred" | "from-succ">("");
   const task = board.tasks[props.taskId];
-  return task ? <Editor key={task.id} task={task} {...props} /> : null;
+  if (!task) return null;
+  return (
+    <Editor
+      key={task.id}
+      task={task}
+      motion={motion}
+      onJump={(nextId, dir) => {
+        setMotion(dir);
+        props.onSelect(nextId);
+      }}
+      {...props}
+    />
+  );
 }
-function Editor({ task, onClose, onSelect }: Props & { task: WorkspaceTask }) {
+
+function Editor({
+  task,
+  motion,
+  onClose,
+  onJump,
+}: Props & {
+  task: WorkspaceTask;
+  motion: "" | "from-pred" | "from-succ";
+  onJump: (id: string, dir: "from-pred" | "from-succ") => void;
+}) {
   const { board, view, taskActors, mutate } = useWorkspace();
+  const inRouter = useInRouterContext();
   const [editing, setEditing] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [openMenu, setOpenMenu] = useState<"addChip" | "defer" | "more" | null>(
+    null,
+  );
+  const [dateModal, setDateModal] = useState<"due" | "start" | null>(null);
+  const [dateInput, setDateInput] = useState("");
+  const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
+  const [depQuery, setDepQuery] = useState("");
+  const [folderPicker, setFolderPicker] = useState(false);
+
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const dateDialog = useRef<HTMLDialogElement>(null);
+  const depDialog = useRef<HTMLDialogElement>(null);
+  const folderDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    function onDocClick(e: MouseEvent) {
+      if (!(e.target as Element | null)?.closest("[data-detail-menu]"))
+        setOpenMenu(null);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenMenu(null);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openMenu]);
+
   const { id, title, version, status } = task;
-  const { status: state, effective_deadline: deadline } = view.summary[id];
+  const summary = view.summary[id];
+  const { status: state, effective_deadline: deadline, waiting_on } = summary;
   const own = task.due_from || task.due;
   const inherited =
     deadline !==
     (own.length === 10 ? own + (task.due_from ? "T00:00" : "T24:00") : own);
+
   const parents = board.edges
-    .filter((e) => e.after_id === id)
+    .filter((e) => e.after_id === id && board.tasks[e.before_id])
     .map((e) => e.before_id);
   const children = board.edges
-    .filter((e) => e.before_id === id)
+    .filter((e) => e.before_id === id && board.tasks[e.after_id])
     .map((e) => e.after_id);
   const open = status === "open";
   const today = workspaceDate(board.timezone);
+  const folders = folderOptions(board.folders);
+  const currentFolderPath =
+    folders.find((f) => f.id === task.folder_id)?.path ?? "Folders";
+
   function update(patch: Partial<WorkspaceTask>, action = "Updated") {
     return mutate(
       [
@@ -57,230 +164,810 @@ function Editor({ task, onClose, onSelect }: Props & { task: WorkspaceTask }) {
       action + ' "' + title + '"',
     );
   }
-  function toggle() {
-    void update(
-      { status: open ? "done" : "open" },
-      open ? "Completed" : "Reopened",
-    );
+
+  function togglePrimary() {
+    if (open && task.paused) {
+      void update({ paused: false }, "Resumed");
+    } else {
+      void update(
+        { status: open ? "done" : "open" },
+        open ? "Completed" : "Reopened",
+      );
+    }
   }
-  function dependency(before_id: string, add: boolean) {
+
+  function mutateDependency(
+    before_id: string,
+    after_id: string,
+    add: boolean,
+  ) {
     void mutate(
       [
         {
           type: add ? "add_dependency" : "remove_dependency",
-          edge: { before_id, after_id: id },
+          edge: { before_id, after_id },
         },
       ],
-      add ? "Added prerequisite" : "Removed prerequisite",
+      add ? "Added dependency" : "Removed dependency",
     );
   }
-  function jump(other: string) {
-    return (
-      <button className="sidebar-item" onClick={() => onSelect(other)}>
-        #{board.tasks[other].number} {board.tasks[other].title}
-      </button>
-    );
+
+  function openDatePicker(kind: "due" | "start") {
+    setOpenMenu(null);
+    setDateModal(kind);
+    setDateInput(kind === "due" ? task.due.slice(0, 10) : task.start_date);
+    requestAnimationFrame(() => dateDialog.current?.showModal());
   }
+
+  function saveDate(value: string) {
+    if (dateModal === "due") {
+      void update({ due: value ? value + task.due.slice(10) : "" });
+    } else if (dateModal === "start") {
+      void update({ start_date: value });
+    }
+    dateDialog.current?.close();
+    setDateModal(null);
+  }
+
+  function openDepPicker(dir: "before" | "after") {
+    setDepPicker(dir);
+    setDepQuery("");
+    requestAnimationFrame(() => depDialog.current?.showModal());
+  }
+
+  function openFolderPicker() {
+    setOpenMenu(null);
+    setFolderPicker(true);
+    requestAnimationFrame(() => folderDialog.current?.showModal());
+  }
+
+  const dueDay = task.due.slice(0, 10);
+  const dueChipClass =
+    open && dueDay && dueDay < today
+      ? "overdue"
+      : open && dueDay === today
+        ? "today"
+        : "";
+
+  const predLive = parents.some((p) => view.summary[p]?.status === "ready");
+  const succLive = state === "ready";
+
+  const candidateTasks = depPicker
+    ? Object.values(board.tasks)
+        .filter((t) => {
+          if (t.id === id || t.archived) return false;
+          if (depPicker === "before" && parents.includes(t.id)) return false;
+          if (depPicker === "after" && children.includes(t.id)) return false;
+          if (!depQuery.trim()) return true;
+          const q = depQuery.trim().toLowerCase();
+          return (
+            t.title.toLowerCase().includes(q) ||
+            `#${t.number}`.includes(q)
+          );
+        })
+        .slice(0, 20)
+    : [];
+
   return (
-    <section className="ws-editor">
-      <header className="ws-line">
-        <select
-          aria-label="Folder"
-          value={task.folder_id}
-          onChange={(e) => void update({ folder_id: e.target.value })}
-        >
-          <option value="">Folders</option>
-          {folderOptions(board.folders).map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.path}
-            </option>
-          ))}
-        </select>
-        <span className="task-number">
-          #{task.number} · v{version}
-        </span>
-        <button aria-label="Close task" onClick={onClose}>
-          <X size={18} />
-        </button>
-      </header>
-      <h2 className="group-title">Blocked by</h2>
-      {parents.map((p) => (
-        <div key={p} className="ws-line">
-          {jump(p)}
-          <button
-            aria-label={"Remove " + board.tasks[p].title}
-            onClick={() => dependency(p, false)}
-          >
-            ×
-          </button>
-        </div>
-      ))}
-      <select
-        aria-label="Add prerequisite"
-        value=""
-        onChange={(e) => dependency(e.target.value, true)}
-      >
-        <option value="" disabled>
-          + Add prerequisite
-        </option>
-        {Object.values(board.tasks)
-          .filter((t) => t.id !== id && !parents.includes(t.id) && !t.archived)
-          .map((t) => (
-            <option key={t.id} value={t.id}>
-              #{t.number} {t.title}
-            </option>
-          ))}
-      </select>
-      <div className="ws-line">
-        <button
-          className="ws-circle"
-          data-status={state}
-          aria-label="Toggle completion"
-          onClick={toggle}
-        />
-        <input
-          key={title}
-          className="d-title"
-          aria-label="Title"
-          defaultValue={title}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-          onBlur={(e) => {
-            const value = e.target.value.trim();
-            if (value && value !== title) void update({ title: value });
-            else e.target.value = title;
-          }}
-        />
-      </div>
-      <div className="meta">
-        <span className="badge" data-status={state}>
-          {state}
-        </span>
-        {taskActors[id] && <span className="badge">by {taskActors[id]}</span>}
-      </div>
-      <section className="ws-card">
-        <div className="ws-line">
-          <h2 className="group-title">Description</h2>
-          <button onClick={() => setEditing(!editing)}>
-            {editing ? "Preview" : "Edit"}
-          </button>
-        </div>
-        {editing ? (
-          <textarea
-            key={task.description}
-            aria-label="Description"
-            rows={6}
-            defaultValue={task.description}
-            onBlur={(e) => {
-              if (e.target.value !== task.description)
-                void update({ description: e.target.value });
-            }}
-          />
-        ) : (
-          <Suspense fallback="Loading…">
-            <Preview text={task.description} />
-          </Suspense>
-        )}
-      </section>
-      <label className="ws-line">
-        Start date
-        <input
-          type="date"
-          value={task.start_date}
-          onChange={(e) => void update({ start_date: e.target.value })}
-        />
-      </label>
-      <label className="ws-line">
-        Due date
-        <input
-          type="date"
-          value={task.due.slice(0, 10)}
-          onChange={(e) =>
-            void update({
-              due: e.target.value ? e.target.value + task.due.slice(10) : "",
-            })
-          }
-        />
-      </label>
-      <div className="ws-line ws-wrap">
-        Effective deadline{" "}
-        <span>
-          {deadline.replace(/T24:00$/, "").replace("T", " ") || "None"}
-          {inherited && " · Inherited"}
-        </span>
-      </div>
-      <h2 className="group-title">Defer</h2>
-      <div className="ws-line ws-wrap">
-        {(
-          [
-            ["Tomorrow", 1],
-            ["Next week", 7],
-            ["Clear", 0],
-          ] as const
-        ).map(([label, days]) => (
-          <button
-            key={label}
-            onClick={() =>
-              void update({ start_date: days ? plusDays(today, days) : "" })
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <h2 className="group-title">Unlocks</h2>
-      {children.map((c) => (
-        <div className="ws-line" key={c}>
-          {jump(c)}
-        </div>
-      ))}
-      <footer className="ws-line ws-wrap">
-        {open && (
-          <>
+    <section className={`detail${motion ? ` ${motion}` : ""}`}>
+      <div className="d-body">
+        <header className="d-crumb">
+          <div className="d-where">
             <button
-              onClick={() =>
-                void update(
-                  { paused: !task.paused },
-                  task.paused ? "Resumed" : "Paused",
+              type="button"
+              className="d-path"
+              aria-label="Move to folder"
+              onClick={openFolderPicker}
+            >
+              <Folder size={14} />
+              <span>{currentFolderPath}</span>
+            </button>
+            {inRouter && task.folder_id && (
+              <RevealFolderButton folderId={task.folder_id} taskId={id} />
+            )}
+          </div>
+          <span className="d-number">#{task.number}</span>
+          <button
+            type="button"
+            className="icon-btn sm"
+            aria-label="Close task"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        {parents.length > 0 && (
+          <div
+            className={`d-links pred${predLive ? " live" : ""}`}
+            role="group"
+            aria-label="Prerequisites"
+          >
+            <p className="d-links-head">
+              Before <span>{parents.length}</span>
+            </p>
+            {parents.map((p) => {
+              const other = board.tasks[p];
+              const otherStatus = view.summary[p]?.status ?? "waiting";
+              return (
+                <div key={p} className={`d-link dep ${otherStatus}`}>
+                  <span className="d-link-dot" aria-hidden="true">
+                    <span className={`dot ${otherStatus}`} />
+                  </span>
+                  <button
+                    type="button"
+                    className="dep-main"
+                    onClick={() => onJump(p, "from-pred")}
+                  >
+                    <span className="dep-title">{other.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn sm"
+                    aria-label={"Remove " + other.title}
+                    onClick={() => mutateDependency(p, id, false)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div
+          className={`d-head${children.length > 0 ? " to" : ""}${children.length > 0 && succLive ? " live" : ""}`}
+        >
+          <TaskCheck
+            size="lg"
+            status={state}
+            label="Toggle completion"
+            onClick={togglePrimary}
+          />
+          <div className="d-title-wrap">
+            <textarea
+              key={title}
+              rows={1}
+              className="title-edit"
+              aria-label="Title"
+              defaultValue={title}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+              onBlur={(e) => {
+                const value = e.target.value.trim();
+                if (value && value !== title) void update({ title: value });
+                else e.target.value = title;
+              }}
+            />
+            <div className="d-status">
+              <span className={`pill ${state}`} data-status={state}>
+                {state}
+              </span>
+              {waiting_on > 0 && <span>Waiting on {waiting_on}</span>}
+              {inherited && deadline && (
+                <span>
+                  Deadline {deadline.replace(/T24:00$/, "").replace("T", " ")} ·
+                  Inherited
+                </span>
+              )}
+              {taskActors[id] && (
+                <span className="m-actor">by {taskActors[id]}</span>
+              )}
+            </div>
+
+            <div className="d-chips">
+              {task.due ? (
+                <button
+                  type="button"
+                  className={`set-chip${dueChipClass ? ` ${dueChipClass}` : ""}`}
+                  onClick={() => openDatePicker("due")}
+                >
+                  <Clock size={14} />
+                  <span>{task.due.replace("T", " ")}</span>
+                </button>
+              ) : (
+                open && (
+                  <button
+                    type="button"
+                    className="set-chip ghost"
+                    onClick={() => openDatePicker("due")}
+                  >
+                    <Clock size={14} />
+                    <span>Due date</span>
+                  </button>
                 )
+              )}
+
+              {task.start_date && (
+                <button
+                  type="button"
+                  className="set-chip"
+                  onClick={() => openDatePicker("start")}
+                >
+                  <Hourglass size={14} />
+                  <span>Starts {task.start_date}</span>
+                </button>
+              )}
+
+              <div style={{ position: "relative" }} data-detail-menu>
+                <button
+                  type="button"
+                  className="set-chip add"
+                  aria-label="Add property"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === "addChip"}
+                  onClick={() =>
+                    setOpenMenu(openMenu === "addChip" ? null : "addChip")
+                  }
+                >
+                  <Plus size={15} />
+                </button>
+                {openMenu === "addChip" && (
+                  <div
+                    className="menu"
+                    role="menu"
+                    style={{ top: "100%", left: 0, marginTop: 4 }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => openDatePicker("due")}
+                    >
+                      <Clock size={15} />
+                      {task.due ? "Change due date" : "Due date"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => openDatePicker("start")}
+                    >
+                      <Hourglass size={15} />
+                      {task.start_date ? "Change start date" : "Start date"}
+                    </button>
+                    <div className="menu-line" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void update({ start_date: plusDays(today, 1) });
+                      }}
+                    >
+                      <CalendarArrowRight size={15} />
+                      Defer to tomorrow
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void update({ start_date: plusDays(today, 7) });
+                      }}
+                    >
+                      <CalendarArrowRight size={15} />
+                      Defer to next week
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {children.length > 0 && (
+          <div
+            className={`d-links succ${succLive ? " live" : ""}`}
+            role="group"
+            aria-label="Follow-ups"
+          >
+            <p className="d-links-head">
+              After <span>{children.length}</span>
+            </p>
+            {children.map((c) => {
+              const other = board.tasks[c];
+              const otherStatus = view.summary[c]?.status ?? "waiting";
+              return (
+                <div key={c} className={`d-link dep ${otherStatus}`}>
+                  <span className="d-link-dot" aria-hidden="true">
+                    <span className={`dot ${otherStatus}`} />
+                  </span>
+                  <button
+                    type="button"
+                    className="dep-main"
+                    onClick={() => onJump(c, "from-succ")}
+                  >
+                    <span className="dep-title">{other.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn sm"
+                    aria-label={"Remove " + other.title}
+                    onClick={() => mutateDependency(id, c, false)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <section className="group">
+          {editing ? (
+            <>
+              <textarea
+                key={task.description}
+                className="md-edit"
+                aria-label="Description"
+                autoFocus
+                rows={5}
+                defaultValue={task.description}
+                placeholder="Write notes in Markdown…"
+                onBlur={(e) => {
+                  if (e.target.value !== task.description)
+                    void update({ description: e.target.value });
+                }}
+              />
+              <div className="md-tools">
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => setEditing(false)}
+                >
+                  Done
+                </button>
+              </div>
+            </>
+          ) : task.description ? (
+            <div
+              className="md"
+              role="button"
+              tabIndex={0}
+              aria-label="Edit description"
+              onClick={() => setEditing(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setEditing(true);
+                }
+              }}
+            >
+              <Suspense fallback="Loading…">
+                <Preview text={task.description} />
+              </Suspense>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="md-add"
+              onClick={() => setEditing(true)}
+            >
+              Add a description…
+            </button>
+          )}
+        </section>
+
+        <div className="group adders">
+          <button
+            type="button"
+            className="row add-row"
+            onClick={() => openDepPicker("before")}
+          >
+            <div className="row-inner">
+              <Plus size={16} />
+              <span>Before</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="row add-row"
+            onClick={() => openDepPicker("after")}
+          >
+            <div className="row-inner">
+              <Plus size={16} />
+              <span>After</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <footer className="d-bar">
+        {open && (
+          <div style={{ position: "relative" }} data-detail-menu>
+            <button
+              type="button"
+              className="d-act"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "defer"}
+              onClick={() =>
+                setOpenMenu(openMenu === "defer" ? null : "defer")
               }
             >
-              {task.paused ? "Resume" : "Pause"}
+              <CalendarArrowRight size={20} />
+              <span className="tab-label">Defer</span>
             </button>
-            <button
-              onClick={() => void update({ status: "dropped" }, "Dropped")}
-            >
-              Drop
-            </button>
-          </>
+            {openMenu === "defer" && (
+              <div
+                className="menu"
+                role="menu"
+                style={{ bottom: "100%", left: 0, marginBottom: 6 }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void update({ start_date: plusDays(today, 1) });
+                  }}
+                >
+                  Tomorrow
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void update({ start_date: plusDays(today, 7) });
+                  }}
+                >
+                  Next week
+                </button>
+                {task.start_date && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void update({ start_date: "" });
+                    }}
+                  >
+                    Clear start date
+                  </button>
+                )}
+                <div className="menu-line" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void update(
+                      { paused: !task.paused },
+                      task.paused ? "Resumed" : "Paused",
+                    );
+                  }}
+                >
+                  {task.paused ? <Play size={15} /> : <Pause size={15} />}
+                  {task.paused ? "Resume" : "Pause"}
+                </button>
+              </div>
+            )}
+          </div>
         )}
-        <button onClick={() => dialog.current?.showModal()}>Delete</button>
-        <button className="ws-primary" onClick={toggle}>
-          {open ? "Complete" : "Reopen"}
+
+        <button type="button" className="d-act" onClick={openFolderPicker}>
+          <FolderInput size={20} />
+          <span className="tab-label">Move</span>
+        </button>
+
+        <div style={{ position: "relative" }} data-detail-menu>
+          <button
+            type="button"
+            className="d-act"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === "more"}
+            onClick={() => setOpenMenu(openMenu === "more" ? null : "more")}
+          >
+            <Ellipsis size={20} />
+            <span className="tab-label">More</span>
+          </button>
+          {openMenu === "more" && (
+            <div
+              className="menu"
+              role="menu"
+              style={{ bottom: "100%", left: 0, marginBottom: 6 }}
+            >
+              {open && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void update(
+                        { paused: !task.paused },
+                        task.paused ? "Resumed" : "Paused",
+                      );
+                    }}
+                  >
+                    {task.paused ? <Play size={15} /> : <Pause size={15} />}
+                    {task.paused ? "Resume" : "Pause"}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void update({ status: "dropped" }, "Dropped");
+                    }}
+                  >
+                    <XCircle size={15} />
+                    Drop
+                  </button>
+                  <div className="menu-line" />
+                </>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-item danger-text"
+                onClick={() => {
+                  setOpenMenu(null);
+                  deleteDialog.current?.showModal();
+                }}
+              >
+                <Trash2 size={15} />
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={state === "ready" ? "filled-btn" : "tonal-btn"}
+          onClick={togglePrimary}
+        >
+          {!open ? "Reopen" : task.paused ? "Resume" : "Complete"}
         </button>
       </footer>
+
       <dialog
-        aria-label="Delete task"
-        ref={dialog}
+        ref={dateDialog}
+        className="ws-dialog"
+        aria-labelledby="date-picker-title"
+        onCancel={() => setDateModal(null)}
         onKeyDown={(e) => e.stopPropagation()}
       >
+        <h2 id="date-picker-title">
+          {dateModal === "start" ? "Start date" : "Due date"}
+        </h2>
+        {dateModal && (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              saveDate(dateInput);
+            }}
+          >
+            <div className="quick-days">
+              <button
+                type="button"
+                className="chip"
+                onClick={() => saveDate(today)}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => saveDate(plusDays(today, 1))}
+              >
+                Tomorrow
+              </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => saveDate(plusDays(today, 7))}
+              >
+                Next week
+              </button>
+            </div>
+            <label className="field">
+              <span>Date</span>
+              <input
+                type="date"
+                value={dateInput}
+                onChange={(e) => setDateInput(e.target.value)}
+              />
+            </label>
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="text-btn danger-text"
+                style={{ marginRight: "auto" }}
+                onClick={() => saveDate("")}
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => {
+                  dateDialog.current?.close();
+                  setDateModal(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="filled-btn">
+                Save
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+
+      <dialog
+        ref={folderDialog}
+        className="ws-dialog"
+        aria-labelledby="move-folder-title"
+        onCancel={() => setFolderPicker(false)}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <h2 id="move-folder-title">Move to folder</h2>
+        {folderPicker && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                folderDialog.current?.close();
+                setFolderPicker(false);
+                void update({ folder_id: "" });
+              }}
+            >
+              <Folder size={15} />
+              <span>Folders (Root)</span>
+            </button>
+            {folders.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  folderDialog.current?.close();
+                  setFolderPicker(false);
+                  void update({ folder_id: f.id });
+                }}
+              >
+                <Folder size={15} />
+                <span>{f.path}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              folderDialog.current?.close();
+              setFolderPicker(false);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </dialog>
+
+      <dialog
+        ref={depDialog}
+        className="ws-dialog"
+        aria-labelledby="dep-picker-title"
+        onCancel={() => setDepPicker(null)}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <h2 id="dep-picker-title">
+          {depPicker === "before" ? "Add prerequisite" : "Add follow-up"}
+        </h2>
+        {depPicker && (
+          <>
+            <label className="field">
+              <span>Search tasks</span>
+              <div className="sb-new-box" style={{ borderColor: "var(--outline-variant)" }}>
+                <Search size={15} />
+                <input
+                  autoFocus
+                  placeholder="Filter by title or #number"
+                  value={depQuery}
+                  onChange={(e) => setDepQuery(e.target.value)}
+                />
+              </div>
+            </label>
+            <div
+              style={{
+                maxHeight: 240,
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+              }}
+            >
+              {candidateTasks.length > 0 ? (
+                candidateTasks.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="menu-item"
+                    onClick={() => {
+                      depDialog.current?.close();
+                      const dir = depPicker;
+                      setDepPicker(null);
+                      if (dir === "before") mutateDependency(t.id, id, true);
+                      else mutateDependency(id, t.id, true);
+                    }}
+                  >
+                    <span className="d-number">#{t.number}</span>
+                    <span className="dep-title">{t.title}</span>
+                  </button>
+                ))
+              ) : (
+                <p style={{ margin: "8px 0" }}>No available tasks.</p>
+              )}
+            </div>
+          </>
+        )}
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              depDialog.current?.close();
+              setDepPicker(null);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </dialog>
+
+      <dialog
+        className="ws-dialog"
+        aria-label="Delete task"
+        ref={deleteDialog}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <h2>Delete task?</h2>
         <p>Delete “{title}” and its dependencies?</p>
-        <button onClick={() => dialog.current?.close()}>Cancel</button>
-        <button
-          onClick={async () => {
-            dialog.current?.close();
-            if (
-              await mutate(
-                [{ type: "delete_task", task: { id } }],
-                'Deleted "' + title + '"',
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="text-btn"
+            autoFocus
+            onClick={() => deleteDialog.current?.close()}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="text-btn danger-text"
+            onClick={async () => {
+              deleteDialog.current?.close();
+              if (
+                await mutate(
+                  [{ type: "delete_task", task: { id } }],
+                  'Deleted "' + title + '"',
+                )
               )
-            )
-              onClose();
-          }}
-        >
-          Delete task
-        </button>
+                onClose();
+            }}
+          >
+            Delete task
+          </button>
+        </div>
       </dialog>
     </section>
   );
