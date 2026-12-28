@@ -1,12 +1,21 @@
 import { useState } from "react";
+import { X } from "lucide-react";
 import { errorMessage } from "../api/client";
 import { useWorkspace } from "./store";
 
-export function UndoButton({ seq }: { seq: number }) {
+export function UndoButton({
+  seq,
+  className,
+}: {
+  seq: number;
+  className?: string;
+}) {
   const { undo } = useWorkspace();
   const [pending, setPending] = useState(false);
   return (
     <button
+      type="button"
+      className={className}
       disabled={pending}
       onClick={async () => {
         setPending(true);
@@ -18,48 +27,50 @@ export function UndoButton({ seq }: { seq: number }) {
     </button>
   );
 }
+
 export function UndoSnackbar({
   suppressCycle = false,
 }: { suppressCycle?: boolean } = {}) {
   const { undoToast, dismissUndo, lastError, clearError } = useWorkspace();
   if (lastError?.code === "UNDO_CONFLICT")
     return (
-      <div role="alert" className="ws-line">
+      <div role="alert" className="snackbar">
         <span>
           Cannot undo this change because the workspace has changed. Check the
           latest tasks.
         </span>
         <button
+          type="button"
           aria-label="Dismiss conflict"
           onClick={() => {
             dismissUndo();
             clearError();
           }}
         >
-          ×
+          <X size={16} />
         </button>
       </div>
     );
   if (lastError && !(suppressCycle && lastError.code === "CYCLE_DETECTED"))
     return (
-      <div role="alert" className="ws-line">
+      <div role="alert" className="snackbar">
         <span>{errorMessage(lastError)}</span>
-        <button aria-label="Dismiss error" onClick={clearError}>
-          ×
+        <button type="button" aria-label="Dismiss error" onClick={clearError}>
+          <X size={16} />
         </button>
       </div>
     );
   if (!undoToast) return null;
   const { actor, label, seq } = undoToast;
   return (
-    <div role="status" className="ws-line">
+    <div role="status" className="snackbar">
       <span>
         {label}
         {actor && <> · by {actor}</>}
       </span>
       <UndoButton seq={seq} />
-      <button aria-label="Dismiss" onClick={dismissUndo}>
-        ×
+      <button type="button" aria-label="Dismiss" onClick={dismissUndo}>
+        <X size={16} />
       </button>
     </div>
   );

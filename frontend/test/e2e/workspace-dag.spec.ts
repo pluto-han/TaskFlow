@@ -419,10 +419,10 @@ test("desktop calm DAG workspace smoke flow with zero CSP or storage pollution",
       .getByRole("button", { name: 'Load "Ship v1.0" example plan' })
       .click();
     await expect(
-      page.getByRole("button", { name: "Cut release candidate", exact: true }),
+      page.locator(".task-main", { hasText: "Cut release candidate" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Run QA smoke checks", exact: true }),
+      page.locator(".task-main", { hasText: "Run QA smoke checks" }),
     ).toHaveCount(0);
 
     await page
@@ -440,10 +440,10 @@ test("desktop calm DAG workspace smoke flow with zero CSP or storage pollution",
       .getByRole("button", { name: "Undo" })
       .click();
     await expect(
-      page.getByRole("button", { name: "Cut release candidate", exact: true }),
+      page.locator(".task-main", { hasText: "Cut release candidate" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Run QA smoke checks", exact: true }),
+      page.locator(".task-main", { hasText: "Run QA smoke checks" }),
     ).toHaveCount(0);
 
     // Open Ship v1.0 folder and verify SVG dependency rail in List view.
@@ -478,11 +478,17 @@ test("desktop calm DAG workspace smoke flow with zero CSP or storage pollution",
     await cycleDialog.getByRole("button", { name: "Close" }).click();
     await expect(cycleDialog).toBeHidden();
 
-    // Open Agent & MCP and verify placeholder-only snippets with zero tf_ leak.
-    await page.getByRole("link", { name: "Agent & MCP" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Agent & MCP" }),
-    ).toBeVisible();
+    // Open Calendar from sidebar and verify Month/Week/Year modes.
+    await page.getByRole("link", { name: "Calendar" }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.getByRole("button", { name: "Month" })).toBeVisible();
+
+    // Sidebar has no Synced/seq # chrome and bottom-left user row opens Settings -> Developer (Agent & MCP).
+    await expect(page.locator("aside.sidebar")).not.toContainText(/Synced|seq #/i);
+    await page.getByRole("link", { name: /calm-e2e@example\.com/ }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings$/);
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await page.getByRole("button", { name: /Agent & MCP/ }).click();
     for (const clientName of ["Claude Desktop", "Cursor", "Codex"]) {
       await page.getByRole("tab", { name: clientName }).click();
       const pre = page
@@ -509,10 +515,10 @@ test("mobile calm DAG workspace tabs, drawer, bottom sheet, and live theme switc
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
     await env.assertCleanRuntime();
 
-    // Bottom Tab Bar with 4 destinations.
+    // Bottom Tab Bar with 5 destinations.
     const tabBar = page.getByRole("navigation", { name: "Workspace tabs" });
     await expect(tabBar).toBeVisible();
-    for (const label of ["Next", "Folders", "Done", "Settings"]) {
+    for (const label of ["Next", "Calendar", "Folders", "Done", "Settings"]) {
       await expect(tabBar.getByRole("link", { name: label })).toBeVisible();
     }
 
@@ -526,7 +532,7 @@ test("mobile calm DAG workspace tabs, drawer, bottom sheet, and live theme switc
 
     // Tapping a task opens Bottom Sheet detail.
     await page
-      .getByRole("button", { name: "Cut release candidate", exact: true })
+      .locator(".task-main", { hasText: "Cut release candidate" })
       .click();
     const sheet = page.getByRole("dialog", { name: "Task details" });
     await expect(sheet).toBeVisible();

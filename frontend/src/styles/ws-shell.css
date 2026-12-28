@@ -244,7 +244,7 @@
   flex: none;
 }
 
-.tf-ws .sb-item .tw {
+.tf-ws .sb-tree-row .tw {
   flex: none;
   width: 18px;
   height: 18px;
@@ -257,12 +257,12 @@
     background-color 0.15s;
 }
 
-.tf-ws .sb-item .tw:hover {
+.tf-ws .sb-tree-row .tw:hover {
   background: var(--press);
   color: var(--on-surface);
 }
 
-.tf-ws .sb-item .tw.open {
+.tf-ws .sb-tree-row .tw.open {
   transform: rotate(90deg);
 }
 
@@ -272,6 +272,7 @@
   align-items: center;
   border-radius: 10px;
   margin-bottom: 2px;
+  padding-left: 4px;
 }
 
 .tf-ws .sb-tree-row:hover {
@@ -286,6 +287,7 @@
   margin-bottom: 0;
   flex: 1;
   min-width: 0;
+  padding: 0 6px 0 4px;
   background: none;
 }
 
@@ -568,14 +570,16 @@
   margin-top: 6px;
 }
 
-.tf-ws .main-head.narrow {
+.tf-ws .main-head.narrow,
+.tf-ws .main-head.cal-narrow {
   --head-w: 624px;
   width: 100%;
   max-width: var(--head-w);
   margin-inline: auto;
 }
 
-.tf-ws .side-closed .main-head.narrow {
+.tf-ws .side-closed .main-head.narrow,
+.tf-ws .side-closed .main-head.cal-narrow {
   padding-left: clamp(
     28px,
     var(--clear) - (100% - var(--head-w)) / 2,

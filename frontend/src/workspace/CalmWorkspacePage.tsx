@@ -128,7 +128,8 @@ function Workspace() {
   function view(theme: ReturnType<typeof useWorkspaceTheme>) {
     if (pathname === "/calendar")
       return <CalendarView selectedId={taskId} onSelect={select} />;
-    if (pathname === "/done") return <DoneView onSelect={select} />;
+    if (pathname === "/done")
+      return <DoneView selectedId={taskId} onSelect={select} />;
     if (pathname === "/agent") return <AgentSettingsView />;
     if (pathname === "/workspace/settings")
       return <WorkspaceSettingsView theme={theme} />;

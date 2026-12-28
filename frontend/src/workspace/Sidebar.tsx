@@ -187,7 +187,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
         <div key={folder.id}>
           <div
             className={`sb-tree-row${isCurrent ? " on" : ""}`}
-            style={{ paddingLeft: Math.min(depth, 3) * 14 }}
+            style={{ paddingLeft: 4 + Math.min(depth, 3) * 14 }}
             data-folder-menu
           >
             {hasChildren ? (

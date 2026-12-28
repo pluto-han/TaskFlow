@@ -160,6 +160,7 @@ afterEach(() => {
 it.each([
   ["/next", "/next"],
   ["/next?q=release", "/next?q=release"],
+  ["/calendar", "/calendar"],
   ["/folders", "/folders"],
   [
     `/folders/${folderId}?view=graph&task=t1`,
@@ -211,7 +212,11 @@ it("guards calm routes and restores /folders/:id?view=graph after login", async 
   expect(screen.getByLabelText("Current route")).toHaveTextContent(deepLink);
 });
 
-it("renders /done, /agent, and legacy /tasks link coexistence", async () => {
+it("renders /calendar, /done, /agent, and legacy /tasks link coexistence", async () => {
+  const cal = mount("/calendar");
+  await screen.findByRole("button", { name: "Month" });
+  cal.unmount();
+
   const first = mount("/done");
   await screen.findByRole("heading", { name: "Done & History" });
   first.unmount();

@@ -467,12 +467,24 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 1px;
 }
 
 .tf-ws .folder-main > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tf-ws .folder-sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .settings .folder-main > .folder-sub {
+  white-space: normal;
+  overflow: visible;
 }
 
 .tf-ws .row-value {

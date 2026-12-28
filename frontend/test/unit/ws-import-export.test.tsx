@@ -251,10 +251,9 @@ it("switches theme live without storing defaults on mount", async () => {
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
   expect(screen.getByText(/Copyright \(c\) 2026 JunieXD/)).toBeVisible();
-  expect(screen.getByText("Account settings")).toHaveAttribute(
-    "href",
-    "/settings/account",
-  );
+  expect(
+    screen.getByRole("link", { name: /Account settings/ }),
+  ).toHaveAttribute("href", "/settings/account");
   fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
   fireEvent.click(screen.getByRole("radio", { name: "Pink" }));
   expect(document.documentElement.dataset).toMatchObject({
