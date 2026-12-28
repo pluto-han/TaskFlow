@@ -102,3 +102,106 @@ func TestMutationActorAndVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletedAtTransitions(t *testing.T) {
+	board := g.Board{
+		Tasks:     map[string]g.Task{},
+		Folders:   map[string]g.Folder{},
+		NextOrder: map[string]string{},
+		Timezone:  "UTC",
+	}
+	nextNum := int64(1)
+	alloc := func() (int64, error) {
+		n := nextNum
+		nextNum++
+		return n, nil
+	}
+	applyEffects := func(eff w.Effects) {
+		for id := range eff.Before.Tasks {
+			delete(board.Tasks, id)
+		}
+		for id, task := range eff.After.Tasks {
+			board.Tasks[id] = task
+		}
+	}
+
+	id := app.NewID()
+	eff, err := w.Plan(board, []w.Operation{{
+		Type: "create_task",
+		Task: g.Task{ID: id, Title: "Ship", Status: "open", CompletedAt: 999},
+	}}, nil, 100, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(eff)
+	if got := board.Tasks[id].CompletedAt; got != 0 {
+		t.Fatalf("open task kept spoofed completed_at: %d", got)
+	}
+
+	cur := board.Tasks[id]
+	cur.Status = "done"
+	eff, err = w.Plan(board, []w.Operation{{Type: "update_task", Task: cur}}, nil, 200, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(eff)
+	if got := board.Tasks[id].CompletedAt; got != 200 {
+		t.Fatalf("expected completed_at=200 on done, got %d", got)
+	}
+
+	cur = board.Tasks[id]
+	cur.Title = "Ship v1"
+	cur.CompletedAt = 0
+	eff, err = w.Plan(board, []w.Operation{{Type: "update_task", Task: cur}}, nil, 300, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(eff)
+	if got := board.Tasks[id].CompletedAt; got != 200 {
+		t.Fatalf("expected completed_at preserved at 200, got %d", got)
+	}
+
+	cur = board.Tasks[id]
+	cur.Status = "open"
+	reopenEff, err := w.Plan(board, []w.Operation{{Type: "update_task", Task: cur}}, nil, 400, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(reopenEff)
+	if got := board.Tasks[id].CompletedAt; got != 0 {
+		t.Fatalf("expected completed_at=0 on reopen, got %d", got)
+	}
+
+	undoEff, err := w.Plan(board, nil, &reopenEff, 450, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(undoEff)
+	if got := board.Tasks[id].CompletedAt; got != 200 {
+		t.Fatalf("expected undo of reopen to restore completed_at=200, got %d", got)
+	}
+
+	cur = board.Tasks[id]
+	cur.Status = "dropped"
+	eff, err = w.Plan(board, []w.Operation{{Type: "update_task", Task: cur}}, nil, 500, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(eff)
+	if got := board.Tasks[id].CompletedAt; got != 500 {
+		t.Fatalf("expected completed_at=500 on done->dropped, got %d", got)
+	}
+
+	directID := app.NewID()
+	eff, err = w.Plan(board, []w.Operation{{
+		Type: "create_task",
+		Task: g.Task{ID: directID, Title: "Already done", Status: "done"},
+	}}, nil, 600, alloc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyEffects(eff)
+	if got := board.Tasks[directID].CompletedAt; got != 600 {
+		t.Fatalf("expected completed_at=600 when created as done, got %d", got)
+	}
+}

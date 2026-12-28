@@ -148,6 +148,14 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		t.Version = oldTask.Version + 1
 		t.SortKey = cmp.Or(t.SortKey, oldTask.SortKey, "a0")
 		t.Status = cmp.Or(t.Status, "open")
+		switch {
+		case !t.Closed():
+			t.CompletedAt = 0
+		case !hasTask || oldTask.Status != t.Status:
+			t.CompletedAt = now
+		default:
+			t.CompletedAt = oldTask.CompletedAt
+		}
 		b.Tasks[t.ID] = t
 	case "delete_task":
 		if !hasTask {

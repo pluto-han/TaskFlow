@@ -34,6 +34,7 @@ type task struct {
 	Archived    bool   `json:"archived"`
 	Number      int64  `json:"number"`
 	CreatedAt   int64  `json:"created_at"`
+	CompletedAt int64  `json:"completed_at"`
 	Version     int64  `json:"version"`
 }
 
