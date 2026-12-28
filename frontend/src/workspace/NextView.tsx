@@ -200,8 +200,9 @@ export function NextView({
       !completedAt[t.id],
   );
 
+  const storeReady = syncState !== "loading";
   useEffect(() => {
-    if (syncState !== "synced" || !needsHistory) return;
+    if (!storeReady || !needsHistory) return;
     if (hydratedSeq.current === seq) return;
     hydratedSeq.current = seq;
     let active = true;
@@ -230,12 +231,12 @@ export function NextView({
         setHistoryCompletedAt(derived);
       })
       .catch(() => {
-        /* Silently ignore if history is unavailable. */
+        if (active) hydratedSeq.current = null;
       });
     return () => {
       active = false;
     };
-  }, [authorize, needsHistory, seq, syncState]);
+  }, [authorize, needsHistory, seq, storeReady]);
 
   const doneToday = Object.values(board.tasks)
     .filter((task) => {
