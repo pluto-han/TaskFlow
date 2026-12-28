@@ -1,0 +1,520 @@
+/* NextTodo controls, buttons, settings cards, swatches, menus, modals, dialogs, and snackbar */
+
+.tf-ws .icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--on-surface-variant);
+  flex: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .icon-btn.sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+}
+
+@media (hover: hover) {
+  .tf-ws .icon-btn:not(:disabled):hover {
+    background: var(--press);
+    color: var(--on-surface);
+  }
+}
+
+.tf-ws .icon-btn:active {
+  background: var(--press);
+}
+
+.tf-ws .icon-btn:is([aria-pressed="true"], .on) {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.tf-ws .filled-btn,
+.tf-ws .tonal-btn {
+  height: 40px;
+  border-radius: var(--r-btn);
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    opacity 0.15s,
+    box-shadow 0.15s,
+    filter 0.15s;
+}
+
+.tf-ws .filled-btn {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.tf-ws .tonal-btn {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.tf-ws :is(.filled-btn, .tonal-btn):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .tf-ws :is(.filled-btn, .tonal-btn):not(:disabled):hover {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+
+.tf-ws .text-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+
+.tf-ws .text-btn:hover:not(:disabled) {
+  background: var(--press);
+}
+
+.tf-ws .text-btn.danger-text {
+  color: var(--error);
+}
+
+.tf-ws .text-btn:disabled {
+  opacity: 0.45;
+}
+
+/* Settings & Done centered 600px single-column layout */
+.tf-ws .settings-page {
+  padding-bottom: 40px;
+}
+
+.tf-ws.desk .settings-page {
+  max-width: 600px;
+  margin-inline: auto;
+}
+
+.tf-ws .group.settings {
+  --sep-left: 16px;
+}
+
+.tf-ws .group.settings .row-inner {
+  min-height: 52px;
+}
+
+.tf-ws .row-name {
+  font-size: 15px;
+  color: var(--on-surface);
+}
+
+.tf-ws .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .field input,
+.tf-ws .select,
+.tf-ws .ws-input {
+  height: 44px;
+  border-radius: var(--r-field);
+  border: 1px solid var(--outline-variant);
+  background: var(--group-bg);
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--on-surface);
+  outline: none;
+}
+
+.tf-ws .field input:focus,
+.tf-ws .select:focus,
+.tf-ws .ws-input:focus {
+  border-color: var(--primary);
+}
+
+.tf-ws .field textarea,
+.tf-ws .ws-textarea {
+  border-radius: var(--r-field);
+  border: 1px solid var(--outline-variant);
+  background: var(--group-bg);
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--on-surface);
+  outline: none;
+  resize: vertical;
+  min-height: 96px;
+}
+
+.tf-ws .field textarea:focus,
+.tf-ws .ws-textarea:focus {
+  border-color: var(--primary);
+}
+
+/* Accent color swatch grid (28px circles) */
+.tf-ws .color-choices {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.tf-ws .color-choice {
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.tf-ws .color-choice .swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--swatch);
+  color: #ffffff;
+  transition: transform 0.15s;
+}
+
+.tf-ws .color-choice:hover .swatch {
+  transform: scale(1.08);
+}
+
+.tf-ws .color-choice[aria-checked="true"] .swatch,
+.tf-ws .color-choice[aria-pressed="true"] .swatch {
+  outline: 2px solid var(--swatch);
+  outline-offset: 2px;
+}
+
+/* Monospace secret / code block */
+.tf-ws .secret {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-field);
+  background: var(--surface-container);
+  font: 13px / 1.55 var(--mono);
+  color: var(--on-surface);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.tf-ws .secret code,
+.tf-ws .secret pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  background: none;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+  font: inherit;
+}
+
+.tf-ws .token-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface-container);
+  display: grid;
+  place-items: center;
+  color: var(--on-surface-variant);
+  flex: none;
+}
+
+/* Popover menus */
+.tf-ws .menu {
+  position: absolute;
+  z-index: 60;
+  min-width: 180px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-high);
+  border: 1px solid var(--outline-variant);
+  box-shadow: var(--shadow-3);
+  animation: ws-menu-in var(--in-menu) var(--ease);
+}
+
+.tf-ws .menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--on-surface);
+  text-align: left;
+  transition: background-color 0.12s;
+}
+
+.tf-ws .menu-item:hover {
+  background: var(--press);
+}
+
+.tf-ws .menu-item.danger-text {
+  color: var(--error);
+}
+
+.tf-ws .menu-line {
+  height: 0.5px;
+  margin: 4px 10px;
+  background: var(--outline-variant);
+}
+
+/* Native confirmation & picker <dialog> */
+.tf-ws dialog.ws-dialog {
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 24px 24px 18px;
+  border: 0;
+  border-radius: var(--r-modal);
+  background: var(--surface-high);
+  color: var(--on-surface);
+  box-shadow: var(--shadow-3);
+  overflow-y: auto;
+}
+
+.tf-ws dialog.ws-dialog[open] {
+  animation: ws-dialog-in var(--in-card) var(--ease);
+}
+
+.tf-ws dialog.ws-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.tf-ws dialog.ws-dialog h2,
+.tf-ws dialog.ws-dialog h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.tf-ws dialog.ws-dialog p {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+/* Snackbar */
+.tf-ws .snackbar-host {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(24px + var(--safe-bottom));
+  width: min(440px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.tf-ws.phone .snackbar-host {
+  bottom: calc(var(--tabbar-h) + 74px);
+}
+
+.tf-ws .snackbar-host:empty {
+  display: none;
+}
+
+.tf-ws .snackbar {
+  pointer-events: auto;
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  font-size: 14px;
+  box-shadow: var(--shadow-3);
+  animation: ws-snack-in var(--in-card) var(--ease);
+}
+
+.tf-ws .snackbar span {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.tf-ws .snackbar button {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  color: var(--inverse-primary);
+  font-size: 14px;
+  font-weight: 600;
+  flex: none;
+}
+
+.tf-ws .snackbar button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* Mobile touch-target ergonomics (44px on coarse pointers / mobile) */
+@media (max-width: 767px), (pointer: coarse) {
+  .tf-ws .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .tf-ws .menu-item {
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+
+/* Temporary bridge rules for components not yet migrated (removed in Commit 7) */
+.tf-ws .ws-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tf-ws .ws-wrap {
+  flex-wrap: wrap;
+}
+.tf-ws .ws-card {
+  background: var(--group-bg);
+  border-radius: var(--r-card);
+  margin: 0 16px;
+}
+.tf-ws .ws-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.tf-ws .ws-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  flex: none;
+}
+.tf-ws .ws-primary {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--r-btn);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  font-size: 14px;
+}
+.tf-ws .ws-graph {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+}
+.tf-ws .ws-node {
+  display: grid;
+  align-items: center;
+  padding: 0 12px;
+  height: 100%;
+  border-radius: var(--r-card);
+  background: var(--group-bg);
+  border: 1px solid var(--outline-variant);
+}
+.tf-ws .ws-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 38px;
+  background: var(--surface-container);
+  border-radius: var(--r-field);
+}
+.tf-ws .ws-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 14px 10px;
+  gap: 4px;
+  overflow-y: auto;
+}
+.tf-ws .ws-account {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--outline-variant);
+}
+.tf-ws .badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+.tf-ws .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+.tf-ws .segment {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface-container);
+}
+.tf-ws .segment button {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.tf-ws .segment :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
+  background: var(--seg-on);
+  box-shadow: var(--shadow-1);
+}
+.tf-ws .ws-editor {
+  padding: 16px;
+}
+.tf-ws .ws-agent {
+  padding: 16px;
+  max-width: 600px;
+  margin-inline: auto;
+}
+.tf-ws .ws-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}

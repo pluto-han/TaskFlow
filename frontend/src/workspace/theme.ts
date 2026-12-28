@@ -1,5 +1,7 @@
 import { useLayoutEffect, useState } from "react";
+import "@fontsource-variable/inter";
 import "../styles/ws-tokens.css";
+import "../styles/ws-base.css";
 
 export const ACCENT_PRESETS = [
   { id: "emerald", label: "Emerald", preview: "#1B6B51" },

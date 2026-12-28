@@ -1,0 +1,1081 @@
+/* NextTodo list cards, 5-state checks, dependency rails, chains, quick-add capsule, graph, and log */
+
+.tf-ws .group-title {
+  margin: 22px 32px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tf-ws .group-title.overdue {
+  color: var(--error);
+}
+
+.tf-ws .group-title.today {
+  color: var(--warn);
+}
+
+.tf-ws .group-title.day {
+  color: var(--primary);
+}
+
+.tf-ws .fold-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 0;
+  margin: -6px 0;
+  font: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.tf-ws .fold-title .chev {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--outline);
+  transition:
+    transform 0.2s,
+    color 0.15s;
+}
+
+.tf-ws .fold-title[aria-expanded="false"] .chev {
+  transform: rotate(-90deg);
+}
+
+.tf-ws .fold-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-ws .group {
+  margin: 0 16px;
+  background: var(--group-bg);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  position: relative;
+}
+
+.tf-ws :is(.group, section, .empty) + .group {
+  margin-top: 22px;
+}
+
+.tf-ws .row {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.tf-ws .row + .row::before,
+.tf-ws .rail-list + .row::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: var(--sep-left, 52px);
+  height: 0.5px;
+  background: var(--outline-variant);
+}
+
+.tf-ws .row-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  background: var(--group-bg);
+  transition: background-color 0.15s;
+}
+
+.tf-ws .row:active > .row-inner {
+  background: color-mix(in srgb, var(--group-bg), var(--on-surface) 6%);
+}
+
+@media (hover: hover) {
+  .tf-ws.desk .row:not(.no-hover):hover > .row-inner {
+    background: color-mix(in srgb, var(--group-bg), var(--on-surface) 4%);
+  }
+}
+
+.tf-ws .row.selected > .row-inner {
+  background: var(--secondary-container);
+}
+
+/* 5-state circular checkbox */
+.tf-ws .check {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  flex: none;
+  background: var(--group-bg);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.15s;
+}
+
+.tf-ws .check::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.tf-ws .check.ready {
+  border-color: var(--primary);
+}
+
+.tf-ws .check.waiting {
+  border: 2px dashed var(--rail);
+}
+
+.tf-ws .check.paused {
+  border-color: var(--rail);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .check.done {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.tf-ws .check.dropped {
+  background: var(--outline);
+  border-color: var(--outline);
+  color: var(--surface);
+}
+
+.tf-ws .check.pop {
+  animation: ws-pop calc(0.35s * var(--pace)) var(--ease);
+}
+
+.tf-ws .check.done.pop {
+  animation-name: ws-pop-done;
+}
+
+@keyframes ws-pop {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes ws-pop-done {
+  40% {
+    transform: scale(1.22);
+  }
+}
+
+@media (hover: hover) {
+  .tf-ws button.check.ready:not(:disabled):hover {
+    color: var(--primary);
+  }
+}
+
+.tf-ws .check.lg {
+  width: 30px;
+  height: 30px;
+}
+
+/* Task row body */
+.tf-ws .task-main {
+  min-width: 0;
+  flex: 1;
+  display: block;
+  text-align: left;
+}
+
+.tf-ws .task-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tf-ws .task-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--on-surface);
+  transition: color calc(0.3s * var(--pace));
+}
+
+.tf-ws .task:is(.waiting, .paused, .archived) .task-title {
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .task.done .task-title,
+.tf-ws .task.dropped .task-title {
+  color: var(--on-surface-faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--outline), transparent 40%);
+}
+
+.tf-ws .task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .task-meta > span,
+.tf-ws .task-meta > time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tf-ws .m-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.tf-ws .overdue {
+  color: var(--error);
+}
+
+.tf-ws .today {
+  color: var(--warn);
+}
+
+.tf-ws .m-unlock {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.tf-ws .m-actor {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tf-ws .task.unlocked > .row-inner {
+  animation: ws-unlock 1.6s ease-out;
+}
+
+.tf-ws .task.unlocked .check {
+  animation: ws-ring 1s ease-out;
+}
+
+@keyframes ws-unlock {
+  0%,
+  30% {
+    background-color: var(--primary-container);
+  }
+}
+
+@keyframes ws-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary), transparent 30%);
+  }
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+/* Rail list (Folder List multi-lane SVG dependency gutter) */
+.tf-ws .rail-list {
+  position: relative;
+}
+
+.tf-ws .rail-list .row {
+  --row-h: 64px;
+}
+
+.tf-ws .rail-list .row-inner {
+  min-height: var(--row-h);
+  height: var(--row-h);
+  padding-left: var(--gutter, 52px);
+}
+
+.tf-ws .rail-list .check {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 12px);
+}
+
+.tf-ws .rail {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tf-ws .rail path {
+  fill: none;
+  stroke: var(--rail);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tf-ws .rail path.live {
+  stroke: color-mix(in srgb, var(--primary), transparent 35%);
+}
+
+/* Downstream chain expansion in NextView */
+.tf-ws .chain-btn {
+  position: relative;
+  flex: none;
+  margin-right: -4px;
+}
+
+.tf-ws .chain-btn svg {
+  transition: transform 0.2s;
+}
+
+.tf-ws .chain-btn[aria-expanded="true"] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.tf-ws .chain-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.tf-ws .row.chain-open > .row-inner::after {
+  content: "";
+  position: absolute;
+  left: 27px;
+  top: 50%;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--primary), transparent 35%);
+}
+
+.tf-ws .row.chain-open .check {
+  z-index: 1;
+}
+
+.tf-ws .chain {
+  position: relative;
+  padding-bottom: 4px;
+  background: var(--group-bg);
+}
+
+.tf-ws .chain .rail circle {
+  fill: var(--group-bg);
+  stroke-width: 2;
+}
+
+.tf-ws .chain .rail circle.waiting {
+  stroke: var(--rail);
+  stroke-dasharray: 3 2.5;
+}
+
+.tf-ws .chain .rail circle.ready {
+  stroke: var(--primary);
+}
+
+.tf-ws .chain-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px 0 var(--gutter, 64px);
+  color: var(--on-surface-variant);
+  background: var(--group-bg);
+  transition: background-color 0.15s;
+}
+
+@media (hover: hover) {
+  .tf-ws .chain-item:not(.selected):hover {
+    background: color-mix(in srgb, var(--group-bg), var(--on-surface) 4%);
+  }
+}
+
+.tf-ws .chain-item.selected {
+  background: var(--secondary-container);
+}
+
+.tf-ws .chain-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.tf-ws .chain-item.ready .chain-title {
+  color: var(--on-surface);
+}
+
+.tf-ws .chain-note {
+  max-width: 45%;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Folder rows in FolderListView */
+.tf-ws .folder-row {
+  --sep-left: 52px;
+}
+
+.tf-ws .folder-row .row-inner {
+  min-height: 52px;
+  gap: 12px;
+}
+
+.tf-ws .folder-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  flex: none;
+  color: var(--primary);
+}
+
+.tf-ws .folder-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-ws .folder-main > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-ws .row-value {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-ws .chev {
+  color: var(--outline);
+}
+
+.tf-ws .fold-row .row-inner {
+  color: var(--on-surface-variant);
+  font-size: 15px;
+  min-height: 48px;
+}
+
+.tf-ws .fold-row .chev {
+  transition: transform 0.2s;
+  margin-left: auto;
+}
+
+.tf-ws .fold-row.open .chev {
+  transform: rotate(90deg);
+}
+
+.tf-ws .folder-desc {
+  margin: -4px 28px 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--on-surface-variant);
+}
+
+/* Sliding segmented control */
+.tf-ws .seg {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface-container);
+}
+
+.tf-ws .seg::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--n, 2));
+  border-radius: 8px;
+  background: var(--seg-on);
+  box-shadow: var(--shadow-1);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform calc(0.25s * var(--pace)) var(--ease);
+}
+
+.tf-ws .seg button {
+  position: relative;
+  z-index: 1;
+  min-height: 30px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.tf-ws .seg button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-state="checked"]) {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+/* Double-layer capsule Quick Add bar */
+.tf-ws .quick-add-wrap {
+  position: relative;
+  flex: none;
+  margin: 4px 28px 10px;
+}
+
+.tf-ws .quick-add-wrap.narrow {
+  width: calc(100% - 56px);
+  max-width: 648px;
+  margin-inline: auto;
+}
+
+.tf-ws .quick-add {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--r-capsule);
+  background: var(--group-bg);
+  border: 1px solid var(--outline-variant);
+  transition: border-color 0.15s;
+}
+
+.tf-ws .quick-add:focus-within {
+  border-color: var(--primary);
+}
+
+.tf-ws .qa-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--surface-container);
+}
+
+.tf-ws .qa-input {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tf-ws .qa-input input {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 15px;
+  line-height: 22px;
+  padding: 9px 14px;
+  color: var(--on-surface);
+}
+
+.tf-ws .qa-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 9px 14px;
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre;
+  color: transparent;
+  pointer-events: none;
+}
+
+.tf-ws .qa-marks mark {
+  color: transparent;
+  background: var(--primary-container);
+  border-radius: 4px;
+  padding: 1px 0;
+}
+
+.tf-ws .set-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px 0;
+}
+
+.tf-ws .set-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  border-radius: 8px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tf-ws .set-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 8px;
+  max-width: 220px;
+}
+
+.tf-ws .set-chip-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-ws .set-chip-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 26px;
+  opacity: 0.72;
+  border-radius: 0 8px 8px 0;
+}
+
+.tf-ws .set-chip-x:hover {
+  opacity: 1;
+  background: var(--press);
+}
+
+.tf-ws .qa-btn {
+  height: 40px;
+  border-radius: 20px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  background: var(--surface-container);
+  flex: none;
+  transition:
+    background-color 0.15s,
+    opacity 0.15s;
+}
+
+.tf-ws .qa-btn.icon {
+  width: 40px;
+  padding: 0;
+}
+
+.tf-ws .qa-btn.send {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.tf-ws .qa-btn.send:disabled {
+  opacity: 0.4;
+}
+
+.tf-ws .qa-suggestions {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-high);
+  box-shadow: var(--shadow-3);
+  border: 1px solid var(--outline-variant);
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-ws.phone .quick-add-wrap {
+  position: fixed;
+  z-index: 10;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--tabbar-h) + 10px);
+  margin: 0;
+}
+
+.tf-ws.phone .quick-add {
+  box-shadow: var(--shadow-3);
+}
+
+.tf-ws.phone .qa-suggestions {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* Graph view */
+.tf-ws .graph-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-ws .graph-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 28px 10px;
+  overflow-x: auto;
+  flex: none;
+}
+
+.tf-ws .graph-tools .spacer {
+  flex: 1;
+}
+
+.tf-ws.phone .graph-tools {
+  padding: 4px 16px 8px;
+}
+
+.tf-ws .chip {
+  min-height: 32px;
+  border-radius: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--outline-variant);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  background: transparent;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .chip:hover {
+  background: var(--press);
+}
+
+.tf-ws .chip.on,
+.tf-ws .chip[aria-pressed="true"] {
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
+
+.tf-ws .graph-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(
+      color-mix(in srgb, var(--outline-variant), transparent 30%) 1px,
+      transparent 1px
+    )
+    0 0 / 20px 20px;
+}
+
+.tf-ws .graph-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.tf-ws #arrow path,
+.tf-ws #arrow-hl path {
+  fill: none;
+  stroke: var(--graph-edge);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tf-ws #arrow-hl path {
+  stroke: var(--primary);
+}
+
+.tf-ws .graph-band {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--on-surface), transparent 96%);
+  pointer-events: none;
+}
+
+.tf-ws .graph-wrap .react-flow__viewport-portal {
+  pointer-events: none;
+  z-index: -1;
+}
+
+.tf-ws .graph-wrap .react-flow__handle {
+  visibility: hidden;
+}
+
+.tf-ws .graph-wrap .react-flow__edge {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.tf-ws .graph-wrap .react-flow__edge-path {
+  fill: none;
+  stroke: var(--graph-edge);
+  stroke-opacity: 0.6;
+  stroke-width: 1.6;
+}
+
+.tf-ws .graph-wrap .react-flow__edge-interaction {
+  stroke: transparent;
+}
+
+.tf-ws .graph-wrap .react-flow__edge.hl .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-opacity: 1;
+  stroke-width: 2.2;
+}
+
+.tf-ws .graph-wrap .react-flow__edge.dim {
+  opacity: 0.2;
+}
+
+.tf-ws .node {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-card);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  background: var(--graph-waiting);
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.2s;
+}
+
+.tf-ws .node.ready {
+  background: var(--graph-ready);
+  color: var(--on-primary-container);
+  border-color: transparent;
+}
+
+.tf-ws .node.done,
+.tf-ws .node.dropped {
+  background: var(--graph-done);
+  border-color: transparent;
+  color: var(--on-surface-faint);
+}
+
+.tf-ws .node.done .n-title,
+.tf-ws .node.dropped .n-title {
+  text-decoration: line-through;
+}
+
+.tf-ws .node.sel {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--primary);
+}
+
+.tf-ws .node.dim {
+  opacity: 0.28;
+}
+
+.tf-ws .node.source {
+  animation: ws-source 1.2s ease-in-out infinite;
+}
+
+@keyframes ws-source {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 6px color-mix(in srgb, var(--primary), transparent 40%);
+  }
+}
+
+.tf-ws .n-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.tf-ws .node.has-meta .n-title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.tf-ws .n-meta {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-ws .node.ready .n-meta {
+  opacity: 0.78;
+}
+
+.tf-ws .node .n-meta:is(.overdue, .today) {
+  opacity: 1;
+}
+
+.tf-ws .connect-banner {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--shadow-3);
+  pointer-events: none;
+}
+
+/* Log / Activity list in DoneView */
+.tf-ws .log-list {
+  --sep-left: 60px;
+}
+
+.tf-ws .log-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-highest);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .log-icon.done {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.tf-ws .log-icon.deleted {
+  background: var(--error-container);
+  color: var(--error);
+}
+
+.tf-ws .log-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tf-ws .log-title {
+  font-size: 15px;
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.tf-ws .log-sub {
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tf-ws .log-time {
+  flex: none;
+  font-size: 13px;
+  color: var(--on-surface-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty states & starter plan card */
+.tf-ws .empty {
+  margin: 16px 32px;
+  color: var(--on-surface-variant);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.tf-ws .first-plan {
+  margin: 20px 16px;
+  padding: 20px 22px;
+  border-radius: var(--r-card);
+  background: var(--group-bg);
+}
+
+.tf-ws .first-plan h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.tf-ws .first-plan p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--on-surface-variant);
+  max-width: 46ch;
+}

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { NavLink } from "react-router";
 import {
   CircleCheck,
@@ -6,11 +12,14 @@ import {
   PanelLeft,
   Settings,
   StepForward,
-  X,
 } from "lucide-react";
 import { useColumns, useWindowWidth } from "./columns";
 import { useWorkspaceTheme } from "./theme";
-import "../styles/ws-layout.css";
+import "../styles/ws-shell.css";
+import "../styles/ws-lists.css";
+import "../styles/ws-detail.css";
+import "../styles/ws-dates.css";
+import "../styles/ws-controls.css";
 
 const tabs = [
   ["Next", "/next", StepForward],
@@ -22,7 +31,8 @@ const tabs = [
 interface ShellProps {
   sidebar: (collapse: () => void) => ReactNode;
   children:
-    ReactNode | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
+    | ReactNode
+    | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
   detail?: ReactNode;
   onCloseDetail?: () => void;
   snackbar?: ReactNode;
@@ -43,8 +53,10 @@ function Overlay({
   const start = useRef(0);
   useEffect(() => {
     const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, []);
   return (
     <dialog
@@ -52,6 +64,7 @@ function Overlay({
       className={drawer ? "ws-drawer" : "ws-sheet"}
       style={{ width }}
       aria-label={drawer ? "Navigation" : "Task details"}
+      {...({ closedby: "any" } as Record<string, string>)}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -63,8 +76,9 @@ function Overlay({
       <div className="ws-overlay-body">
         {!drawer && (
           <button
+            type="button"
             aria-label="Close details"
-            className="ws-grip"
+            className="sheet-grab"
             onClick={close}
             onPointerDown={(e) => {
               start.current = e.clientY;
@@ -74,10 +88,12 @@ function Overlay({
               if (e.clientY - start.current > 60) close();
             }}
           >
-            <X size={18} />
+            <span className="handle" aria-hidden="true" />
           </button>
         )}
-        {children}
+        <div className={drawer ? "ws-drawer-content" : "ws-overlay-scroll"}>
+          {children}
+        </div>
       </div>
     </dialog>
   );
@@ -92,8 +108,8 @@ export function WorkspaceShell({
 }: ShellProps) {
   const theme = useWorkspaceTheme();
   const width = useWindowWidth();
-  const mobile = width < 768,
-    over = width < 1024;
+  const mobile = width < 768;
+  const over = width < 1024;
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const open = !mobile && !collapsed;
@@ -114,69 +130,113 @@ export function WorkspaceShell({
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [mobile, drawer, detail, onCloseDetail]);
-  return (
-    <div className="tf-ws" data-dragging={dragging}>
-      {open && (
-        <aside className="ws-side" style={{ width: shown.sidebar }}>
-          {sidebar(() => setCollapsed(true))}
-          <div className="ws-edge" {...edge("sidebar")} />
-        </aside>
-      )}
-      <main className="ws-main">
-        {!open && (
-          <button
-            className="ws-open"
-            aria-label="Open sidebar"
-            onClick={() => (mobile ? setDrawer(true) : setCollapsed(false))}
-          >
-            <PanelLeft size={20} />
-          </button>
-        )}
-        {typeof children === "function" ? children(theme) : children}
-      </main>
-      {mobile && (
-        <nav aria-label="Workspace tabs" className="ws-tabs">
+
+  const content = typeof children === "function" ? children(theme) : children;
+
+  if (mobile) {
+    return (
+      <div className="tf-ws phone" data-dragging={dragging}>
+        <button
+          type="button"
+          className="icon-btn mobile-open ws-open"
+          aria-label="Open sidebar"
+          onClick={() => setDrawer(true)}
+        >
+          <PanelLeft size={20} />
+        </button>
+        <main className="main">{content}</main>
+        <nav aria-label="Workspace tabs" className="tabbar">
           {tabs.map(([label, to, Icon]) => (
-            <NavLink key={to} to={to}>
-              <span>
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) => `tab${isActive ? " active" : ""}`}
+            >
+              <span className="tab-ic">
                 <Icon size={20} />
               </span>
-              {label}
+              <span className="tab-label">{label}</span>
             </NavLink>
           ))}
         </nav>
-      )}
-      {mobile && drawer && (
-        <Overlay drawer close={closeDrawer}>
-          <div
-            className="ws-drawer-content"
-            onClick={(e) => {
-              if ((e.target as Element).closest("a")) closeDrawer();
-            }}
-          >
-            {sidebar(closeDrawer)}
-          </div>
-        </Overlay>
-      )}
-      {detail &&
-        (over ? (
-          <Overlay
-            close={() => onCloseDetail?.()}
-            width={mobile ? undefined : shown.pane}
-          >
-            {detail}
+        {drawer && (
+          <Overlay drawer close={closeDrawer}>
+            <div
+              className="sb-inner"
+              onClick={(e) => {
+                if ((e.target as Element).closest("a")) closeDrawer();
+              }}
+            >
+              {sidebar(closeDrawer)}
+            </div>
           </Overlay>
+        )}
+        {detail && (
+          <Overlay close={() => onCloseDetail?.()}>{detail}</Overlay>
+        )}
+        {snackbar && <div className="snackbar-host ws-snackbar">{snackbar}</div>}
+      </div>
+    );
+  }
+
+  const colsClass = [
+    "desk-cols",
+    !open && "side-closed",
+    (!detail || over) && "pane-closed",
+    over && "over",
+    dragging && "resizing",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const colsStyle = {
+    "--sidebar": `${shown.sidebar}px`,
+    "--pane": `${shown.pane}px`,
+  } as CSSProperties;
+
+  return (
+    <div className="tf-ws desk" data-dragging={dragging}>
+      <div className={colsClass} style={colsStyle}>
+        {open ? (
+          <aside className="sidebar" style={{ width: shown.sidebar }}>
+            <div className="sb-inner" style={{ width: shown.sidebar }}>
+              {sidebar(() => setCollapsed(true))}
+            </div>
+            <div className="col-edge sidebar-edge ws-edge" {...edge("sidebar")} />
+          </aside>
         ) : (
+          <>
+            <div aria-hidden="true" />
+            <button
+              type="button"
+              className="icon-btn side-toggle ws-open"
+              aria-label="Open sidebar"
+              onClick={() => setCollapsed(false)}
+            >
+              <PanelLeft size={20} />
+            </button>
+          </>
+        )}
+        <main className="main">{content}</main>
+        {detail && !over ? (
           <aside
             aria-label="Task details"
-            className="ws-detail"
+            className="detail-pane"
             style={{ width: shown.pane }}
           >
-            <div className="ws-edge" {...edge("pane")} />
-            {detail}
+            <div className="col-edge pane-edge ws-edge" {...edge("pane")} />
+            <div className="pane-inner">{detail}</div>
           </aside>
-        ))}
-      {snackbar && <div className="ws-snackbar">{snackbar}</div>}
+        ) : (
+          !over && <div aria-hidden="true" />
+        )}
+      </div>
+      {detail && over && (
+        <Overlay close={() => onCloseDetail?.()} width={shown.pane}>
+          {detail}
+        </Overlay>
+      )}
+      {snackbar && <div className="snackbar-host ws-snackbar">{snackbar}</div>}
     </div>
   );
 }

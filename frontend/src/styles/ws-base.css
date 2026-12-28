@@ -1,0 +1,148 @@
+/* Scoped workspace base resets neutralizing legacy global styles.css */
+
+.tf-ws,
+.tf-ws *,
+.tf-ws *::before,
+.tf-ws *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tf-ws button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  min-block-size: 0;
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.tf-ws button:disabled {
+  cursor: default;
+}
+
+.tf-ws a {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.tf-ws input:not([type="checkbox"]),
+.tf-ws select,
+.tf-ws textarea {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  min-block-size: 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.tf-ws ul,
+.tf-ws ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tf-ws h1,
+.tf-ws h2,
+.tf-ws h3,
+.tf-ws h4,
+.tf-ws p {
+  font-family: var(--font);
+  letter-spacing: normal;
+  margin: 0;
+}
+
+.tf-ws small {
+  color: inherit;
+  font-size: inherit;
+}
+
+.tf-ws svg {
+  display: block;
+  flex: none;
+}
+
+.tf-ws code,
+.tf-ws pre,
+.tf-ws kbd,
+.tf-ws .mono {
+  font-family: var(--mono);
+}
+
+.tf-ws :is(time, .count, .d-number, .tabular) {
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-ws ::placeholder {
+  color: var(--on-surface-faint);
+}
+
+.tf-ws ::selection {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.tf-ws :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Native modal dialog scroll containment (modern-web-guidance: dialog) */
+.tf-ws dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.tf-ws dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-ws *,
+  .tf-ws *::before,
+  .tf-ws *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ws-dialog-in {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+@keyframes ws-menu-in {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes ws-snack-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}

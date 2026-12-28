@@ -1,0 +1,560 @@
+/* NextTodo right-side task detail pane, vertical dependency rails, property chips, and sticky bar */
+
+.tf-ws .detail {
+  padding-bottom: 8px;
+}
+
+.tf-ws .detail.from-pred {
+  animation: ws-from-pred 0.24s var(--ease);
+}
+
+.tf-ws .detail.from-succ {
+  animation: ws-from-succ 0.24s var(--ease);
+}
+
+@keyframes ws-from-pred {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+
+@keyframes ws-from-succ {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+}
+
+.tf-ws .pane-inner > .detail {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100% + var(--pad, 24px));
+  margin-bottom: calc(-1 * var(--pad, 24px));
+  padding-bottom: 0;
+}
+
+.tf-ws .pane-inner > .detail > .d-body,
+.tf-ws .ws-overlay-scroll > .detail > .d-body {
+  flex: 1 0 auto;
+  padding-bottom: 24px;
+}
+
+.tf-ws .d-crumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px 0 16px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .d-where {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tf-ws .d-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px 0 4px;
+  border-radius: 8px;
+  color: var(--on-surface-variant);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .d-path:hover {
+  background: var(--press);
+  color: var(--on-surface);
+}
+
+.tf-ws .d-path > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-ws .d-number {
+  padding: 0 6px;
+  font-size: 13px;
+  color: var(--on-surface-faint);
+  white-space: nowrap;
+}
+
+/* Vertical dependency rail links above (.pred) and below (.succ) title */
+.tf-ws .d-links {
+  --line: var(--rail);
+  padding: 0 8px 0 16px;
+}
+
+.tf-ws .d-links.live {
+  --line: var(--primary);
+}
+
+.tf-ws .d-links.pred {
+  padding-bottom: 2px;
+}
+
+.tf-ws .d-links.succ {
+  margin-top: -10px;
+  padding-bottom: 14px;
+}
+
+.tf-ws .d-links-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0;
+  padding-left: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .d-links-head > span {
+  font-weight: 400;
+  color: var(--on-surface-faint);
+}
+
+.tf-ws .d-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.tf-ws .d-link-dot {
+  flex: none;
+  width: 30px;
+  margin-right: 6px;
+  display: grid;
+  place-items: center;
+}
+
+.tf-ws .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background: var(--surface-low);
+  flex: none;
+}
+
+.tf-ws .dot.ready {
+  border-color: var(--primary);
+}
+
+.tf-ws .dot.done {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.tf-ws .dot.dropped {
+  background: var(--outline);
+  border-color: var(--outline);
+}
+
+.tf-ws .dot.waiting {
+  border-style: dashed;
+  border-color: var(--rail);
+}
+
+.tf-ws .d-link::before,
+.tf-ws .d-links.succ > .d-links-head::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    var(--in, var(--line)) calc(50% - 9px),
+    transparent 0 calc(50% + 9px),
+    var(--out, var(--line)) 0
+  );
+  pointer-events: none;
+}
+
+.tf-ws .d-links.live .d-link::before,
+.tf-ws .d-links.live.succ > .d-links-head::before {
+  opacity: 0.65;
+}
+
+.tf-ws .d-links.succ > .d-links-head::before {
+  background: var(--line);
+}
+
+.tf-ws .d-links.pred > .d-links-head + .d-link {
+  --in: transparent;
+}
+
+.tf-ws .d-links.succ > .d-link:last-child {
+  --out: transparent;
+}
+
+.tf-ws .dep-main {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  border-radius: 8px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  transition: background-color 0.15s;
+}
+
+.tf-ws .dep-main:hover {
+  background: var(--press);
+}
+
+.tf-ws .dep-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--on-surface);
+}
+
+.tf-ws .dep.done .dep-title,
+.tf-ws .dep.dropped .dep-title {
+  color: var(--on-surface-faint);
+  text-decoration: line-through;
+}
+
+.tf-ws .dep-path {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+/* Task title head + check circle + status pill + property chips */
+.tf-ws .d-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 4px 16px 14px;
+}
+
+.tf-ws .d-head.to::before {
+  content: "";
+  position: absolute;
+  left: 30px;
+  top: 34px;
+  bottom: 10px;
+  width: 2px;
+  background: var(--rail);
+}
+
+.tf-ws .d-head.to.live::before {
+  background: var(--primary);
+  opacity: 0.65;
+}
+
+.tf-ws .d-head .check {
+  margin-top: 1px;
+  z-index: 1;
+}
+
+.tf-ws .d-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.tf-ws .title-edit {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  font: 600 22px / 1.3 var(--font);
+  color: var(--on-surface);
+  letter-spacing: -0.015em;
+  field-sizing: content;
+}
+
+.tf-ws .d-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .pill {
+  min-height: 22px;
+  border-radius: 11px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.tf-ws .pill.ready {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.tf-ws .pill:is(.waiting, .paused, .archived, .done, .dropped) {
+  background: var(--surface-highest);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .d-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tf-ws .d-chips > .set-chip {
+  min-height: 28px;
+  padding: 0 10px 0 8px;
+  gap: 5px;
+  font-size: 13px;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.tf-ws .d-chips > .set-chip.overdue {
+  background: var(--error-container);
+  color: var(--error);
+}
+
+.tf-ws .d-chips > .set-chip.today {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+
+.tf-ws .d-chips > .set-chip:is(.ghost, .add) {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--outline-variant);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .d-chips > .set-chip:is(.ghost, .add):hover {
+  background: var(--press);
+  color: var(--on-surface);
+}
+
+.tf-ws .d-chips > .set-chip.add {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Markdown description card */
+.tf-ws .md {
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--on-surface);
+  cursor: text;
+  user-select: text;
+}
+
+.tf-ws .md > :first-child {
+  margin-top: 0;
+}
+
+.tf-ws .md > :last-child {
+  margin-bottom: 0;
+}
+
+.tf-ws .md :is(h1, h2, h3, h4) {
+  margin: 12px 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tf-ws .md p {
+  margin: 6px 0;
+}
+
+.tf-ws .md ul {
+  list-style: disc;
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.tf-ws .md ol {
+  list-style: decimal;
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.tf-ws .md a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.tf-ws .md pre {
+  overflow-x: auto;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-container);
+}
+
+.tf-ws .md code {
+  font-size: 13px;
+  background: var(--surface-container);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.tf-ws .md pre code {
+  padding: 0;
+  background: none;
+}
+
+.tf-ws .md blockquote {
+  margin: 8px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--primary-container);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .md-add {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--on-surface-faint);
+}
+
+.tf-ws .md-add:hover {
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .md-edit {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  padding: 14px 16px;
+  background: var(--group-bg);
+  color: var(--on-surface);
+  font: 15px / 1.65 var(--font);
+}
+
+.tf-ws .md-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 4px 10px;
+  border-top: 0.5px solid var(--outline-variant);
+  background: var(--group-bg);
+}
+
+/* Side-by-side + Before / + After adder card */
+.tf-ws .add-row .row-inner {
+  color: var(--primary);
+  font-weight: 500;
+  min-height: 48px;
+}
+
+.tf-ws .adders {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tf-ws .adders > .row {
+  flex: 1 1 120px;
+  width: auto;
+  box-shadow: -0.5px -0.5px var(--outline-variant);
+}
+
+.tf-ws .adders > .row::before {
+  display: none;
+}
+
+.tf-ws .adders .row-inner {
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+/* Sticky frosted bottom action bar */
+.tf-ws .pane-inner .d-bar,
+.tf-ws .ws-overlay-body .d-bar {
+  position: sticky;
+  z-index: 3;
+  bottom: calc(-1 * var(--pad, 24px));
+}
+
+.tf-ws .ws-overlay-body .d-bar {
+  bottom: 0;
+}
+
+.tf-ws .d-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 6px 16px calc(6px + var(--safe-bottom)) 8px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 -0.5px 0 var(--outline-variant);
+}
+
+.tf-ws .d-act {
+  flex: 0 1 auto;
+  min-width: 54px;
+  height: 48px;
+  padding: 0 6px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  transition: background-color 0.15s;
+}
+
+.tf-ws .d-act:hover,
+.tf-ws .d-act[aria-expanded="true"] {
+  background: var(--surface-highest);
+  color: var(--on-surface);
+}
+
+.tf-ws .d-bar > :is(.filled-btn, .tonal-btn) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  margin-left: 8px;
+  border-radius: 22px;
+  font-size: 15px;
+}
