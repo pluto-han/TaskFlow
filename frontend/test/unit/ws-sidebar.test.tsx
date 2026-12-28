@@ -11,8 +11,8 @@ vi.mock("../../src/workspace/store", () => ({
   useWorkspace: () => ({
     board: {
       folders: {
-        f: { id: "f", name: "Ship", parent_id: "", sort_key: "a0" },
-        g: { id: "g", name: "Ops", parent_id: "f", sort_key: "a0" },
+        f: { id: "f", name: "Ship", parent_id: "", sort_key: "a0", version: 1 },
+        g: { id: "g", name: "Ops", parent_id: "f", sort_key: "a0", version: 1 },
       },
       tasks: {
         a: { id: "a", folder_id: "f", status: "open" },
@@ -29,6 +29,7 @@ vi.mock("../../src/workspace/store", () => ({
     mutate,
   }),
 }));
+
 function setup(path = "/next") {
   const onSearch = vi.fn();
   render(
@@ -38,20 +39,34 @@ function setup(path = "/next") {
   );
   return onSearch;
 }
-it("includes descendants in counts while individual branches or all are collapsed", () => {
+
+it("includes descendants in counts while branches or all are collapsed and omits legacy/sync chrome", () => {
   setup();
-  expect(screen.getByText("Ship")).toHaveTextContent("1/2");
-  expect(screen.getByText("Ops")).toHaveTextContent("1/1");
+  expect(screen.getByRole("link", { name: /Ship/ })).toHaveTextContent("1/2");
+  expect(screen.getByRole("link", { name: /Ops/ })).toHaveTextContent("1/1");
+  expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+    "href",
+    "/calendar",
+  );
+  expect(screen.queryByRole("link", { name: /Agent & MCP/i })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Legacy Tasks/i })).toBeNull();
+  expect(screen.queryByText(/Synced/i)).toBeNull();
+  expect(screen.queryByText(/seq #/i)).toBeNull();
+  expect(screen.getByRole("link", { name: /alex@example\.com/ })).toHaveAttribute(
+    "href",
+    "/workspace/settings",
+  );
+
   fireEvent.click(screen.getByLabelText("Collapse Ship"));
   expect(screen.queryByText("Ops")).toBeNull();
-  expect(screen.getByText("Ship")).toHaveTextContent("1/2");
+  expect(screen.getByRole("link", { name: /Ship/ })).toHaveTextContent("1/2");
   fireEvent.click(screen.getByLabelText("Expand Ship"));
-  fireEvent.click(screen.getByText("Collapse all"));
+  fireEvent.click(screen.getByLabelText("Collapse all"));
   expect(screen.queryByText("Ops")).toBeNull();
-  fireEvent.click(screen.getByText("Expand all"));
+  fireEvent.click(screen.getByLabelText("Expand all"));
   expect(screen.getByText("Ops")).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("Synced · seq #7");
 });
+
 it("forwards search text immediately", () => {
   const search = setup();
   fireEvent.change(screen.getByRole("searchbox"), {
@@ -59,6 +74,7 @@ it("forwards search text immediately", () => {
   });
   expect(search).toHaveBeenCalledWith("plan");
 });
+
 it("creates a folder inside the current folder", async () => {
   setup("/folders/f");
   fireEvent.click(screen.getByText("New folder"));
