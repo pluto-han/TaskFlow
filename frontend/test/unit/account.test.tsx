@@ -8,12 +8,22 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
 import { api, ApiError } from "../../src/api/client";
 import { accountApi } from "../../src/api/account";
+import { dagApi } from "../../src/api/dag";
 import { discordApi } from "../../src/api/discord";
 import { captureLink, type AccountLink } from "../../src/auth/capability";
+import { deriveView, type WorkspaceBoard } from "../../src/workspace/dag";
+
+const emptyBoard: WorkspaceBoard = {
+  folders: {},
+  tasks: {},
+  edges: [],
+  next_order: {},
+  timezone: "UTC",
+};
 
 const token = "T".repeat(43);
 const session = {
@@ -38,7 +48,10 @@ const other = {
   current: false,
   created_at: "2026-11-09T10:00:00Z",
 };
-function mount(path = "/settings/account", accountLink?: AccountLink) {
+function mount(
+  path = "/workspace/settings?tab=account",
+  accountLink?: AccountLink,
+) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App accountLink={accountLink} />
@@ -46,6 +59,20 @@ function mount(path = "/settings/account", accountLink?: AccountLink) {
   );
 }
 beforeEach(() => {
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(dagApi, "snapshot").mockResolvedValue({
+    ...emptyBoard,
+    ...deriveView(emptyBoard),
+    seq: 1,
+  });
   vi.spyOn(api, "session").mockResolvedValue(session);
   vi.spyOn(api, "logout").mockResolvedValue(undefined);
   vi.spyOn(api, "login").mockResolvedValue(session);
@@ -74,6 +101,11 @@ beforeEach(() => {
   });
   vi.spyOn(discordApi, "notifications").mockResolvedValue([]);
 });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 it("shows disabled email honestly without blocking password or sessions", async () => {
   vi.mocked(accountApi.status).mockResolvedValue({
     enabled: false,
@@ -84,7 +116,11 @@ it("shows disabled email honestly without blocking password or sessions", async 
   expect(
     screen.queryByRole("button", { name: "Send verification email" }),
   ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("link", { name: "Security" }));
+  await userEvent.click(
+    within(
+      screen.getByRole("navigation", { name: "Settings sections" }),
+    ).getByRole("button", { name: "Security & sessions" }),
+  );
   expect(await screen.findByText("Current session")).toBeVisible();
   expect(screen.getByText("Change password")).toBeVisible();
 });
@@ -113,7 +149,7 @@ it("requests verification once and refreshes verification state", async () => {
 });
 it("requires confirmation before revoking another session", async () => {
   const user = userEvent.setup();
-  mount("/settings/security");
+  mount("/workspace/settings?tab=sessions");
   await user.click(
     await screen.findByRole("button", { name: /End session signed in/ }),
   );
@@ -140,7 +176,7 @@ it("ends the local session after current-session revocation", async () => {
     .mockResolvedValueOnce(session)
     .mockRejectedValue(new ApiError("UNAUTHORIZED", 401));
   const user = userEvent.setup();
-  mount("/settings/security");
+  mount("/workspace/settings?tab=sessions");
   await user.click(
     await screen.findByRole("button", { name: "End current session" }),
   );
@@ -152,7 +188,7 @@ it("ends the local session after current-session revocation", async () => {
 });
 it("validates passwords, preserves fields on failure and clears sign-in on success", async () => {
   const user = userEvent.setup();
-  mount("/settings/security");
+  mount("/workspace/settings?tab=sessions");
   await user.click(await screen.findByText("Change password"));
   await user.click(screen.getByRole("button", { name: "Update password" }));
   expect(screen.getByLabelText("Current password")).toHaveFocus();
@@ -294,7 +330,7 @@ it("keeps existing sessions visible when loading the next page fails", async () 
   vi.mocked(accountApi.sessions)
     .mockResolvedValueOnce({ items: [current], next_cursor: "next-page" })
     .mockRejectedValueOnce(new ApiError("NETWORK_ERROR"));
-  mount("/settings/security");
+  mount("/workspace/settings?tab=sessions");
   await user.click(
     await screen.findByRole("button", { name: "Load more sessions" }),
   );
@@ -335,7 +371,7 @@ it("does not sign in or sign out an unrelated current account after resetting a 
   ).toBeVisible();
   expect(api.login).not.toHaveBeenCalled();
   expect(api.logout).not.toHaveBeenCalled();
-  expect(screen.getByRole("link", { name: "Tasks" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Workspace" })).toBeVisible();
 });
 
 it("enables an explicit resend after the cooldown without sending automatically", async () => {
@@ -368,14 +404,17 @@ it("loads each settings service only when its route opens", async () => {
   await screen.findByRole("button", { name: "Send verification email" });
   expect(accountApi.sessions).not.toHaveBeenCalled();
   expect(discordApi.status).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("link", { name: "Security" }));
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  await user.click(
+    within(nav).getByRole("button", { name: "Security & sessions" }),
+  );
   await screen.findByText("Current session");
   expect(accountApi.status).toHaveBeenCalledTimes(1);
   expect(discordApi.status).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("link", { name: "Integrations" }));
+  await user.click(within(nav).getByRole("button", { name: "Plugins" }));
   await waitFor(() => expect(discordApi.status).toHaveBeenCalledTimes(1));
   expect(discordApi.notifications).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Recent reminders" }));
+  await user.click(screen.getByRole("button", { name: /Recent reminders/ }));
   await waitFor(() =>
     expect(discordApi.notifications).toHaveBeenCalledTimes(1),
   );

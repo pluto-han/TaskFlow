@@ -12,7 +12,7 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
   await browserSession.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   const email = "browser-flow@example.com";
   const password = "a long browser integration passphrase";
-  await page.goto("/tasks");
+  await page.goto("/");
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await page.getByRole("link", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/register$/);
@@ -38,8 +38,40 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/tasks$/);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/next$/);
+  await expect(
+    page.getByRole("heading", { name: "Next", exact: true }),
+  ).toBeVisible();
+
+  // Exercise the real Go + PostgreSQL DAG workspace flow: load plan, complete, unlock, undo.
+  await page
+    .getByRole("button", { name: 'Load "Ship v1.0" example plan' })
+    .click();
+  await expect(
+    page.locator(".task-main", { hasText: "Plan release" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Complete Plan release" }).click();
+  await expect(
+    page.locator(".ws-task.unlocked").getByText("Reserve domain"),
+  ).toBeVisible();
+  await expect(
+    page.locator(".ws-task.unlocked").getByText("Write docs"),
+  ).toBeVisible();
+  await page
+    .locator(".ws-snackbar")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(
+    page.locator(".task-main", { hasText: "Plan release" }),
+  ).toBeVisible();
+
+  // Open unified Settings from bottom-left account row.
+  await page.getByRole("link", { name: new RegExp(email) }).click();
+  await expect(page).toHaveURL(/\/workspace\/settings$/);
+  const settingsNav = page.getByRole("navigation", {
+    name: "Settings sections",
+  });
+  await settingsNav.getByRole("button", { name: "Account" }).click();
   await expect(
     page.getByRole("heading", { name: "Account", exact: true }),
   ).toBeVisible();
@@ -57,13 +89,15 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
   expect(
     await page.evaluate(() => localStorage.length + sessionStorage.length),
   ).toBe(0);
+
   const tab = await page.context().newPage();
-  await tab.goto("/profile");
+  await tab.goto("/workspace/settings?tab=account");
   await expect(
     tab.getByRole("heading", { name: "Account", exact: true }),
   ).toBeVisible();
   await tab.close();
-  await page.getByRole("link", { name: "Integrations", exact: true }).click();
+
+  await settingsNav.getByRole("button", { name: "Plugins" }).click();
   await page
     .getByRole("button", { name: "Generate connection code", exact: true })
     .click();
@@ -77,31 +111,29 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
   expect(bound.status()).toBe(200);
   await page.getByRole("button", { name: "Refresh connection" }).click();
   await expect(page.getByText("#test-channel")).toBeVisible();
-  await page.getByRole("link", { name: "Tasks", exact: true }).click();
-  await page
-    .getByRole("link", { name: "Recurring tasks", exact: true })
-    .click();
-  await page.getByRole("button", { name: "New recurring task" }).click();
-  await page.getByLabel("Task title").fill("Browser flow reminder");
-  await page.getByLabel("Repeat every (days)").fill("3");
-  await page.getByLabel("Discord channel reminder").check();
-  await page.getByRole("button", { name: "Save schedule" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Browser flow reminder" }),
-  ).toBeVisible();
+
+  // Trigger recurrence scheduler -> notification outbox -> stubbed Discord via fixture endpoint.
+  const rec = await page.request.post("/__fixture/recurrence", {
+    data: {
+      title: "Browser flow reminder",
+      interval_days: 3,
+      reminder_enabled: true,
+    },
+  });
+  expect(rec.status()).toBe(201);
   expect((await page.request.post("/__fixture/pump")).status()).toBe(204);
-  await page.getByRole("link", { name: "Today", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Browser flow reminder", exact: true }),
-  ).toBeVisible();
   const messages = await (await page.request.get("/__fixture/messages")).json();
   expect(messages).toHaveLength(1);
   expect(messages[0].content).toContain("<@333>");
   expect(messages[0].content).toContain("Browser flow reminder");
   expect(messages[0].allowed_mentions).toEqual({ parse: [], users: ["333"] });
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+
+  await page.getByRole("button", { name: /Recent reminders/ }).click();
+  await expect(page.getByText("Browser flow reminder")).toBeVisible();
+  await expect(page.getByText("Sent", { exact: true })).toBeVisible();
+
   const peer = await page.context().newPage();
-  await peer.goto("/profile");
+  await peer.goto("/workspace/settings?tab=account");
   await expect(peer.getByRole("button", { name: "Sign out" })).toBeVisible();
   await peer.getByRole("button", { name: "Sign out" }).click();
   await expect(peer).toHaveURL(/\/login(?:\?|$)/);
@@ -115,7 +147,7 @@ test("browser to API, scheduler, outbox and stubbed Discord", async ({
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: "Account", exact: true }),
+      page.getByRole("heading", { name: "Plugins", exact: true }),
     ).toBeVisible();
   }
   for (const fault of ["expire", "revoke"]) {

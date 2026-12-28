@@ -139,7 +139,7 @@ def main():
         for _ in range(6):
             request('GET', '/api/auth/email/verification', expected=401)
         print('PASS: gateway mail POST budget; status GET remains independent', flush=True)
-        with urllib.request.urlopen(origin+'/tasks', context=tls) as page:
+        with urllib.request.urlopen(origin+'/next', context=tls) as page:
             assert b'<div id="root">' in page.read(), 'SPA fallback failed'
             assert page.headers['X-Frame-Options']=='DENY'
             assert "frame-ancestors 'none'" in page.headers['Content-Security-Policy']

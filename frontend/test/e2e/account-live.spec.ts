@@ -16,14 +16,25 @@ test("account UI to PostgreSQL and fake mail: verify, revoke, change and recover
   await page.getByLabel("Confirm password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("link", { name: "Continue to sign in" }).click();
+  async function openSettingsAccount(targetPage: typeof page) {
+    if (!new URL(targetPage.url()).pathname.startsWith("/workspace/settings")) {
+      await targetPage.getByRole("link", { name: new RegExp(email) }).click();
+      await expect(targetPage).toHaveURL(/\/workspace\/settings/);
+    }
+    await targetPage
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: "Account" })
+      .click();
+    await expect(
+      targetPage.getByRole("heading", { name: "Account", exact: true }),
+    ).toBeVisible();
+  }
   async function signIn() {
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.getByRole("link", { name: "Settings", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Account", exact: true }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/(?:next|workspace\/settings)/);
+    await openSettingsAccount(page);
   }
   await signIn();
   await page.getByRole("button", { name: "Send verification email" }).click();
@@ -44,6 +55,7 @@ test("account UI to PostgreSQL and fake mail: verify, revoke, change and recover
     page.getByRole("heading", { name: "Email verified", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Go to account" }).click();
+  await expect(page).toHaveURL(/\/workspace\/settings\?tab=account$/);
   await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("Verified", { exact: true })).toBeVisible();
@@ -54,11 +66,14 @@ test("account UI to PostgreSQL and fake mail: verify, revoke, change and recover
   await peerPage.getByLabel("Email address").fill(email);
   await peerPage.getByLabel("Password", { exact: true }).fill(password);
   await peerPage.getByRole("button", { name: "Sign in", exact: true }).click();
-  await peerPage.getByRole("link", { name: "Settings", exact: true }).click();
-  await expect(
-    peerPage.getByRole("heading", { name: "Account", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Security", exact: true }).click();
+  await expect(peerPage).toHaveURL(/\/next$/);
+  await openSettingsAccount(peerPage);
+  const settingsNav = page.getByRole("navigation", {
+    name: "Settings sections",
+  });
+  await settingsNav
+    .getByRole("button", { name: "Security & sessions" })
+    .click();
   await page.getByRole("button", { name: "Refresh sessions" }).click();
   await page.getByRole("button", { name: /End session signed in/ }).click();
   await page.getByRole("button", { name: "Confirm sign out" }).click();
@@ -84,12 +99,8 @@ test("account UI to PostgreSQL and fake mail: verify, revoke, change and recover
   await recoveryPage
     .getByRole("button", { name: "Sign in", exact: true })
     .click();
-  await recoveryPage
-    .getByRole("link", { name: "Settings", exact: true })
-    .click();
-  await expect(
-    recoveryPage.getByRole("heading", { name: "Account", exact: true }),
-  ).toBeVisible();
+  await expect(recoveryPage).toHaveURL(/\/next$/);
+  await openSettingsAccount(recoveryPage);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   await expect(

@@ -9,17 +9,9 @@ import {
 } from "react-router";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { AuthPage } from "./pages/AuthPage";
-import { WorkspacePage } from "./pages/WorkspacePage";
-import { InvitePage } from "./pages/InvitePage";
 import { RecoveryPage } from "./pages/RecoveryPage";
 import type { AccountLink } from "./auth/capability";
-import { AccountSettings } from "./settings/AccountSettings";
-import { SecuritySettings } from "./settings/SecuritySettings";
-import { IntegrationsSettings } from "./settings/IntegrationsSettings";
-import { ProjectSettingsPage } from "./pages/ProjectSettingsPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { PublicLayout } from "./layouts/PublicLayout";
-import { WorkspaceLayout } from "./layouts/WorkspaceLayout";
 import { CalmWorkspacePage } from "./workspace/CalmWorkspacePage";
 
 const pageTitles: Record<string, string> = {
@@ -28,14 +20,6 @@ const pageTitles: Record<string, string> = {
   "/forgot-password": "Recover account",
   "/reset-password": "Reset password",
   "/verify-email": "Verify email",
-  "/invite": "Project invitation",
-  "/tasks": "Tasks",
-  "/tasks/today": "Today",
-  "/tasks/unassigned": "Unassigned",
-  "/tasks/recurring": "Recurring tasks",
-  "/settings/account": "Account",
-  "/settings/security": "Security",
-  "/settings/integrations": "Integrations",
   "/next": "Next",
   "/calendar": "Calendar",
   "/folders": "Folders",
@@ -81,16 +65,9 @@ function SessionGate({ children }: { children: ReactNode }) {
   return <Fragment key={auth.user?.id ?? "signed-out"}>{children}</Fragment>;
 }
 
-export function App({
-  invitationToken = "",
-  accountLink,
-}: {
-  invitationToken?: string;
-  accountLink?: AccountLink;
-}) {
+export function App({ accountLink }: { accountLink?: AccountLink }) {
   const [capability, setCapability] = useState(accountLink);
-  const [invitation, setInvitation] = useState(invitationToken);
-  const { pathname, state } = useLocation();
+  const { pathname } = useLocation();
   const previousPath = useRef(pathname);
   useEffect(() => {
     if (previousPath.current !== pathname) {
@@ -102,13 +79,7 @@ export function App({
   useEffect(() => {
     const title =
       pageTitles[pathname] ??
-      (pathname.startsWith("/projects/")
-        ? pathname.endsWith("/settings")
-          ? "Project settings"
-          : "Tasks"
-        : pathname.startsWith("/folders/")
-          ? "Folders"
-          : "Page not found");
+      (pathname.startsWith("/folders/") ? "Folders" : "Page not found");
     document.title = `${title} · TaskFlow`;
   }, [pathname]);
   return (
@@ -158,15 +129,6 @@ export function App({
               path="/register"
               element={<AuthPage key="register" register />}
             />
-            <Route
-              path="/invite"
-              element={
-                <InvitePage
-                  token={invitation}
-                  consumed={() => setInvitation("")}
-                />
-              }
-            />
           </Route>
           <Route element={<CalmWorkspacePage />}>
             <Route path="/next" element={null} />
@@ -176,35 +138,6 @@ export function App({
             <Route path="/done" element={null} />
             <Route path="/agent" element={null} />
             <Route path="/workspace/settings" element={null} />
-          </Route>
-          <Route element={<WorkspaceLayout />}>
-            <Route path="/tasks" element={<WorkspacePage />} />
-            <Route path="/tasks/today" element={<WorkspacePage />} />
-            <Route path="/tasks/unassigned" element={<WorkspacePage />} />
-            <Route path="/tasks/recurring" element={<WorkspacePage />} />
-            <Route
-              path="/projects/:projectId/tasks"
-              element={<WorkspacePage />}
-            />
-            <Route
-              path="/projects/:projectId/settings"
-              element={<ProjectSettingsPage key={pathname} />}
-            />
-            <Route
-              path="/profile"
-              element={
-                <Navigate to="/settings/account" replace state={state} />
-              }
-            />
-            <Route path="/settings" element={<SettingsPage />}>
-              <Route
-                index
-                element={<Navigate to="account" replace state={state} />}
-              />
-              <Route path="account" element={<AccountSettings />} />
-              <Route path="security" element={<SecuritySettings />} />
-              <Route path="integrations" element={<IntegrationsSettings />} />
-            </Route>
           </Route>
           <Route element={<PublicLayout />}>
             <Route

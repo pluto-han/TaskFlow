@@ -9,13 +9,9 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const params = new URLSearchParams(useLocation().search);
-  const nextInvite = params.get("next") === "invite";
-  const destination = nextInvite
-    ? "/invite"
-    : returnTarget(params.get("returnTo"));
-  const suffix = nextInvite
-    ? "?next=invite"
-    : destination === "/tasks"
+  const destination = returnTarget(params.get("returnTo"));
+  const suffix =
+    destination === "/next"
       ? ""
       : `?returnTo=${encodeURIComponent(destination)}`;
   const [email, setEmail] = useState("");

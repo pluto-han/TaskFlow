@@ -3,7 +3,12 @@ import { Check, Copy } from "lucide-react";
 import { accountApi, type EmailStatus } from "../../api/account";
 import { ApiError, errorMessage } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
-import { displayDate } from "../../tasks/dates";
+
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 
 export function AccountSettingsTab() {
   const auth = useAuth();
@@ -188,7 +193,7 @@ export function AccountSettingsTab() {
                 color: "var(--on-surface-variant)",
               }}
             >
-              {displayDate(user.created_at)}
+              {formatDate(user.created_at)}
             </span>
           </div>
         </div>

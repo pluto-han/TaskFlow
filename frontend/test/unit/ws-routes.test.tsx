@@ -8,9 +8,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
+import { accountApi } from "../../src/api/account";
 import { api, ApiError } from "../../src/api/client";
 import { dagApi } from "../../src/api/dag";
-import { workspaceApi } from "../../src/api/workspace";
+import { discordApi } from "../../src/api/discord";
 import { returnTarget } from "../../src/auth/navigation";
 import { deriveView, type WorkspaceBoard } from "../../src/workspace/dag";
 
@@ -145,8 +146,24 @@ beforeEach(() => {
       },
     },
   });
-  vi.spyOn(workspaceApi, "projects").mockResolvedValue([]);
-  vi.spyOn(workspaceApi, "tasks").mockResolvedValue({ items: [], next: "" });
+  vi.spyOn(accountApi, "status").mockResolvedValue({
+    enabled: false,
+    verified_at: null,
+  });
+  vi.spyOn(accountApi, "sessions").mockResolvedValue({
+    items: [],
+    next_cursor: "",
+  });
+  vi.spyOn(discordApi, "status").mockResolvedValue({
+    enabled: false,
+    bound: false,
+    version: 1,
+    guild_id: null,
+    channel_id: null,
+    channel_name: null,
+    bound_at: null,
+  });
+  vi.spyOn(discordApi, "notifications").mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -181,8 +198,42 @@ it.each([
   "//evil.example/next",
   "/next#frag",
   "/workspace/unknown",
-])("falls back unsafe returnTarget %s to /tasks", (input) => {
-  expect(returnTarget(input)).toBe("/tasks");
+  "/tasks",
+  "/tasks/today",
+  "/profile",
+  "/settings/account",
+  "/projects/p/tasks",
+  "/reset-password?token=secret",
+  "/login",
+])("falls back unsafe or retired returnTarget %s to /next", (input) => {
+  expect(returnTarget(input)).toBe("/next");
+});
+
+it("defaults a regular login to /next without mounting account services", async () => {
+  vi.mocked(api.session).mockRejectedValue(new ApiError("UNAUTHORIZED", 401));
+  mount("/login");
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Email address"),
+    session.user.email,
+  );
+  await user.type(
+    screen.getByLabelText("Password", { exact: true }),
+    "a long test passphrase",
+  );
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: "Next" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/next");
+  expect(accountApi.sessions).not.toHaveBeenCalled();
+  expect(discordApi.status).not.toHaveBeenCalled();
+});
+
+it("keeps account recovery usable when session restoration fails", async () => {
+  vi.mocked(api.session).mockRejectedValue(new ApiError("NETWORK_ERROR"));
+  mount("/forgot-password");
+  expect(
+    await screen.findByRole("heading", { name: "Forgot your password?" }),
+  ).toBeVisible();
 });
 
 it("redirects / to /next with zero localStorage writes on mount", async () => {
@@ -213,7 +264,7 @@ it("guards calm routes and restores /folders/:id?view=graph after login", async 
   expect(screen.getByLabelText("Current route")).toHaveTextContent(deepLink);
 });
 
-it("renders /calendar, /done, /agent, and legacy /tasks link coexistence", async () => {
+it("renders /calendar, /done, and /agent routes", async () => {
   const cal = mount("/calendar");
   await screen.findByRole("button", { name: "Month" });
   cal.unmount();
@@ -229,13 +280,6 @@ it("renders /calendar, /done, /agent, and legacy /tasks link coexistence", async
     expect(panel.querySelector("pre")).toHaveTextContent("YOUR_TASKFLOW_TOKEN"),
   );
   second.unmount();
-
-  mount("/tasks");
-  await screen.findByRole("heading", { name: "All tasks" });
-  expect(screen.getByRole("link", { name: "DAG Workspace" })).toHaveAttribute(
-    "href",
-    "/next",
-  );
 });
 
 it("synchronizes theme changes live between WorkspaceSettingsView and WorkspaceShell", async () => {

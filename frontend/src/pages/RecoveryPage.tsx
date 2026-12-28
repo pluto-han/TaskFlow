@@ -120,7 +120,7 @@ export function RecoveryPage({
             </p>
             <Link
               className="button primary wide"
-              to={mode === "verify" ? "/settings/account" : "/login"}
+              to={mode === "verify" ? "/workspace/settings?tab=account" : "/login"}
             >
               {mode === "verify" ? "Go to account" : "Continue to sign in"}
             </Link>
@@ -141,7 +141,7 @@ export function RecoveryPage({
           <div ref={result} tabIndex={-1} className="recovery-result">
             <Link
               className="button primary wide"
-              to={mode === "reset" ? "/forgot-password" : "/settings/account"}
+              to={mode === "reset" ? "/forgot-password" : "/workspace/settings?tab=account"}
             >
               {mode === "reset" ? "Request a new link" : "Go to account"}
             </Link>

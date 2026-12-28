@@ -12,11 +12,28 @@ test("login, revocation, refresh and responsive layout", async ({ page }) => {
     expires_at: "2099-01-01T00:00:00Z",
     csrf_token: "C".repeat(43),
   };
-  await page.route(
-    "http://127.0.0.1:5173/api/integrations/discord/notifications",
-    (route) => route.fulfill({ json: [] }),
+  await page.route("**/api/v1/sync", (route) => route.abort());
+  await page.route("**/api/v1/snapshot", (route) =>
+    route.fulfill({
+      json: {
+        seq: 1,
+        folders: {},
+        tasks: {},
+        edges: [],
+        next_order: {},
+        timezone: "UTC",
+      },
+    }),
   );
-  await page.route("http://127.0.0.1:5173/api/integrations/discord", (route) =>
+  await page.route("**/api/v1/changes**", (route) =>
+    route.fulfill({
+      json: { seq: 1, latest_seq: 1, batches: [], has_more: false },
+    }),
+  );
+  await page.route("**/api/integrations/discord/notifications", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/integrations/discord", (route) =>
     route.fulfill({
       json: {
         enabled: false,
@@ -29,7 +46,7 @@ test("login, revocation, refresh and responsive layout", async ({ page }) => {
       },
     }),
   );
-  await page.route("http://127.0.0.1:5173/api/auth/**", async (route) => {
+  await page.route("**/api/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/email/verification")
       return route.fulfill({ json: { enabled: false, verified_at: null } });
@@ -50,7 +67,7 @@ test("login, revocation, refresh and responsive layout", async ({ page }) => {
       });
     return route.fulfill({ json: restored });
   });
-  await page.goto("/profile");
+  await page.goto("/workspace/settings?tab=account");
   await expect(page).toHaveURL(/\/login\?returnTo=/);
   await page.screenshot({
     path: "test-results/login-desktop.png",
@@ -62,7 +79,6 @@ test("login, revocation, refresh and responsive layout", async ({ page }) => {
       .getByLabel("Password", { exact: true })
       .fill("a long test passphrase");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Account", exact: true }),
     ).toBeVisible();
@@ -137,10 +153,14 @@ test("actual API registration/login/profile/logout through Vite proxy", async ({
     .getByLabel("Password", { exact: true })
     .fill("a long live browser passphrase");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/tasks$/);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/next$/);
+  await page.getByRole("link", { name: new RegExp(email) }).click();
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("button", { name: "Account" })
+    .click();
   await expect(
-    page.getByRole("main").getByText(email, { exact: false }),
+    page.locator(".ws-settings-panel").getByText(email, { exact: false }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Refresh profile" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();

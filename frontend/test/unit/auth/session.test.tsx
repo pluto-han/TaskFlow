@@ -11,8 +11,18 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../../src/App";
 import { api, ApiError } from "../../../src/api/client";
+import { dagApi } from "../../../src/api/dag";
 import { AuthProvider, useAuth } from "../../../src/auth/AuthProvider";
 import { discordApi } from "../../../src/api/discord";
+import { deriveView, type WorkspaceBoard } from "../../../src/workspace/dag";
+
+const emptyBoard: WorkspaceBoard = {
+  folders: {},
+  tasks: {},
+  edges: [],
+  next_order: {},
+  timezone: "UTC",
+};
 
 const session = (id = "a") => ({
   user: { id, email: `${id}@example.com`, created_at: "2026-01-01T00:00:00Z" },
@@ -20,6 +30,20 @@ const session = (id = "a") => ({
   csrf_token: id.toUpperCase().repeat(43),
 });
 beforeEach(() => {
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(dagApi, "snapshot").mockResolvedValue({
+    ...emptyBoard,
+    ...deriveView(emptyBoard),
+    seq: 1,
+  });
   vi.spyOn(accountApi, "status").mockResolvedValue({
     enabled: false,
     verified_at: null,
@@ -41,10 +65,14 @@ beforeEach(() => {
   });
   vi.spyOn(discordApi, "notifications").mockResolvedValue([]);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 const app = () =>
   render(
-    <MemoryRouter initialEntries={["/profile"]}>
+    <MemoryRouter initialEntries={["/workspace/settings?tab=account"]}>
       <App />
     </MemoryRouter>,
   );

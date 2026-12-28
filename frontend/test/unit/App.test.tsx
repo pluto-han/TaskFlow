@@ -2,10 +2,20 @@ import { accountApi } from "../../src/api/account";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../src/App";
+import { dagApi } from "../../src/api/dag";
 import { discordApi } from "../../src/api/discord";
 import { api, ApiError } from "../../src/api/client";
+import { deriveView, type WorkspaceBoard } from "../../src/workspace/dag";
+
+const emptyBoard: WorkspaceBoard = {
+  folders: {},
+  tasks: {},
+  edges: [],
+  next_order: {},
+  timezone: "UTC",
+};
 
 const account = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -36,6 +46,20 @@ async function fillLogin() {
   return user;
 }
 beforeEach(() => {
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(dagApi, "snapshot").mockResolvedValue({
+    ...emptyBoard,
+    ...deriveView(emptyBoard),
+    seq: 1,
+  });
   vi.spyOn(accountApi, "status").mockResolvedValue({
     enabled: false,
     verified_at: null,
@@ -59,8 +83,13 @@ beforeEach(() => {
   vi.spyOn(api, "logout").mockResolvedValue(undefined);
   vi.spyOn(api, "register").mockResolvedValue(account);
 });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 it("restores a valid session on remount without persisting credentials", async () => {
-  const view = mount("/profile");
+  const view = mount("/workspace/settings?tab=account");
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeVisible();
   await fillLogin();
   expect(await screen.findByRole("heading", { name: "Account" })).toBeVisible();
@@ -72,7 +101,7 @@ it("restores a valid session on remount without persisting credentials", async (
   expect(sessionStorage.length).toBe(0);
   view.unmount();
   vi.mocked(api.session).mockResolvedValue(session());
-  mount("/profile");
+  mount("/workspace/settings?tab=account");
   expect(await screen.findByRole("heading", { name: "Account" })).toBeVisible();
 });
 it("shows incorrect credentials without rendering a profile", async () => {
@@ -120,7 +149,7 @@ it("validates register, prevents duplicates while loading and does not auto-logi
   expect(screen.getByLabelText("Password", { exact: true })).toHaveValue("");
 });
 it("clears the session after a protected endpoint returns 401", async () => {
-  mount("/settings/account");
+  mount("/workspace/settings?tab=account");
   const user = await fillLogin();
   await screen.findByRole("heading", { name: "Account" });
   vi.mocked(api.session).mockRejectedValue(new ApiError("UNAUTHORIZED", 401));
@@ -131,7 +160,7 @@ it("clears the session after a protected endpoint returns 401", async () => {
   );
 });
 it("retains a retry path when logout fails, then clears on successful revocation", async () => {
-  mount("/settings/account");
+  mount("/workspace/settings?tab=account");
   const user = await fillLogin();
   await screen.findByRole("heading", { name: "Account" });
   vi.mocked(api.logout).mockRejectedValueOnce(new ApiError("NETWORK_ERROR"));
@@ -189,7 +218,7 @@ it("expires the session locally without waiting for another API call", async () 
       ...session(),
       expires_at: new Date(Date.now() + 10_000).toISOString(),
     });
-    mount("/settings/account");
+    mount("/workspace/settings?tab=account");
     await act(async () => {});
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: account.email },
@@ -212,16 +241,12 @@ it("expires the session locally without waiting for another API call", async () 
   }
 });
 
-it("clears authentication when a task request returns 401", async () => {
-  const { workspaceApi } = await import("../../src/api/workspace");
-  vi.spyOn(workspaceApi, "projects").mockResolvedValue([]);
-  vi.spyOn(workspaceApi, "tasks").mockRejectedValue(
+it("clears authentication when a workspace request returns 401", async () => {
+  vi.mocked(dagApi.snapshot).mockRejectedValue(
     new ApiError("UNAUTHORIZED", 401),
   );
-  mount("/settings/account");
-  const user = await fillLogin();
-  await screen.findByRole("heading", { name: "Account" });
-  await user.click(screen.getByRole("link", { name: /^Tasks$/ }));
+  mount("/login");
+  await fillLogin();
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(
     "Your session has ended",

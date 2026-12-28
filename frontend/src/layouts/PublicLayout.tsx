@@ -26,14 +26,14 @@ export function PublicLayout({
         className={workspace ? "shell workspace-shell" : "shell public-shell"}
       >
         <header className="topbar">
-          <Link className="brand" to="/tasks" aria-label="TaskFlow home">
+          <Link className="brand" to="/next" aria-label="TaskFlow home">
             TaskFlow
           </Link>
           {navigation ??
             (user && (
               <nav className="app-nav" aria-label="Main navigation">
-                <NavLink to="/tasks">Tasks</NavLink>
-                <NavLink to="/settings/account">Settings</NavLink>
+                <NavLink to="/next">Workspace</NavLink>
+                <NavLink to="/workspace/settings">Settings</NavLink>
               </nav>
             ))}
         </header>

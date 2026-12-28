@@ -29,6 +29,8 @@ import (
 	applicationrecurrence "github.com/pluto-han/taskflow/internal/application/recurrence"
 	applicationsession "github.com/pluto-han/taskflow/internal/application/session"
 	applicationtask "github.com/pluto-han/taskflow/internal/application/task"
+	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
+	domainplanning "github.com/pluto-han/taskflow/internal/domain/planning"
 	infradiscord "github.com/pluto-han/taskflow/internal/infra/discord"
 	inframail "github.com/pluto-han/taskflow/internal/infra/mail"
 	infrapassword "github.com/pluto-han/taskflow/internal/infra/password"
@@ -40,6 +42,7 @@ import (
 	infrarecurrence "github.com/pluto-han/taskflow/internal/infra/persistence/recurrence"
 	infrasession "github.com/pluto-han/taskflow/internal/infra/persistence/session"
 	infratask "github.com/pluto-han/taskflow/internal/infra/persistence/task"
+	infraworkspace "github.com/pluto-han/taskflow/internal/infra/persistence/workspace"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
 	interfaceshttprouter "github.com/pluto-han/taskflow/internal/interfaces/http/router"
@@ -85,7 +88,8 @@ func TestBrowserDiscordFlow(t *testing.T) {
 		t.Fatal("mail fixture failed")
 	}
 	projects := infraproject.New(pool)
-	router := interfaceshttprouter.New(interfaceshttprouter.Dependencies{Mail: mailService, Security: interfaceshttpmiddleware.SecurityOptions{PublicOrigin: origin}, Notifications: applicationnotification.New(infranotification.New(pool, "default"), nil), Discord: interfaceshttpdiscord.New(public, "777", bindings, infradiscord.Verify), Integrations: bindings, Recurrences: applicationrecurrence.NewWithScheduler(infrarecurrence.New(pool), true), Users: applicationaccount.New(infraaccount.New(pool), infrapassword.PasswordHasher{}), Sessions: sessionService, Tasks: applicationtask.New(infratask.New(pool), projects), Projects: applicationproject.New(projects, projects), Ping: pool.Ping})
+	recurrenceService := applicationrecurrence.NewWithScheduler(infrarecurrence.New(pool), true)
+	router := interfaceshttprouter.New(interfaceshttprouter.Dependencies{Workspace: applicationworkspace.New(infraworkspace.New(pool)), Mail: mailService, Security: interfaceshttpmiddleware.SecurityOptions{PublicOrigin: origin}, Notifications: applicationnotification.New(infranotification.New(pool, "default"), nil), Discord: interfaceshttpdiscord.New(public, "777", bindings, infradiscord.Verify), Integrations: bindings, Recurrences: recurrenceService, Users: applicationaccount.New(infraaccount.New(pool), infrapassword.PasswordHasher{}), Sessions: sessionService, Tasks: applicationtask.New(infratask.New(pool), projects), Projects: applicationproject.New(projects, projects), Ping: pool.Ping})
 	var mu sync.Mutex
 	var messages []map[string]any
 	fakeDiscord := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +211,45 @@ func TestBrowserDiscordFlow(t *testing.T) {
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(inbox.Take())
 	})
+	mux.HandleFunc("/__fixture/recurrence", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			http.Error(w, "method", 405)
+			return
+		}
+		cookie, err := r.Cookie("taskflow_session_dev")
+		if err != nil {
+			http.Error(w, "session", 401)
+			return
+		}
+		principal, err := sessionService.AuthenticateBrowser(r.Context(), cookie.Value)
+		if err != nil {
+			http.Error(w, "session", 401)
+			return
+		}
+		var input struct {
+			Title           string `json:"title"`
+			IntervalDays    int    `json:"interval_days"`
+			ReminderEnabled bool   `json:"reminder_enabled"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&input) != nil {
+			http.Error(w, "body", 400)
+			return
+		}
+		rule, err := recurrenceService.Create(r.Context(), principal.UserID, applicationrecurrence.CreateInput{
+			Title:           input.Title,
+			Priority:        2,
+			AnchorDate:      domainplanning.At(time.Now()).PlanDate,
+			IntervalDays:    input.IntervalDays,
+			ReminderEnabled: input.ReminderEnabled,
+		})
+		if err != nil {
+			http.Error(w, "recurrence fixture failed", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(201)
+		_ = json.NewEncoder(w).Encode(rule)
+	})
 	mux.HandleFunc("/__fixture/pump", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			http.Error(w, "method", 405)
@@ -233,11 +276,11 @@ func TestBrowserDiscordFlow(t *testing.T) {
 	files := http.FileServer(http.Dir(dist))
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/", "/login", "/register", "/profile", "/tasks", "/invite", "/forgot-password", "/reset-password", "/verify-email",
-			"/tasks/today", "/tasks/unassigned", "/tasks/recurring", "/settings", "/settings/account", "/settings/security", "/settings/integrations":
+		case "/", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email",
+			"/next", "/calendar", "/folders", "/done", "/agent", "/workspace/settings":
 			http.ServeFile(w, r, filepath.Join(dist, "index.html"))
 		default:
-			if strings.HasPrefix(r.URL.Path, "/projects/") && (strings.HasSuffix(r.URL.Path, "/tasks") || strings.HasSuffix(r.URL.Path, "/settings")) {
+			if strings.HasPrefix(r.URL.Path, "/folders/") {
 				http.ServeFile(w, r, filepath.Join(dist, "index.html"))
 				return
 			}
@@ -246,7 +289,8 @@ func TestBrowserDiscordFlow(t *testing.T) {
 	}))
 	app.Start()
 	defer app.Close()
-	cmd := exec.CommandContext(ctx, "npx", "playwright", "test", "test/e2e/flow-live.spec.ts", "test/e2e/account-live.spec.ts", "test/e2e/auth.spec.ts", "test/e2e/tasks.spec.ts", "test/e2e/sharing.spec.ts", "--grep", "browser to API|account UI to PostgreSQL|actual API|actual project|two accounts share tasks", "--config", "playwright.flow.config.ts")
+	defer app.CloseClientConnections()
+	cmd := exec.CommandContext(ctx, "npx", "playwright", "test", "test/e2e/flow-live.spec.ts", "test/e2e/account-live.spec.ts", "test/e2e/auth.spec.ts", "--grep", "browser to API|account UI to PostgreSQL|actual API", "--config", "playwright.flow.config.ts")
 	cmd.Dir = filepath.Join(root, "frontend")
 	cmd.Env = append(os.Environ(), "TASKFLOW_FLOW_BASE_URL="+app.URL, "TASKFLOW_LIVE_E2E=1")
 	cmd.Stdout = os.Stdout
