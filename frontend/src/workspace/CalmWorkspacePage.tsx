@@ -130,31 +130,32 @@ function Workspace() {
     if (pathname === "/workspace/settings")
       return <WorkspaceSettingsView theme={theme} />;
     if (inFolders)
-      return (
-        <>
-          <QuickAddBar folderId={folderId} />
-          {mode === "graph" ? (
-            <Suspense fallback={<p role="status">Loading graph…</p>}>
-              <GraphView
-                folderId={folderId}
-                onSelect={select}
-                onViewChange={setMode}
-              />
-            </Suspense>
-          ) : (
-            <FolderListView
-              folderId={folderId}
-              onSelect={select}
-              onViewChange={setMode}
-            />
-          )}
-        </>
+      return mode === "graph" ? (
+        <Suspense fallback={<p className="empty" role="status">Loading graph…</p>}>
+          <GraphView
+            folderId={folderId}
+            selectedId={taskId}
+            onSelect={select}
+            onViewChange={setMode}
+            quickAdd={<QuickAddBar folderId={folderId} />}
+          />
+        </Suspense>
+      ) : (
+        <FolderListView
+          folderId={folderId}
+          selectedId={taskId}
+          onSelect={select}
+          onViewChange={setMode}
+          quickAdd={<QuickAddBar folderId={folderId} />}
+        />
       );
     return (
-      <>
-        <QuickAddBar />
-        <NextView onSelect={select} query={query} />
-      </>
+      <NextView
+        selectedId={taskId}
+        onSelect={select}
+        query={query}
+        quickAdd={<QuickAddBar />}
+      />
     );
   }
 

@@ -63,7 +63,8 @@ it("groups effective deadlines by the workspace calendar date", async () => {
     tasks: {
       ...plan.tasks,
       Late: task("Late", "2026-12-27"),
-      Future: task("Future", "2026-12-29"),
+      Soon: task("Soon", "2026-12-30"),
+      Future: task("Future", "2027-01-15"),
       Free: task("Free"),
     },
   });
@@ -71,8 +72,9 @@ it("groups effective deadlines by the workspace calendar date", async () => {
   for (const [name, title] of [
     ["Overdue", "Late"],
     ["Today", "Plan"],
-    ["Upcoming", "Future"],
-    ["Anytime", "Free"],
+    ["Next 7 days", "Soon"],
+    ["Later", "Future"],
+    ["No due date", "Free"],
   ]) {
     expect(
       within(screen.getByRole("region", { name })).getByText(title),

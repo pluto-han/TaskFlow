@@ -1,7 +1,15 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import {
+  ChevronDown,
+  Folder,
+  FolderTree,
+  GitBranch,
+  Sparkles,
+} from "lucide-react";
 import { useWorkspace } from "./store";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
+import { plusDays } from "./shortSyntax";
+import { TaskCheck } from "./TaskCheck";
 
 const chainKey = "taskflow.workspace.chains";
 function readChains() {
@@ -14,6 +22,7 @@ function readChains() {
   }
   return new Set<string>();
 }
+
 function folderPath(board: WorkspaceBoard, id: string) {
   const names = [];
   for (let f = board.folders[id]; f; f = board.folders[f.parent_id])
@@ -21,83 +30,123 @@ function folderPath(board: WorkspaceBoard, id: string) {
   return names.join(" / ");
 }
 
+function formatTodayHeader(timezone: string) {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: timezone || "UTC",
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+    }).format(new Date());
+  } catch {
+    return "";
+  }
+}
+
+function formatDueDisplay(deadline: string) {
+  return deadline.replace(/T24:00$/, "").replace("T", " ");
+}
+
 function Chain({
   root,
   childrenById,
+  selectedId,
   onSelect,
 }: {
   root: string;
   childrenById: Map<string, string[]>;
+  selectedId: string;
   onSelect: (id: string) => void;
 }) {
   const { board, view } = useWorkspace();
-  // Keep shared descendants once, with a curve for every incoming edge.
   const ids = new Set([root]);
   for (const id of ids)
     for (const child of childrenById.get(id) ?? []) ids.add(child);
   const rows = [...ids]
     .slice(1)
     .sort((a, b) => view.summary[a].steps.step - view.summary[b].steps.step);
-  const y = new Map(rows.map((id, i) => [id, i * 44 + 22]));
+  const rowH = 40;
+  const y = new Map(rows.map((id, i) => [id, i * rowH + rowH / 2]));
   y.set(root, 0);
+  const gutter = 62;
+
   return (
-    <div style={{ display: "flex", paddingLeft: 8 }}>
+    <div
+      className="chain"
+      style={{ "--gutter": `${gutter}px` } as CSSProperties}
+    >
       <svg
-        className="ws-rail"
+        className="rail"
         aria-hidden="true"
-        width="48"
-        height={44 * rows.length}
+        width={gutter}
+        height={rowH * rows.length}
       >
         {[...ids].map((id) =>
           childrenById.get(id)?.map((child) => {
-            const from = y.get(id)!,
-              to = y.get(child)!;
+            const from = y.get(id)!;
+            const to = y.get(child)!;
+            const xFrom = id === root ? 28 : 44;
+            const live = id === root;
             return (
               <path
                 key={`${id}>${child}`}
-                stroke={id === root ? "var(--primary)" : undefined}
-                d={`M ${id === root ? 22 : 38} ${from} C 8 ${from + 12}, 8 ${to}, 38 ${to}`}
+                className={live ? "live" : undefined}
+                d={`M ${xFrom} ${from} C 28 ${from + 14}, 28 ${to}, 44 ${to}`}
               />
             );
           }),
         )}
-        {rows.map((id) => (
-          <circle
-            key={id}
-            cx="38"
-            cy={y.get(id)}
-            r="5"
-            fill="var(--group-bg)"
-          />
-        ))}
+        {rows.map((id) => {
+          const status = view.summary[id]?.status ?? "waiting";
+          return (
+            <circle
+              key={id}
+              cx={44}
+              cy={y.get(id)}
+              r={5}
+              className={status === "ready" ? "ready" : "waiting"}
+            />
+          );
+        })}
       </svg>
-      <div style={{ minWidth: 0 }}>
-        {rows.map((id) => (
+      {rows.map((id) => {
+        const task = board.tasks[id];
+        const summary = view.summary[id];
+        const note =
+          summary.waiting_on > 0
+            ? `Waiting on ${summary.waiting_on}`
+            : task.due
+              ? formatDueDisplay(task.due)
+              : "";
+        return (
           <button
+            type="button"
             key={id}
-            style={{
-              display: "block",
-              maxWidth: "100%",
-              height: 44,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
+            className={`chain-item${summary.status === "ready" ? " ready" : ""}${selectedId === id ? " selected" : ""}`}
             onClick={() => onSelect(id)}
           >
-            {board.tasks[id].title}
+            <span className="chain-title">{task.title}</span>
+            {note && <span className="chain-note">{note}</span>}
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
 
 interface NextProps {
   onSelect: (id: string) => void;
+  selectedId?: string;
   query?: string;
+  quickAdd?: ReactNode;
 }
-export function NextView({ onSelect, query = "" }: NextProps) {
+
+export function NextView({
+  onSelect,
+  selectedId = "",
+  query = "",
+  quickAdd,
+}: NextProps) {
   const {
     board,
     view,
@@ -108,43 +157,87 @@ export function NextView({ onSelect, query = "" }: NextProps) {
     syncState,
   } = useWorkspace();
   const [expanded, setExpanded] = useState(readChains);
+  const [folded, setFolded] = useState(new Set<string>());
+  const [byFolder, setByFolder] = useState(false);
   const [loading, setLoading] = useState(false);
+
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: board.timezone || "UTC",
   }).format(new Date());
-  const groups: Record<string, string[]> = {
-    Overdue: [],
-    Today: [],
-    Upcoming: [],
-    Anytime: [],
-  };
+  const nextWeek = plusDays(today, 7);
   const filter = query.trim().toLowerCase();
+
   const childrenById = new Map<string, string[]>();
   for (const { before_id, after_id } of board.edges) {
-    if (board.tasks[after_id].status !== "open") continue;
+    if (board.tasks[after_id]?.status !== "open") continue;
     if (!childrenById.has(before_id)) childrenById.set(before_id, []);
     childrenById.get(before_id)!.push(after_id);
   }
-  for (const id of view.next_tasks) {
+
+  const filteredIds = view.next_tasks.filter((id) => {
     const task = board.tasks[id];
-    if (
-      filter &&
-      ![task.title, task.description].some((text) =>
-        text.toLowerCase().includes(filter),
-      )
-    )
-      continue;
-    const date = view.summary[id].effective_deadline.slice(0, 10);
-    const group = !date
-      ? "Anytime"
-      : date < today
-        ? "Overdue"
-        : date === today
-          ? "Today"
-          : "Upcoming";
-    groups[group].push(id);
+    if (!filter) return true;
+    return [task.title, task.description, folderPath(board, task.folder_id)].some(
+      (text) => text.toLowerCase().includes(filter),
+    );
+  });
+
+  const sections: Array<{
+    key: string;
+    label: string;
+    tone?: "overdue" | "today";
+    ids: string[];
+  }> = [];
+
+  if (byFolder) {
+    const map = new Map<string, { label: string; ids: string[] }>();
+    for (const id of filteredIds) {
+      const fid = board.tasks[id].folder_id;
+      const label = fid ? folderPath(board, fid) || "Unfiled" : "Unfiled";
+      if (!map.has(fid)) map.set(fid, { label, ids: [] });
+      map.get(fid)!.ids.push(id);
+    }
+    for (const [key, entry] of map) {
+      sections.push({ key: key || "__root", label: entry.label, ids: entry.ids });
+    }
+  } else {
+    const buckets: Record<string, string[]> = {
+      Overdue: [],
+      Today: [],
+      "Next 7 days": [],
+      Later: [],
+      "No due date": [],
+    };
+    for (const id of filteredIds) {
+      const date = view.summary[id].effective_deadline.slice(0, 10);
+      const bucket = !date
+        ? "No due date"
+        : date < today
+          ? "Overdue"
+          : date === today
+            ? "Today"
+            : date <= nextWeek
+              ? "Next 7 days"
+              : "Later";
+      buckets[bucket].push(id);
+    }
+    for (const [label, ids] of Object.entries(buckets)) {
+      if (!ids.length) continue;
+      sections.push({
+        key: label,
+        label,
+        tone:
+          label === "Overdue"
+            ? "overdue"
+            : label === "Today"
+              ? "today"
+              : undefined,
+        ids,
+      });
+    }
   }
-  function toggle(id: string) {
+
+  function toggleChain(id: string) {
     const next = new Set(expanded);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -155,6 +248,16 @@ export function NextView({ onSelect, query = "" }: NextProps) {
       /* In-memory only. */
     }
   }
+
+  function toggleFold(key: string) {
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   function complete(task: WorkspaceTask) {
     void mutate(
       [
@@ -167,104 +270,192 @@ export function NextView({ onSelect, query = "" }: NextProps) {
       `Completed "${task.title}"`,
     );
   }
-  function row(id: string) {
+
+  function renderRow(id: string) {
     const task = board.tasks[id];
-    const { effective_deadline: deadline, unlocks } = view.summary[id];
+    const { status, effective_deadline: deadline, unlocks } = view.summary[id];
     const own = task.due_from || task.due;
     const inherited =
       deadline !==
       (own.length === 10 ? own + (task.due_from ? "T00:00" : "T24:00") : own);
     const path = folderPath(board, task.folder_id);
+    const dueDate = deadline.slice(0, 10);
+    const dueTone =
+      dueDate && dueDate < today
+        ? "overdue"
+        : dueDate === today
+          ? "today"
+          : "";
+    const hasChain = childrenById.has(id);
+    const chainOpen = hasChain && expanded.has(id);
+    const rowCls = [
+      "row",
+      "task",
+      "ws-task",
+      status,
+      selectedId === id && "selected",
+      unlockedIds.has(id) && "unlocked",
+      chainOpen && "chain-open",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     return (
-      <div key={id}>
-        <div className={`ws-task${unlockedIds.has(id) ? " unlocked" : ""}`}>
-          <button
-            className="ws-circle"
-            aria-label={`Complete ${task.title}`}
+      <div key={id} className={rowCls}>
+        <div className="row-inner">
+          <TaskCheck
+            status={status}
+            label={`Complete ${task.title}`}
             onClick={() => complete(task)}
           />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <button className="ws-task-title" onClick={() => onSelect(id)}>
-              {task.title}
-            </button>
-            <div className="meta">
-              {path && <span className="badge">{path}</span>}
-              {deadline && (
-                <time
-                  dateTime={deadline.slice(0, 10)}
-                  style={{
-                    color:
-                      deadline.slice(0, 10) < today
-                        ? "var(--error)"
-                        : undefined,
-                  }}
-                >
-                  {deadline.replace(/T24:00$/, "").replace("T", " ")}
-                  {inherited && " · inherited"}
-                </time>
-              )}
-              {unlocks > 0 && <span className="badge">Unlocks {unlocks}</span>}
-              {taskActors[id] && (
-                <span className="badge">by {taskActors[id]}</span>
-              )}
+          <button
+            type="button"
+            className="task-main"
+            onClick={() => onSelect(id)}
+          >
+            <div className="task-head">
+              <span className="task-title">{task.title}</span>
             </div>
-          </div>
-          {childrenById.has(id) && (
+            {(path || deadline || unlocks > 0 || taskActors[id]) && (
+              <div className="task-meta">
+                {deadline && (
+                  <time
+                    dateTime={dueDate}
+                    className={dueTone || undefined}
+                  >
+                    {formatDueDisplay(deadline)}
+                    {inherited && " · inherited"}
+                  </time>
+                )}
+                {!byFolder && path && (
+                  <span className="m-path">
+                    <Folder size={12} />
+                    <span>{path}</span>
+                  </span>
+                )}
+                {unlocks > 0 && (
+                  <span className="m-unlock">
+                    <GitBranch size={12} />
+                    <span>Unlocks {unlocks}</span>
+                  </span>
+                )}
+                {taskActors[id] && (
+                  <span className="m-actor">by {taskActors[id]}</span>
+                )}
+              </div>
+            )}
+          </button>
+          {hasChain && (
             <button
-              aria-expanded={expanded.has(id)}
+              type="button"
+              className="icon-btn sm chain-btn"
+              aria-expanded={chainOpen}
               aria-label={`Downstream tasks for ${task.title}`}
-              onClick={() => toggle(id)}
+              onClick={() => toggleChain(id)}
             >
-              {expanded.has(id) ? (
-                <ChevronDown size={18} />
-              ) : (
-                <ChevronRight size={18} />
-              )}
+              <ChevronDown size={16} />
             </button>
           )}
         </div>
-        {expanded.has(id) && childrenById.has(id) && (
-          <Chain root={id} childrenById={childrenById} onSelect={onSelect} />
+        {chainOpen && (
+          <Chain
+            root={id}
+            childrenById={childrenById}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
         )}
       </div>
     );
   }
+
   return (
     <>
-      <h1 className="main-title">Next</h1>
-      {Object.entries(groups).map(
-        ([group, ids]) =>
-          ids.length > 0 && (
-            <section key={group} aria-label={group}>
-              <h2 className="group-title">{group}</h2>
-              <div className="ws-card">{ids.map(row)}</div>
-            </section>
-          ),
-      )}
-      {Object.values(groups).every((ids) => !ids.length) && (
-        <p>
-          {syncState === "loading"
-            ? "Loading…"
-            : filter
-              ? "No matching tasks."
-              : "No ready tasks."}
-        </p>
-      )}
-      {syncState === "synced" &&
-        !filter &&
-        !Object.keys(board.tasks).length && (
+      <header className="main-head">
+        <div className="head-left">
+          <div className="crumbs">
+            <span>{formatTodayHeader(board.timezone)}</span>
+          </div>
+          <h1 className="main-title">Next</h1>
+        </div>
+        <div className="head-actions">
           <button
-            className="ws-primary"
-            disabled={loading}
-            onClick={async () => {
-              setLoading(true);
-              await loadExamplePlan();
-              setLoading(false);
-            }}
+            type="button"
+            className={`chip${byFolder ? " on" : ""}`}
+            aria-pressed={byFolder}
+            onClick={() => setByFolder((v) => !v)}
           >
-            Load "Ship v1.0" example plan
+            <FolderTree size={15} />
+            <span>By folder</span>
           </button>
+        </div>
+      </header>
+      {quickAdd}
+      <div className="main-scroll">
+        {sections.map((section) => {
+          const isFolded = folded.has(section.key);
+          return (
+            <section key={section.key} aria-label={section.label}>
+              <h2
+                className={`group-title${section.tone ? ` ${section.tone}` : ""}`}
+              >
+                <button
+                  type="button"
+                  className="fold-title"
+                  aria-expanded={!isFolded}
+                  onClick={() => toggleFold(section.key)}
+                >
+                  <span>{section.label}</span>
+                  <span className="fold-count">{section.ids.length}</span>
+                  <span className="chev" aria-hidden="true">
+                    <ChevronDown size={15} />
+                  </span>
+                </button>
+              </h2>
+              {!isFolded && (
+                <div className="group">{section.ids.map(renderRow)}</div>
+              )}
+            </section>
+          );
+        })}
+
+        {!sections.length && (
+          <>
+            {syncState === "synced" &&
+            !filter &&
+            !Object.keys(board.tasks).length ? (
+              <div className="first-plan">
+                <h2>Start with an example plan</h2>
+                <p>
+                  No tasks yet. Load a sample dependency graph to see how Next
+                  surfaces what is ready to act on now.
+                </p>
+                <button
+                  type="button"
+                  className="filled-btn"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    await loadExamplePlan();
+                    setLoading(false);
+                  }}
+                >
+                  <Sparkles size={16} />
+                  Load &quot;Ship v1.0&quot; example plan
+                </button>
+              </div>
+            ) : (
+              <p className="empty">
+                {syncState === "loading"
+                  ? "Loading…"
+                  : filter
+                    ? "No matching tasks."
+                    : "No ready tasks."}
+              </p>
+            )}
+          </>
         )}
+      </div>
     </>
   );
 }
