@@ -23,9 +23,18 @@ type CreateUserParams struct {
 	PasswordHash string      `json:"password_hash"`
 }
 
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+type CreateUserRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	Email              string             `json:"email"`
+	PasswordHash       string             `json:"password_hash"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	CredentialsVersion int64              `json:"credentials_version"`
+	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
 	row := q.db.QueryRow(ctx, createUser, arg.ID, arg.Email, arg.PasswordHash)
-	var i User
+	var i CreateUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
@@ -41,9 +50,18 @@ const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, password_hash, created_at, credentials_version, email_verified_at FROM users WHERE email = $1
 `
 
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+type GetUserByEmailRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	Email              string             `json:"email"`
+	PasswordHash       string             `json:"password_hash"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	CredentialsVersion int64              `json:"credentials_version"`
+	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+}
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
-	var i User
+	var i GetUserByEmailRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
@@ -59,9 +77,18 @@ const getUserByID = `-- name: GetUserByID :one
 SELECT id, email, password_hash, created_at, credentials_version, email_verified_at FROM users WHERE id = $1
 `
 
-func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error) {
+type GetUserByIDRow struct {
+	ID                 pgtype.UUID        `json:"id"`
+	Email              string             `json:"email"`
+	PasswordHash       string             `json:"password_hash"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	CredentialsVersion int64              `json:"credentials_version"`
+	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+}
+
+func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
-	var i User
+	var i GetUserByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,

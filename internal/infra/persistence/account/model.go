@@ -7,11 +7,19 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	db "github.com/pluto-han/taskflow/internal/db/sqlc"
 	domainaccount "github.com/pluto-han/taskflow/internal/domain/account"
 )
 
-func restoreUser(row db.User, err error) (*domainaccount.User, error) {
+type userRow struct {
+	ID                 pgtype.UUID
+	Email              string
+	PasswordHash       string
+	CreatedAt          pgtype.Timestamptz
+	CredentialsVersion int64
+	EmailVerifiedAt    pgtype.Timestamptz
+}
+
+func restoreUser(row userRow, err error) (*domainaccount.User, error) {
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, domainaccount.ErrUserNotFound

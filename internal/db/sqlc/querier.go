@@ -18,7 +18,7 @@ type Querier interface {
 	CreateRecurrence(ctx context.Context, arg CreateRecurrenceParams) (RecurrenceRule, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (CreateSessionRow, error)
 	CreateTask(ctx context.Context, arg CreateTaskParams) error
-	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteProject(ctx context.Context, arg DeleteProjectParams) (pgtype.UUID, error)
 	DeleteTask(ctx context.Context, arg DeleteTaskParams) (string, error)
 	EnsureDiscordBinding(ctx context.Context, ownerID pgtype.UUID) error
@@ -29,8 +29,8 @@ type Querier interface {
 	GetProject(ctx context.Context, arg GetProjectParams) (Project, error)
 	GetRecurrence(ctx context.Context, arg GetRecurrenceParams) (RecurrenceRule, error)
 	GetTask(ctx context.Context, arg GetTaskParams) (Task, error)
-	GetUserByEmail(ctx context.Context, email string) (User, error)
-	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
+	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
+	GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDRow, error)
 	InsertOccurrence(ctx context.Context, arg InsertOccurrenceParams) (int64, error)
 	InsertRecurringTask(ctx context.Context, arg InsertRecurringTaskParams) error
 	IssueDiscordCode(ctx context.Context, arg IssueDiscordCodeParams) error

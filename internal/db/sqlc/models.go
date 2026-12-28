@@ -10,6 +10,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ApiToken struct {
+	ID         pgtype.UUID `json:"id"`
+	UserID     pgtype.UUID `json:"user_id"`
+	Name       string      `json:"name"`
+	Scope      string      `json:"scope"`
+	SecretHash []byte      `json:"secret_hash"`
+	CreatedAt  int64       `json:"created_at"`
+	LastUsedAt pgtype.Int8 `json:"last_used_at"`
+	RevokedAt  pgtype.Int8 `json:"revoked_at"`
+	ExpiresAt  pgtype.Int8 `json:"expires_at"`
+}
+
+type Delivery struct {
+	UserID  pgtype.UUID `json:"user_id"`
+	Seq     int64       `json:"seq"`
+	Effects []byte      `json:"effects"`
+}
+
 type DiscordBinding struct {
 	OwnerID       pgtype.UUID        `json:"owner_id"`
 	Version       int64              `json:"version"`
@@ -58,6 +76,39 @@ type EmailToken struct {
 	ExpiresAt          pgtype.Timestamptz `json:"expires_at"`
 	ConsumedAt         pgtype.Timestamptz `json:"consumed_at"`
 	CredentialsVersion pgtype.Int8        `json:"credentials_version"`
+}
+
+type Folder struct {
+	ID             pgtype.UUID `json:"id"`
+	OwnerID        pgtype.UUID `json:"owner_id"`
+	ParentID       pgtype.UUID `json:"parent_id"`
+	Name           string      `json:"name"`
+	Color          string      `json:"color"`
+	Icon           string      `json:"icon"`
+	Description    string      `json:"description"`
+	SortMode       string      `json:"sort_mode"`
+	SortKey        string      `json:"sort_key"`
+	Archived       bool        `json:"archived"`
+	HiddenFromNext bool        `json:"hidden_from_next"`
+	Version        int64       `json:"version"`
+}
+
+type Mutation struct {
+	Seq         int64       `json:"seq"`
+	ID          pgtype.UUID `json:"id"`
+	OwnerID     pgtype.UUID `json:"owner_id"`
+	RequestHash []byte      `json:"request_hash"`
+	UndoOfSeq   pgtype.Int8 `json:"undo_of_seq"`
+	Ops         []byte      `json:"ops"`
+	Effects     []byte      `json:"effects"`
+	CreatedAt   int64       `json:"created_at"`
+	Actor       string      `json:"actor"`
+}
+
+type NextOrder struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	TaskID  pgtype.UUID `json:"task_id"`
+	SortKey string      `json:"sort_key"`
 }
 
 type NotificationCooldown struct {
@@ -163,6 +214,12 @@ type Task struct {
 	RecurrenceID pgtype.UUID        `json:"recurrence_id"`
 }
 
+type TaskDependency struct {
+	OwnerID  pgtype.UUID `json:"owner_id"`
+	BeforeID pgtype.UUID `json:"before_id"`
+	AfterID  pgtype.UUID `json:"after_id"`
+}
+
 type User struct {
 	ID                 pgtype.UUID        `json:"id"`
 	Email              string             `json:"email"`
@@ -170,4 +227,38 @@ type User struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	CredentialsVersion int64              `json:"credentials_version"`
 	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+	DisplayName        string             `json:"display_name"`
+	NextTaskNumber     int64              `json:"next_task_number"`
+	PrunedSeq          int64              `json:"pruned_seq"`
+}
+
+type UserPref struct {
+	UserID    pgtype.UUID `json:"user_id"`
+	Timezone  string      `json:"timezone"`
+	Prefs     []byte      `json:"prefs"`
+	UpdatedAt int64       `json:"updated_at"`
+}
+
+type WorkspaceSyncClock struct {
+	ID  int32 `json:"id"`
+	Seq int64 `json:"seq"`
+}
+
+type WorkspaceTask struct {
+	ID          pgtype.UUID `json:"id"`
+	OwnerID     pgtype.UUID `json:"owner_id"`
+	FolderID    pgtype.UUID `json:"folder_id"`
+	Number      int64       `json:"number"`
+	Title       string      `json:"title"`
+	Description string      `json:"description"`
+	Status      string      `json:"status"`
+	Paused      bool        `json:"paused"`
+	Archived    bool        `json:"archived"`
+	StartDate   string      `json:"start_date"`
+	DueFrom     string      `json:"due_from"`
+	Due         string      `json:"due"`
+	CreatedAt   int64       `json:"created_at"`
+	SortKey     string      `json:"sort_key"`
+	Version     int64       `json:"version"`
+	CompletedAt int64       `json:"completed_at"`
 }

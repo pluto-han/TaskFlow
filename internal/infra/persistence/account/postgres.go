@@ -29,15 +29,17 @@ func (r *Repository) Create(
 		return nil, fmt.Errorf("user UUID: %w", err)
 	}
 
-	return restoreUser(r.queries.CreateUser(ctx, db.CreateUserParams{
+	row, err := r.queries.CreateUser(ctx, db.CreateUserParams{
 		ID:           id,
 		Email:        u.Email,
 		PasswordHash: u.PasswordHash,
-	}))
+	})
+	return restoreUser(userRow(row), err)
 }
 
 func (r *Repository) GetByEmail(ctx context.Context, email string) (*domainaccount.User, error) {
-	return restoreUser(r.queries.GetUserByEmail(ctx, email))
+	row, err := r.queries.GetUserByEmail(ctx, email)
+	return restoreUser(userRow(row), err)
 }
 
 func (r *Repository) GetByID(ctx context.Context, rawID string) (*domainaccount.User, error) {
@@ -46,5 +48,6 @@ func (r *Repository) GetByID(ctx context.Context, rawID string) (*domainaccount.
 		return nil, domainaccount.ErrUserNotFound
 	}
 
-	return restoreUser(r.queries.GetUserByID(ctx, id))
+	row, err := r.queries.GetUserByID(ctx, id)
+	return restoreUser(userRow(row), err)
 }
