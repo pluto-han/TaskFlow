@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { accountApi } from "../../src/api/account";
 import type { Operation } from "../../src/api/dag";
+import { discordApi } from "../../src/api/discord";
 import type { WorkspaceBoard } from "../../src/workspace/dag";
 import {
   exportWorkspaceJSON,
@@ -13,13 +15,30 @@ import { WorkspaceProvider } from "../../src/workspace/store";
 import { useWorkspaceTheme } from "../../src/workspace/theme";
 import { WorkspaceSettingsView } from "../../src/workspace/WorkspaceSettingsView";
 
-vi.mock("../../src/auth/AuthProvider", () => {
-  const authorize = (fn: CallableFunction) => fn({ csrfToken: "test" });
-  return { useAuth: () => ({ authorize }) };
-});
+const mockAuth = {
+  authorize: (fn: CallableFunction) => fn({ csrfToken: "test" }),
+  user: {
+    id: "u-test",
+    email: "user@example.com",
+    created_at: "2026-01-01T00:00:00Z",
+  },
+  busy: false,
+  error: "",
+  refresh: vi.fn(),
+  logout: vi.fn(),
+  endSession: vi.fn(),
+};
+
+vi.mock("../../src/auth/AuthProvider", () => ({
+  useAuth: () => mockAuth,
+}));
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+  mockAuth.refresh.mockReset();
+  mockAuth.logout.mockReset();
+  mockAuth.endSession.mockReset();
 });
 
 const uuid =
@@ -222,14 +241,14 @@ it("round-trips a TaskFlow export into equivalent operations", () => {
 function View() {
   return <WorkspaceSettingsView theme={useWorkspaceTheme()} />;
 }
-function mount(board = empty) {
+function mount(board = empty, initialEntry = "/workspace/settings") {
   vi.stubGlobal("EventSource", undefined);
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ ...board, seq: 1 }));
   vi.stubGlobal("fetch", fetch);
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <WorkspaceProvider>
         <View />
       </WorkspaceProvider>
@@ -242,17 +261,24 @@ const unchanged = { ...empty, timezone: "" };
 const sent = (fetch: ReturnType<typeof vi.fn>, call: number) =>
   JSON.parse(fetch.mock.calls[call][1].body);
 
-it("switches theme live without storing defaults on mount", async () => {
+it("switches theme live without storing defaults or linking to legacy settings", async () => {
   const write = vi.spyOn(Storage.prototype, "setItem");
   mount();
-  await waitFor(() =>
-    expect(screen.getByLabelText("Timezone")).toHaveValue("UTC"),
-  );
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  expect(
+    await screen.findByRole("radio", { name: "Dark" }),
+  ).toBeVisible();
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
   expect(
-    screen.getByRole("link", { name: /Account settings/ }),
-  ).toHaveAttribute("href", "/settings/account");
+    screen.queryByRole("link", { name: /Account settings/ }),
+  ).toBeNull();
+  expect(document.querySelector('a[href="/settings/account"]')).toBeNull();
+  expect(within(nav).getByRole("button", { name: "Appearance" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
   fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
   fireEvent.click(screen.getByRole("radio", { name: "Nordic Paper" }));
   expect(document.documentElement.dataset).toMatchObject({
@@ -271,9 +297,12 @@ it("switches theme live without storing defaults on mount", async () => {
   expect(localStorage.getItem("taskflow.workspace.accent")).toBe("nordic");
 });
 
-it("commits timezone, loads the example plan, imports, and exports", async () => {
+it("commits timezone, omits example plan from Data, imports, and exports", async () => {
   const fetch = mount();
-  const zone = screen.getByLabelText("Timezone");
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+
+  fireEvent.click(within(nav).getByRole("button", { name: "Timezone" }));
+  const zone = await screen.findByRole("combobox", { name: "Timezone" });
   await waitFor(() => expect(zone).toHaveValue("UTC"));
   fetch.mockResolvedValueOnce(
     Response.json({
@@ -290,16 +319,8 @@ it("commits timezone, loads the example plan, imports, and exports", async () =>
     { type: "set_timezone", timezone: "Asia/Tokyo" },
   ]);
 
-  fetch.mockResolvedValueOnce(
-    Response.json({
-      seq: 3,
-      actor: "",
-      effects: { before: unchanged, after: unchanged },
-    }),
-  );
-  fireEvent.click(screen.getByText('Load "Ship v1.0" example plan'));
-  expect(await screen.findByText('Loaded "Ship v1.0".')).toBeVisible();
-  expect(fetch.mock.calls[2][0]).toBe("/api/v1/example-plan");
+  fireEvent.click(within(nav).getByRole("button", { name: "Data" }));
+  expect(screen.queryByText('Load "Ship v1.0" example plan')).toBeNull();
 
   fireEvent.change(screen.getByLabelText("Import data"), {
     target: { value: "nonsense" },
@@ -308,11 +329,11 @@ it("commits timezone, loads the example plan, imports, and exports", async () =>
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "TYPE and CONTENT",
   );
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(2);
 
   fetch.mockResolvedValueOnce(
     Response.json({
-      seq: 4,
+      seq: 3,
       actor: "",
       effects: { before: unchanged, after: unchanged },
     }),
@@ -322,7 +343,7 @@ it("commits timezone, loads the example plan, imports, and exports", async () =>
   });
   fireEvent.click(screen.getByText("Import from Todoist / JSON"));
   expect(await screen.findByText("Imported 3 tasks.")).toBeVisible();
-  expect(sent(fetch, 3).ops).toHaveLength(5);
+  expect(sent(fetch, 2).ops).toHaveLength(5);
   expect(screen.getByLabelText("Import data")).toHaveValue("");
 
   const blob = vi.fn<(file: Blob) => string>(() => "blob:export");
@@ -342,4 +363,137 @@ it("commits timezone, loads the example plan, imports, and exports", async () =>
     version: 1,
     timezone: "Asia/Tokyo",
   });
+});
+
+it("deep-links directly to ?tab=timezone", async () => {
+  mount(empty, "/workspace/settings?tab=timezone");
+  expect(
+    await screen.findByRole("combobox", { name: "Timezone" }),
+  ).toHaveValue("UTC");
+  expect(
+    screen.getByRole("heading", { name: "Timezone", level: 2 }),
+  ).toBeVisible();
+});
+
+it("renders Account tab with verification status, copy ID, refresh, and sign out", async () => {
+  vi.spyOn(accountApi, "status").mockResolvedValue({
+    enabled: true,
+    verified_at: null,
+  });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+
+  mount();
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Account" }));
+
+  expect(await screen.findByText("user@example.com")).toBeVisible();
+  expect(await screen.findByText("Not verified")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Copy account ID" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("u-test"));
+  expect(await screen.findByText("Account ID copied")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Refresh profile" }));
+  expect(mockAuth.refresh).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(mockAuth.logout).toHaveBeenCalledOnce();
+});
+
+it("renders Security & sessions tab, opens Change password dialog, and revokes a session", async () => {
+  vi.spyOn(accountApi, "sessions").mockResolvedValue({
+    items: [
+      {
+        id: "s-cur",
+        credential_kind: "browser",
+        current: true,
+        created_at: "2026-01-01T10:00:00Z",
+        expires_at: "2026-02-01T10:00:00Z",
+      },
+      {
+        id: "s-other",
+        credential_kind: "browser",
+        current: false,
+        created_at: "2026-01-02T10:00:00Z",
+        expires_at: "2026-02-02T10:00:00Z",
+      },
+    ],
+    next_cursor: "",
+  });
+  const revokeSpy = vi.spyOn(accountApi, "revoke").mockResolvedValue(undefined);
+
+  mount();
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(
+    within(nav).getByRole("button", { name: "Security & sessions" }),
+  );
+
+  expect(await screen.findByText("This browser")).toBeVisible();
+  expect(screen.getByText("Current session")).toBeVisible();
+  expect(screen.getByText("Browser session")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+  const pwDialog = await screen.findByRole("dialog", {
+    name: "Change password",
+  });
+  expect(pwDialog).toBeVisible();
+  fireEvent.click(within(pwDialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "Change password" }),
+    ).toBeNull(),
+  );
+
+  const otherRow = screen.getByText("Browser session").closest("li")!;
+  fireEvent.click(within(otherRow).getByRole("button", { name: /End session/ }));
+  const confirmDialog = await screen.findByRole("dialog", {
+    name: "Sign out this session?",
+  });
+  fireEvent.click(
+    within(confirmDialog).getByRole("button", { name: "Confirm sign out" }),
+  );
+  await waitFor(() =>
+    expect(revokeSpy).toHaveBeenCalledWith(expect.anything(), "s-other", expect.any(AbortSignal)),
+  );
+  expect(await screen.findByText("Session signed out.")).toBeVisible();
+});
+
+it("renders Plugins tab with Discord binding, one-time code, and reminders toggle", async () => {
+  vi.spyOn(discordApi, "status").mockResolvedValue({
+    enabled: true,
+    bound: false,
+    version: 1,
+    guild_id: null,
+    channel_id: null,
+    channel_name: null,
+    bound_at: null,
+  });
+  vi.spyOn(discordApi, "issue").mockResolvedValue({
+    code: "ABC-123",
+    expires_at: new Date(Date.now() + 300_000).toISOString(),
+  });
+  const notificationsSpy = vi
+    .spyOn(discordApi, "notifications")
+    .mockResolvedValue([]);
+
+  mount();
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  fireEvent.click(within(nav).getByRole("button", { name: "Plugins" }));
+
+  expect(await screen.findByRole("heading", { name: "Discord" })).toBeVisible();
+  expect(await screen.findAllByText("Not connected")).toHaveLength(2);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Generate connection code" }),
+  );
+  expect(
+    await screen.findByText("/taskflow bind code:ABC-123"),
+  ).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: /Recent reminders/ }));
+  await waitFor(() => expect(notificationsSpy).toHaveBeenCalledOnce());
+  expect(await screen.findByText("No reminders yet.")).toBeVisible();
 });

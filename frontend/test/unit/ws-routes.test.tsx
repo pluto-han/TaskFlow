@@ -169,6 +169,7 @@ it.each([
   ["/done", "/done"],
   ["/agent", "/agent"],
   ["/workspace/settings", "/workspace/settings"],
+  ["/workspace/settings?tab=timezone", "/workspace/settings?tab=timezone"],
 ])("allows calm workspace returnTarget %s", (input, expected) => {
   expect(returnTarget(input)).toBe(expected);
 });

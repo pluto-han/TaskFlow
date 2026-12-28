@@ -15,7 +15,7 @@ export function returnTarget(value: string | null): string {
     ) ||
     [...url.searchParams.keys()].some(
       (key) =>
-        !["completed", "priority", "plan_date", "task", "view", "q"].includes(
+        !["completed", "priority", "plan_date", "task", "view", "q", "tab"].includes(
           key,
         ),
     )

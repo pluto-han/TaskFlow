@@ -376,6 +376,43 @@ async function setupWorkspaceMocks(page: Page, seeded = false) {
         },
       });
     }
+    if (path === "/api/auth/email/verification") {
+      return route.fulfill({
+        json: { enabled: true, verified_at: "2026-01-02T00:00:00Z" },
+      });
+    }
+    if (path === "/api/auth/sessions") {
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "s1",
+              credential_kind: "browser",
+              current: true,
+              created_at: "2026-01-02T00:00:00Z",
+              expires_at: "2099-01-01T00:00:00Z",
+            },
+          ],
+          next_cursor: "",
+        },
+      });
+    }
+    if (path === "/api/integrations/discord") {
+      return route.fulfill({
+        json: {
+          enabled: true,
+          bound: true,
+          version: 1,
+          guild_id: "1234567890",
+          channel_id: "9876543210",
+          channel_name: "taskflow",
+          bound_at: "2026-01-02T00:00:00Z",
+        },
+      });
+    }
+    if (path === "/api/integrations/discord/notifications") {
+      return route.fulfill({ json: [] });
+    }
     return route.fulfill({
       status: 404,
       json: { error: { code: "ROUTE_NOT_FOUND", message: "Not found" } },
@@ -503,12 +540,63 @@ test("desktop calm DAG workspace smoke flow with zero CSP or storage pollution",
       page.getByRole("region", { name: "Recent activity" }),
     ).toBeVisible();
 
-    // Sidebar has no Synced/seq # chrome and bottom-left user row opens Settings -> Developer (Agent & MCP).
+    // Sidebar has no Synced/seq # chrome and bottom-left user row opens unified tabbed Settings.
     await expect(page.locator("aside.sidebar")).not.toContainText(/Synced|seq #/i);
     await page.getByRole("link", { name: /calm-e2e@example\.com/ }).click();
     await expect(page).toHaveURL(/\/workspace\/settings$/);
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await page.getByRole("button", { name: /Agent & MCP/ }).click();
+    const settingsNav = page.getByRole("navigation", {
+      name: "Settings sections",
+    });
+    for (const label of [
+      "Appearance",
+      "Timezone",
+      "Data",
+      "Plugins",
+      "Agent & MCP",
+      "Account",
+      "Security & sessions",
+    ]) {
+      await expect(settingsNav.getByRole("button", { name: label })).toBeVisible();
+    }
+    await expect(page.locator('a[href="/settings/account"]')).toHaveCount(0);
+
+    await settingsNav.getByRole("button", { name: "Timezone" }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=timezone$/);
+    await expect(
+      page.getByRole("combobox", { name: "Timezone" }),
+    ).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "Data" }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=data$/);
+    await expect(
+      page.getByRole("button", { name: 'Load "Ship v1.0" example plan' }),
+    ).toHaveCount(0);
+
+    await settingsNav.getByRole("button", { name: "Account" }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=account$/);
+    await expect(
+      page.locator(".ws-settings-panel").getByText("calm-e2e@example.com"),
+    ).toBeVisible();
+    await expect(
+      page.locator(".ws-settings-panel").getByText("Verified"),
+    ).toBeVisible();
+
+    await settingsNav
+      .getByRole("button", { name: "Security & sessions" })
+      .click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=sessions$/);
+    await expect(
+      page.getByRole("button", { name: "Change password" }),
+    ).toBeVisible();
+    await expect(page.getByText("This browser")).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "Plugins" }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=plugins$/);
+    await expect(page.getByRole("heading", { name: "Discord" })).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "Agent & MCP" }).click();
+    await expect(page).toHaveURL(/\/workspace\/settings\?tab=developer$/);
     for (const clientName of ["Claude Desktop", "Cursor", "Codex"]) {
       await page.getByRole("tab", { name: clientName }).click();
       const pre = page
