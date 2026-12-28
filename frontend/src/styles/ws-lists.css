@@ -75,7 +75,8 @@
 }
 
 .tf-ws .row + .row::before,
-.tf-ws .rail-list + .row::before {
+.tf-ws .rail-list + .row::before,
+.tf-ws .row + .fold > div > .row:first-child::before {
   content: "";
   position: absolute;
   z-index: 3;
@@ -513,6 +514,45 @@
   transform: rotate(90deg);
 }
 
+.tf-ws .fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.tf-ws .fold > div {
+  min-height: 0;
+  min-width: 0;
+}
+
+.tf-ws .fold.opening {
+  overflow: hidden;
+  animation: ws-unfold 0.25s var(--ease-move);
+}
+
+.tf-ws .fold.closing {
+  overflow: hidden;
+  pointer-events: none;
+  animation: ws-fold-away 0.2s var(--ease-move) forwards;
+}
+
+@keyframes ws-unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes ws-fold-away {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+.tf-ws .done-today {
+  margin-top: 22px;
+}
+
 .tf-ws .folder-desc {
   margin: -4px 28px 10px;
   font-size: 14px;
@@ -589,11 +629,6 @@
   border-radius: var(--r-capsule);
   background: var(--group-bg);
   border: 1px solid var(--outline-variant);
-  transition: border-color 0.15s;
-}
-
-.tf-ws .quick-add:focus-within {
-  border-color: var(--primary);
 }
 
 .tf-ws .qa-field {

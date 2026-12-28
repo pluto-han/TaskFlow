@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ChevronDown,
   Folder,
@@ -6,9 +6,12 @@ import {
   GitBranch,
   Sparkles,
 } from "lucide-react";
+import { dagApi } from "../api/dag";
+import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
 import { plusDays } from "./shortSyntax";
+import { Fold, RowFold } from "./Fold";
 import { TaskCheck } from "./TaskCheck";
 
 const chainKey = "taskflow.workspace.chains";
@@ -114,7 +117,9 @@ function Chain({
         const summary = view.summary[id];
         const note =
           summary.waiting_on > 0
-            ? `Waiting on ${summary.waiting_on}`
+            ? summary.waiting_on === 1
+              ? "1 prerequisite not done"
+              : `${summary.waiting_on} prerequisites not done`
             : task.due
               ? formatDueDisplay(task.due)
               : "";
@@ -147,11 +152,14 @@ export function NextView({
   query = "",
   quickAdd,
 }: NextProps) {
+  const { authorize } = useAuth();
   const {
     board,
     view,
+    seq,
     unlockedIds,
     taskActors,
+    completedAt,
     mutate,
     loadExamplePlan,
     syncState,
@@ -160,12 +168,94 @@ export function NextView({
   const [folded, setFolded] = useState(new Set<string>());
   const [byFolder, setByFolder] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [doneTodayOpen, setDoneTodayOpen] = useState(false);
+  const [historyCompletedAt, setHistoryCompletedAt] = useState<
+    Record<string, number>
+  >({});
+  const hydratedSeq = useRef<number | null>(null);
 
-  const today = new Intl.DateTimeFormat("sv-SE", {
+  const todayFormat = new Intl.DateTimeFormat("sv-SE", {
     timeZone: board.timezone || "UTC",
-  }).format(new Date());
+  });
+  const today = todayFormat.format(new Date());
   const nextWeek = plusDays(today, 7);
   const filter = query.trim().toLowerCase();
+
+  function folderHiddenOrArchived(folderId: string) {
+    for (
+      let f = board.folders[folderId];
+      f;
+      f = board.folders[f.parent_id]
+    ) {
+      if (f.archived || f.hidden_from_next) return true;
+    }
+    return false;
+  }
+
+  const needsHistory = Object.values(board.tasks).some(
+    (t) =>
+      t.status === "done" &&
+      !t.archived &&
+      !folderHiddenOrArchived(t.folder_id) &&
+      !completedAt[t.id],
+  );
+
+  useEffect(() => {
+    if (syncState !== "synced" || !needsHistory) return;
+    if (hydratedSeq.current === seq) return;
+    hydratedSeq.current = seq;
+    let active = true;
+    Promise.resolve(authorize(() => dagApi.history(100)))
+      .then((res) => {
+        if (!active || !Array.isArray(res?.batches)) return;
+        const sorted = [...res.batches].sort((a, b) => a.seq - b.seq);
+        const derived: Record<string, number> = {};
+        for (const batch of sorted) {
+          for (const id of Object.keys(batch.effects?.before?.tasks ?? {})) {
+            if (!batch.effects?.after?.tasks?.[id]) delete derived[id];
+          }
+          for (const [id, t] of Object.entries(
+            batch.effects?.after?.tasks ?? {},
+          )) {
+            const prev = batch.effects?.before?.tasks?.[id];
+            if (t.status === "done") {
+              if (prev?.status !== "done" || !derived[id]) {
+                derived[id] = batch.created_at;
+              }
+            } else {
+              delete derived[id];
+            }
+          }
+        }
+        setHistoryCompletedAt(derived);
+      })
+      .catch(() => {
+        /* Silently ignore if history is unavailable. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [authorize, needsHistory, seq, syncState]);
+
+  const doneToday = Object.values(board.tasks)
+    .filter((task) => {
+      if (task.status !== "done" || task.archived) return false;
+      if (folderHiddenOrArchived(task.folder_id)) return false;
+      const ms = completedAt[task.id] ?? historyCompletedAt[task.id];
+      if (!ms) return false;
+      if (todayFormat.format(new Date(ms)) !== today) return false;
+      if (!filter) return true;
+      return [
+        task.title,
+        task.description,
+        folderPath(board, task.folder_id),
+      ].some((text) => text.toLowerCase().includes(filter));
+    })
+    .sort(
+      (a, b) =>
+        (completedAt[b.id] ?? historyCompletedAt[b.id] ?? 0) -
+        (completedAt[a.id] ?? historyCompletedAt[a.id] ?? 0),
+    );
 
   const childrenById = new Map<string, string[]>();
   for (const { before_id, after_id } of board.edges) {
@@ -268,6 +358,65 @@ export function NextView({
         },
       ],
       `Completed "${task.title}"`,
+    );
+  }
+
+  function reopen(task: WorkspaceTask) {
+    void mutate(
+      [
+        {
+          type: "update_task",
+          expected_version: task.version,
+          task: { ...task, status: "open" },
+        },
+      ],
+      `Reopened "${task.title}"`,
+    );
+  }
+
+  function renderDoneRow(task: WorkspaceTask) {
+    const path = folderPath(board, task.folder_id);
+    const rowCls = [
+      "row",
+      "task",
+      "ws-task",
+      "done",
+      selectedId === task.id && "selected",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return (
+      <div key={task.id} className={rowCls}>
+        <div className="row-inner">
+          <TaskCheck
+            status="done"
+            label={`Reopen ${task.title}`}
+            onClick={() => reopen(task)}
+          />
+          <button
+            type="button"
+            className="task-main"
+            onClick={() => onSelect(task.id)}
+          >
+            <div className="task-head">
+              <span className="task-title">{task.title}</span>
+            </div>
+            {(path || taskActors[task.id]) && (
+              <div className="task-meta">
+                {path && (
+                  <span className="m-path">
+                    <Folder size={12} />
+                    <span>{path}</span>
+                  </span>
+                )}
+                {taskActors[task.id] && (
+                  <span className="m-actor">by {taskActors[task.id]}</span>
+                )}
+              </div>
+            )}
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -412,9 +561,9 @@ export function NextView({
                   </span>
                 </button>
               </h2>
-              {!isFolded && (
+              <Fold open={!isFolded}>
                 <div className="group">{section.ids.map(renderRow)}</div>
-              )}
+              </Fold>
             </section>
           );
         })}
@@ -454,6 +603,18 @@ export function NextView({
               </p>
             )}
           </>
+        )}
+
+        {doneToday.length > 0 && (
+          <div className="group done-today">
+            <RowFold
+              label={`${doneToday.length} done today`}
+              open={doneTodayOpen}
+              onToggle={() => setDoneTodayOpen((v) => !v)}
+            >
+              {doneToday.map(renderDoneRow)}
+            </RowFold>
+          </div>
         )}
       </div>
     </>

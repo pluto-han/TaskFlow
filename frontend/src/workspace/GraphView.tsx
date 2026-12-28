@@ -224,7 +224,10 @@ function GraphCanvas({
         else if (dueDate === today) metaTone = "today";
       }
     } else if (summary.waiting_on > 0) {
-      meta = `Waiting on ${summary.waiting_on}`;
+      meta =
+        summary.waiting_on === 1
+          ? "1 prerequisite not done"
+          : `${summary.waiting_on} prerequisites not done`;
     }
 
     const nodeClass = [

@@ -383,13 +383,16 @@
   padding: 0 6px 0 10px;
   border-radius: 10px;
   background: var(--surface-container);
-  border: 1px solid var(--primary);
+  border: 1px solid var(--outline-variant);
 }
 
 .tf-ws .sb-new-box input {
   flex: 1;
   font-size: 14px;
+  border: 0;
+  background: transparent;
   outline: none;
+  box-shadow: none;
 }
 
 .tf-ws .sb-add-btn {

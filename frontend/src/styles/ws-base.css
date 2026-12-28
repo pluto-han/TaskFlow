@@ -96,9 +96,18 @@
   color: var(--on-primary-container);
 }
 
-.tf-ws :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+.tf-ws :focus-visible {
+  outline: none;
+}
+
+.tf-ws[data-keys] :is(button, a, select, [tabindex]):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.tf-ws :is(input, textarea):focus,
+.tf-ws :is(input, textarea):focus-visible {
+  outline: none;
 }
 
 /* Native modal dialog scroll containment (modern-web-guidance: dialog) */

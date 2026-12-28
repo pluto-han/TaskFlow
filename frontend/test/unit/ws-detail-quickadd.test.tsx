@@ -132,6 +132,7 @@ it("autocompletes and submits after escaping a due chip", async () => {
   fireEvent.change(input, { target: { value: "Write @Sh" } });
   fireEvent.click(screen.getByRole("button", { name: "Ship" }));
   expect(input).toHaveValue("Write @Ship ");
+  expect(screen.queryByLabelText("Dismiss @Ship")).toBeNull();
   fireEvent.change(input, { target: { value: "Write @Ship due:fri #tag" } });
   fireEvent.click(screen.getByLabelText("Dismiss due:fri"));
   expect(input).toHaveValue("Write @Ship due:fri #tag");
@@ -188,4 +189,43 @@ it("defers on the workspace calendar and only deletes on confirmation", async ()
   fireEvent.click(screen.getByText("Delete task"));
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(op()).toEqual({ type: "delete_task", task: { id: "a" } });
+});
+it("uses Prerequisite/Follow-up labels and prerequisite-not-done status text", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  const fetch = vi.fn().mockResolvedValueOnce(
+    Response.json({
+      ...empty,
+      seq: 0,
+      tasks: {
+        p1: { ...task, id: "p1", title: "Spec", number: 1 },
+        p2: { ...task, id: "p2", title: "Review", number: 2 },
+        a: { ...task, id: "a", title: "Build", number: 3 },
+        c: { ...task, id: "c", title: "Ship", number: 4 },
+      },
+      edges: [
+        { before_id: "p1", after_id: "a" },
+        { before_id: "p2", after_id: "a" },
+        { before_id: "a", after_id: "c" },
+      ],
+      folders: { f: { id: "f", name: "Ship", parent_id: "" } },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <WorkspaceProvider>
+      <DetailPane taskId="a" onClose={vi.fn()} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  await screen.findByLabelText("Title");
+  expect(screen.getByText("2 prerequisites not done")).toBeVisible();
+  expect(screen.getByRole("group", { name: "Prerequisites" })).toHaveTextContent(
+    "Prerequisites",
+  );
+  expect(screen.getByRole("group", { name: "Follow-ups" })).toHaveTextContent(
+    "Follow-ups",
+  );
+  expect(screen.getByRole("button", { name: "Prerequisite" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Follow-up" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Before" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "After" })).toBeNull();
 });

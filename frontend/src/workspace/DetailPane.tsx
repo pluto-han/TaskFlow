@@ -284,7 +284,7 @@ function Editor({
             aria-label="Prerequisites"
           >
             <p className="d-links-head">
-              Before <span>{parents.length}</span>
+              Prerequisites <span>{parents.length}</span>
             </p>
             {parents.map((p) => {
               const other = board.tasks[p];
@@ -347,7 +347,13 @@ function Editor({
               <span className={`pill ${state}`} data-status={state}>
                 {state}
               </span>
-              {waiting_on > 0 && <span>Waiting on {waiting_on}</span>}
+              {waiting_on > 0 && (
+                <span>
+                  {waiting_on === 1
+                    ? "1 prerequisite not done"
+                    : `${waiting_on} prerequisites not done`}
+                </span>
+              )}
               {inherited && deadline && (
                 <span>
                   Deadline {deadline.replace(/T24:00$/, "").replace("T", " ")} ·
@@ -469,7 +475,7 @@ function Editor({
             aria-label="Follow-ups"
           >
             <p className="d-links-head">
-              After <span>{children.length}</span>
+              Follow-ups <span>{children.length}</span>
             </p>
             {children.map((c) => {
               const other = board.tasks[c];
@@ -563,7 +569,7 @@ function Editor({
           >
             <div className="row-inner">
               <Plus size={16} />
-              <span>Before</span>
+              <span>Prerequisite</span>
             </div>
           </button>
           <button
@@ -573,7 +579,7 @@ function Editor({
           >
             <div className="row-inner">
               <Plus size={16} />
-              <span>After</span>
+              <span>Follow-up</span>
             </div>
           </button>
         </div>
@@ -877,7 +883,7 @@ function Editor({
           <>
             <label className="field">
               <span>Search tasks</span>
-              <div className="sb-new-box" style={{ borderColor: "var(--outline-variant)" }}>
+              <div className="picker-search">
                 <Search size={15} />
                 <input
                   autoFocus

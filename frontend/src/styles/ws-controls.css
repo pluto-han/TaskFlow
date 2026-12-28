@@ -134,7 +134,7 @@
   color: var(--on-surface-variant);
 }
 
-.tf-ws .field input,
+.tf-ws .field > input,
 .tf-ws .select,
 .tf-ws .ws-input {
   height: 44px;
@@ -148,13 +148,43 @@
   outline: none;
 }
 
-.tf-ws .field input:focus,
+.tf-ws .field > input:focus,
 .tf-ws .select:focus,
 .tf-ws .ws-input:focus {
+  outline: none;
+}
+
+.tf-ws[data-keys] .select:focus-visible {
   border-color: var(--primary);
 }
 
-.tf-ws .field textarea,
+.tf-ws .picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-field);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .picker-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--on-surface);
+  outline: none;
+  box-shadow: none;
+}
+
+.tf-ws .field > textarea,
 .tf-ws .ws-textarea {
   border-radius: var(--r-field);
   border: 1px solid var(--outline-variant);
@@ -168,9 +198,9 @@
   min-height: 96px;
 }
 
-.tf-ws .field textarea:focus,
+.tf-ws .field > textarea:focus,
 .tf-ws .ws-textarea:focus {
-  border-color: var(--primary);
+  outline: none;
 }
 
 /* Accent color swatch grid (28px circles) */

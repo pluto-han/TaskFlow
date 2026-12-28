@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NextView } from "../../src/workspace/NextView";
 import { WorkspaceProvider } from "../../src/workspace/store";
@@ -164,4 +164,90 @@ it("expands a diamond downstream chain without duplicate React keys", async () =
   } finally {
     error.mockRestore();
   }
+});
+it("collapses, unfolds, folds back, and reopens tasks done today", async () => {
+  setup(plan);
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      seq: 1,
+      created_at: Date.now(),
+      effects: {
+        before: { ...empty, tasks: { Plan: plan.tasks.Plan } },
+        after: {
+          ...empty,
+          tasks: { Plan: { ...plan.tasks.Plan, status: "done", version: 2 } },
+        },
+      },
+    }),
+  );
+  fireEvent.click(await screen.findByLabelText("Complete Plan"));
+  const fold = await screen.findByRole("button", { name: "1 done today" });
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByLabelText("Reopen Plan")).toBeNull();
+  fireEvent.click(fold);
+  expect(fold).toHaveAttribute("aria-expanded", "true");
+  expect(await screen.findByLabelText("Reopen Plan")).toBeVisible();
+  fireEvent.click(fold);
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  await waitFor(() => expect(screen.queryByLabelText("Reopen Plan")).toBeNull());
+  fireEvent.click(fold);
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      seq: 2,
+      created_at: Date.now(),
+      effects: {
+        before: {
+          ...empty,
+          tasks: { Plan: { ...plan.tasks.Plan, status: "done", version: 2 } },
+        },
+        after: {
+          ...empty,
+          tasks: { Plan: { ...plan.tasks.Plan, status: "open", version: 3 } },
+        },
+      },
+    }),
+  );
+  fireEvent.click(await screen.findByLabelText("Reopen Plan"));
+  expect(await screen.findByLabelText("Complete Plan")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /done today/ })).toBeNull();
+});
+it("hydrates done-today tasks from history on reload", async () => {
+  const now = Date.now();
+  const doneTask = { ...task("Shipped"), status: "done", version: 2 };
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "fetch",
+    fetchMock
+      .mockReset()
+      .mockResolvedValueOnce(
+        Response.json({
+          ...empty,
+          seq: 1,
+          tasks: { Shipped: doneTask },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          batches: [
+            {
+              seq: 1,
+              created_at: now,
+              effects: {
+                before: { ...empty, tasks: { Shipped: task("Shipped") } },
+                after: { ...empty, tasks: { Shipped: doneTask } },
+              },
+            },
+          ],
+        }),
+      ),
+  );
+  render(
+    <WorkspaceProvider>
+      <NextView onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  const fold = await screen.findByRole("button", { name: "1 done today" });
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(fold);
+  expect(await screen.findByText("Shipped")).toBeVisible();
 });

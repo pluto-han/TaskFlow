@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useWindowWidth } from "./columns";
 import { folderOpenTasks, sortKeyAfter, type WorkspaceTask } from "./dag";
+import { RowFold } from "./Fold";
 import { plainRail, railLayout } from "./rail";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
@@ -467,7 +468,11 @@ export function FolderListView({
               taskActors[id]) && (
               <div className="task-meta">
                 {waiting_on > 0 ? (
-                  <span>Waiting on {waiting_on}</span>
+                  <span>
+                    {waiting_on === 1
+                      ? "1 prerequisite not done"
+                      : `${waiting_on} prerequisites not done`}
+                  </span>
                 ) : status !== "ready" && status !== "done" ? (
                   <span style={{ textTransform: "capitalize" }}>{status}</span>
                 ) : null}
@@ -579,24 +584,15 @@ export function FolderListView({
 
         {done.length > 0 && (
           <div className="group" style={{ marginTop: 18 }}>
-            <button
-              type="button"
-              className={`row fold-row${completed ? " open" : ""}`}
-              aria-expanded={completed}
-              onClick={() => setCompleted(!completed)}
+            <RowFold
+              label={`${completed ? "Hide" : "Show"} completed (${done.length})`}
+              open={completed}
+              onToggle={() => setCompleted(!completed)}
             >
-              <div className="row-inner">
-                <span>
-                  {completed ? "Hide" : "Show"} completed ({done.length})
-                </span>
-                <ChevronRight size={16} className="chev" />
-              </div>
-            </button>
-            {completed && (
               <div className="rail-list">
                 {done.map((t) => renderTaskRow(t, false))}
               </div>
-            )}
+            </RowFold>
           </div>
         )}
       </div>

@@ -114,6 +114,7 @@ export function WorkspaceShell({
   const over = width < 1024;
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const open = !mobile && !collapsed;
   const { shown, edge, dragging } = useColumns(
     { sidebar: open, pane: !!detail },
@@ -123,6 +124,22 @@ export function WorkspaceShell({
   function closeDrawer() {
     setDrawer(false);
   }
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Tab" || e.key.startsWith("Arrow")) {
+        rootRef.current?.setAttribute("data-keys", "");
+      }
+    }
+    function onPointer() {
+      rootRef.current?.removeAttribute("data-keys");
+    }
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, []);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -137,7 +154,7 @@ export function WorkspaceShell({
 
   if (mobile) {
     return (
-      <div className="tf-ws phone" data-dragging={dragging}>
+      <div ref={rootRef} className="tf-ws phone" data-dragging={dragging}>
         <button
           type="button"
           className="icon-btn mobile-open ws-open"
@@ -197,7 +214,7 @@ export function WorkspaceShell({
   } as CSSProperties;
 
   return (
-    <div className="tf-ws desk" data-dragging={dragging}>
+    <div ref={rootRef} className="tf-ws desk" data-dragging={dragging}>
       <div className={colsClass} style={colsStyle}>
         {open ? (
           <aside className="sidebar" style={{ width: shown.sidebar }}>

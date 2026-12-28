@@ -28,6 +28,7 @@ export function QuickAddBar({
     due,
     folderId: parsed,
   } = shortSyntax(text, folders, workspaceDate(board.timezone), dismissed);
+  const chipTokens = tokens.filter((t) => t.kind !== "folder");
   const query = /(?<!\S)@("[^"]*|[^"\s]*)$/.exec(text);
   const suggestions =
     query && !dismissed.has(query.index + ":" + query[0])
@@ -109,15 +110,11 @@ export function QuickAddBar({
         }}
       >
         <div className="qa-field">
-          {tokens.length > 0 && (
+          {chipTokens.length > 0 && (
             <div className="set-chips">
-              {tokens.map((t) => {
+              {chipTokens.map((t) => {
                 const Icon =
-                  t.kind === "folder"
-                    ? Folder
-                    : t.kind === "due"
-                      ? Calendar
-                      : Hash;
+                  t.kind === "due" ? Calendar : Hash;
                 return (
                   <span className="set-chip" key={t.id}>
                     <span className="set-chip-main">

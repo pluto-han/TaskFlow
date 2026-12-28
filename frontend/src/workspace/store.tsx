@@ -127,6 +127,7 @@ interface State {
   undoToast: { seq: number; actor: string; label: string } | null;
   unlockedIds: ReadonlySet<string>;
   taskActors: Record<string, string>;
+  completedAt: Record<string, number>;
   lastError: ApiError | null;
 }
 
@@ -139,6 +140,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     undoToast: null,
     unlockedIds: new Set(),
     taskActors: {},
+    completedAt: {},
     lastError: null,
   };
   const listeners = new Set<() => void>();
@@ -182,22 +184,41 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
   async function snapshot() {
     const { seq, folders, tasks, edges, next_order, timezone } =
       await authorize(dagApi.snapshot);
+    const completedAt: Record<string, number> = {};
+    for (const [id, ms] of Object.entries(state.completedAt)) {
+      if (tasks[id]?.status === "done") completedAt[id] = ms;
+    }
     patch({
       ...display({ folders, tasks, edges, next_order, timezone }),
       seq,
       taskActors: {},
+      completedAt,
       syncState: connected ? "synced" : "reconnecting",
     });
   }
   function apply(batch: Batch, base = state) {
     const { seq, actor, effects } = batch;
     const taskActors = { ...base.taskActors };
-    for (const id of Object.keys(effects.before.tasks)) delete taskActors[id];
-    for (const id of Object.keys(effects.after.tasks))
+    const completedAt = { ...base.completedAt };
+    for (const id of Object.keys(effects.before.tasks)) {
+      delete taskActors[id];
+      if (!effects.after.tasks[id]) delete completedAt[id];
+    }
+    for (const [id, task] of Object.entries(effects.after.tasks)) {
       taskActors[id] = actor || "You";
+      const prev = effects.before.tasks[id] ?? base.board.tasks[id];
+      if (task.status === "done") {
+        if (prev?.status !== "done" || !completedAt[id]) {
+          completedAt[id] = batch.created_at || Date.now();
+        }
+      } else {
+        delete completedAt[id];
+      }
+    }
     patch({
       ...display(merge(base.board, effects), base.view),
       taskActors,
+      completedAt,
       seq,
     });
   }
@@ -233,7 +254,24 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       if (ops) {
         // Never render an invalid graph. Let the server return the canonical cycle path.
         try {
-          patch(display(optimistic(base.board, ops)));
+          const completedAt = { ...base.completedAt };
+          for (const op of ops) {
+            if (op.type === "update_task") {
+              if (op.task.status === "done") {
+                if (
+                  base.board.tasks[op.task.id]?.status !== "done" ||
+                  !completedAt[op.task.id]
+                ) {
+                  completedAt[op.task.id] = Date.now();
+                }
+              } else {
+                delete completedAt[op.task.id];
+              }
+            } else if (op.type === "delete_task") {
+              delete completedAt[op.task.id];
+            }
+          }
+          patch({ ...display(optimistic(base.board, ops)), completedAt });
         } catch {
           /* Await validation. */
         }
@@ -246,6 +284,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
           board: base.board,
           view: base.view,
           unlockedIds: base.unlockedIds,
+          completedAt: base.completedAt,
         });
         if (!(err instanceof ApiError)) throw err;
         patch({ lastError: err });
@@ -259,6 +298,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
           board: base.board,
           view: base.view,
           unlockedIds: base.unlockedIds,
+          completedAt: base.completedAt,
         });
         await catchUp();
       }
