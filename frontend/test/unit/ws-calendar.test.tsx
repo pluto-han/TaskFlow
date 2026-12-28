@@ -176,3 +176,33 @@ it("switches between Month, Week, and Year modes and navigates periods", async (
   fireEvent.click(screen.getByRole("button", { name: "Today" }));
   expect(screen.getByRole("heading", { name: "December 2026" })).toBeVisible();
 });
+
+it("prefers completed_at over due date for completion heat tint", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-27T12:00:00Z"));
+  vi.stubGlobal("EventSource", undefined);
+  const completedDec26 = {
+    ...empty.tasks.t3,
+    due: "2026-12-28",
+    completed_at: Date.UTC(2026, 11, 26, 10, 0, 0),
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(
+      Response.json({
+        ...empty,
+        tasks: { t1: empty.tasks.t1, t3: completedDec26 },
+      }),
+    ),
+  );
+  render(
+    <WorkspaceProvider>
+      <CalendarView onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  await screen.findByRole("heading", { name: "December 2026" });
+  const dec26 = screen.getByRole("button", { name: "Saturday, Dec 26" });
+  const dec28 = screen.getByRole("button", { name: "Monday, Dec 28" });
+  expect(dec26.querySelector(".heat-1")).toBeTruthy();
+  expect(dec28.querySelector(".heat-1")).toBeNull();
+});

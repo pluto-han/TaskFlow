@@ -175,6 +175,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
         }
       } else if (task.status === "done") {
         const doneDay =
+          (task.completed_at ? dateInZone(task.completed_at, timezone) : "") ||
           (task.due || task.due_from).slice(0, 10) ||
           (task.created_at ? dateInZone(task.created_at, timezone) : "");
         if (doneDay) {

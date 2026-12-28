@@ -197,6 +197,7 @@ export function NextView({
       t.status === "done" &&
       !t.archived &&
       !folderHiddenOrArchived(t.folder_id) &&
+      !t.completed_at &&
       !completedAt[t.id],
   );
 
@@ -242,7 +243,8 @@ export function NextView({
     .filter((task) => {
       if (task.status !== "done" || task.archived) return false;
       if (folderHiddenOrArchived(task.folder_id)) return false;
-      const ms = completedAt[task.id] ?? historyCompletedAt[task.id];
+      const ms =
+        task.completed_at || completedAt[task.id] || historyCompletedAt[task.id];
       if (!ms) return false;
       if (todayFormat.format(new Date(ms)) !== today) return false;
       if (!filter) return true;
@@ -254,8 +256,8 @@ export function NextView({
     })
     .sort(
       (a, b) =>
-        (completedAt[b.id] ?? historyCompletedAt[b.id] ?? 0) -
-        (completedAt[a.id] ?? historyCompletedAt[a.id] ?? 0),
+        (b.completed_at || completedAt[b.id] || historyCompletedAt[b.id] || 0) -
+        (a.completed_at || completedAt[a.id] || historyCompletedAt[a.id] || 0),
     );
 
   const childrenById = new Map<string, string[]>();

@@ -28,6 +28,7 @@ export interface WorkspaceTask {
   archived: boolean;
   number: number;
   created_at: number;
+  completed_at?: number;
   version: number;
 }
 

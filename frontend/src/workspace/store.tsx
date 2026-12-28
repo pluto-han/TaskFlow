@@ -66,6 +66,14 @@ function optimistic(board: WorkspaceBoard, ops: Operation[]) {
       case "create_task":
       case "update_task": {
         const t = op.task;
+        const prev = b.tasks[t.id];
+        const nextStatus = t.status ?? prev?.status ?? "open";
+        const isClosed = nextStatus === "done" || nextStatus === "dropped";
+        const completed_at = !isClosed
+          ? 0
+          : !prev || prev.status !== nextStatus
+            ? Date.now()
+            : prev.completed_at ?? 0;
         b.tasks[t.id] = {
           folder_id: "",
           description: "",
@@ -79,7 +87,8 @@ function optimistic(board: WorkspaceBoard, ops: Operation[]) {
           number: 0,
           created_at: Date.now(),
           ...t,
-          version: (b.tasks[t.id]?.version ?? 0) + 1,
+          completed_at,
+          version: (prev?.version ?? 0) + 1,
         };
         break;
       }
@@ -186,7 +195,17 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       await authorize(dagApi.snapshot);
     const completedAt: Record<string, number> = {};
     for (const [id, ms] of Object.entries(state.completedAt)) {
-      if (tasks[id]?.status === "done") completedAt[id] = ms;
+      if (tasks[id]?.status === "done" || tasks[id]?.status === "dropped")
+        completedAt[id] = ms;
+    }
+    for (const [id, task] of Object.entries(tasks)) {
+      if (
+        (task.status === "done" || task.status === "dropped") &&
+        task.completed_at &&
+        task.completed_at > 0
+      ) {
+        completedAt[id] = task.completed_at;
+      }
     }
     patch({
       ...display({ folders, tasks, edges, next_order, timezone }),
@@ -207,10 +226,12 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     for (const [id, task] of Object.entries(effects.after.tasks)) {
       taskActors[id] = actor || "You";
       const prev = effects.before.tasks[id] ?? base.board.tasks[id];
-      if (task.status === "done") {
-        if (prev?.status !== "done" || !completedAt[id]) {
-          completedAt[id] = batch.created_at || Date.now();
-        }
+      if (task.status === "done" || task.status === "dropped") {
+        completedAt[id] =
+          task.completed_at ||
+          (prev?.status !== task.status || !completedAt[id]
+            ? batch.created_at || Date.now()
+            : completedAt[id]);
       } else {
         delete completedAt[id];
       }
@@ -257,11 +278,9 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
           const completedAt = { ...base.completedAt };
           for (const op of ops) {
             if (op.type === "update_task") {
-              if (op.task.status === "done") {
-                if (
-                  base.board.tasks[op.task.id]?.status !== "done" ||
-                  !completedAt[op.task.id]
-                ) {
+              const prevStatus = base.board.tasks[op.task.id]?.status;
+              if (op.task.status === "done" || op.task.status === "dropped") {
+                if (prevStatus !== op.task.status || !completedAt[op.task.id]) {
                   completedAt[op.task.id] = Date.now();
                 }
               } else {
