@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../auth/AuthProvider";
 import { loginTarget } from "../auth/navigation";
 import { AgentSettingsView } from "./AgentSettingsView";
+import { CalendarView } from "./CalendarView";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
 import { FolderListView } from "./FolderListView";
@@ -125,6 +126,8 @@ function Workspace() {
   }, []);
 
   function view(theme: ReturnType<typeof useWorkspaceTheme>) {
+    if (pathname === "/calendar")
+      return <CalendarView selectedId={taskId} onSelect={select} />;
     if (pathname === "/done") return <DoneView onSelect={select} />;
     if (pathname === "/agent") return <AgentSettingsView />;
     if (pathname === "/workspace/settings")

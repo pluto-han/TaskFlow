@@ -37,6 +37,7 @@ const pageTitles: Record<string, string> = {
   "/settings/security": "Security",
   "/settings/integrations": "Integrations",
   "/next": "Next",
+  "/calendar": "Calendar",
   "/folders": "Folders",
   "/done": "Done",
   "/agent": "Agent & MCP",
@@ -169,6 +170,7 @@ export function App({
           </Route>
           <Route element={<CalmWorkspacePage />}>
             <Route path="/next" element={null} />
+            <Route path="/calendar" element={null} />
             <Route path="/folders" element={null} />
             <Route path="/folders/:folderId" element={null} />
             <Route path="/done" element={null} />

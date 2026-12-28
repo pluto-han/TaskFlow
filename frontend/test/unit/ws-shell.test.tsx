@@ -47,13 +47,13 @@ it("clamps saved widths and only resets on double-click", () => {
   expect(side).toHaveStyle({ width: "272px" });
   expect(localStorage.length).toBe(0);
 });
-it("opens a mobile drawer over four tabs and closes on Escape", () => {
+it("opens a mobile drawer over five tabs and closes on Escape", () => {
   mount(390);
   expect(
     within(screen.getByRole("navigation"))
       .getAllByRole("link")
       .map((a) => a.textContent),
-  ).toEqual(["Next", "Folders", "Done", "Settings"]);
+  ).toEqual(["Next", "Calendar", "Folders", "Done", "Settings"]);
   fireEvent.click(screen.getByLabelText("Open sidebar"));
   expect(screen.getByRole("dialog")).toHaveTextContent("Collapse sidebar");
   fireEvent.keyDown(document, { key: "Escape" });

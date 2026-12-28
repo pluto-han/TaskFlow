@@ -7,6 +7,7 @@ import {
 } from "react";
 import { NavLink } from "react-router";
 import {
+  Calendar,
   CircleCheck,
   Folder,
   PanelLeft,
@@ -23,6 +24,7 @@ import "../styles/ws-controls.css";
 
 const tabs = [
   ["Next", "/next", StepForward],
+  ["Calendar", "/calendar", Calendar],
   ["Folders", "/folders", Folder],
   ["Done", "/done", CircleCheck],
   ["Settings", "/workspace/settings", Settings],
