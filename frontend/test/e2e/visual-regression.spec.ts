@@ -320,4 +320,79 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
       );
     }
   });
+
+  test("Locked Playwright visual regression baselines (C01, C02, C02b, C05b, C06, C07, C09, C18, M01)", async ({
+    page,
+  }) => {
+    await setupVisualHarness(page);
+
+    const shotOpts = { animations: "disabled" as const, maxDiffPixelRatio: 0.01 };
+
+    // C01 Graphite Light
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/next");
+    await page.waitForSelector(".sched-grid");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c01-next-graphite.png", shotOpts);
+
+    // C02 Nordic Paper
+    await page.evaluate(() => {
+      document.documentElement.dataset.accent = "nordic";
+      document.documentElement.dataset.scheme = "light";
+    });
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c02-next-nordic.png", shotOpts);
+
+    // C02b Graphite Dark
+    await page.evaluate(() => {
+      document.documentElement.dataset.accent = "graphite";
+      document.documentElement.dataset.scheme = "dark";
+    });
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c02b-next-dark.png", shotOpts);
+
+    // Reset to Graphite Light for remaining desktop frames
+    await page.evaluate(() => {
+      document.documentElement.dataset.accent = "graphite";
+      document.documentElement.dataset.scheme = "light";
+    });
+
+    // C05b Folder Split
+    await page.goto(`/folders/${VISUAL_FOLDER_IDS.launch}?view=split`);
+    await page.waitForSelector(".split-list");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c05b-folder-split.png", shotOpts);
+
+    // C06 Calendar Workweek
+    await page.goto("/calendar");
+    await page.click('.seg button:has-text("Week")');
+    await page.waitForSelector(".cal-workweek-shell");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c06-calendar-week.png", shotOpts);
+
+    // C07 Done Logbook
+    await page.goto("/done");
+    await page.waitForSelector(".done-page");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c07-done-logbook.png", shotOpts);
+
+    // C09 Settings Appearance
+    await page.goto("/workspace/settings");
+    await page.waitForSelector(".ws-settings-nav");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c09-settings-appearance.png", shotOpts);
+
+    // C18 Inbox
+    await page.goto("/inbox");
+    await page.waitForSelector(".main-head");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("c18-inbox.png", shotOpts);
+
+    // M01 Mobile Next (390×844)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/next");
+    await page.waitForSelector(".tabbar");
+    await stabilizeVisualPage(page);
+    await expect(page).toHaveScreenshot("m01-mobile-next.png", shotOpts);
+  });
 });
