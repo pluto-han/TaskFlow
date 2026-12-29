@@ -1,12 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 import { Sidebar } from "../../src/workspace/Sidebar";
 
 const mutate = vi.fn().mockResolvedValue(true);
+const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "UTC" }).format(
+  new Date(),
+);
 vi.mock("../../src/workspace/store", () => ({
   useWorkspace: () => ({
     board: {
+      timezone: "UTC",
       folders: {
         f: {
           id: "f",
@@ -34,7 +38,12 @@ vi.mock("../../src/workspace/store", () => ({
         },
       },
       tasks: {
-        inbox1: { id: "inbox1", folder_id: "", status: "open" },
+        inbox1: {
+          id: "inbox1",
+          folder_id: "",
+          status: "open",
+          due: todayIso,
+        },
         a: { id: "a", folder_id: "f", status: "open" },
         b: { id: "b", folder_id: "g", status: "open" },
         c: { id: "c", folder_id: "g", status: "done" },
@@ -42,9 +51,9 @@ vi.mock("../../src/workspace/store", () => ({
     },
     view: {
       summary: {
-        inbox1: { status: "ready" },
-        a: { status: "waiting" },
-        b: { status: "ready" },
+        inbox1: { status: "ready", effective_deadline: todayIso },
+        a: { status: "waiting", effective_deadline: "" },
+        b: { status: "ready", effective_deadline: "" },
       },
       next_tasks: ["inbox1", "b"],
     },
@@ -54,21 +63,35 @@ vi.mock("../../src/workspace/store", () => ({
   }),
 }));
 
-function setup(path = "/next") {
+function setup(path = "/today") {
   const onOpenCommandPalette = vi.fn();
   render(
     <MemoryRouter initialEntries={[path]}>
-      <Sidebar onOpenCommandPalette={onOpenCommandPalette} />
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <>
+              <Sidebar onOpenCommandPalette={onOpenCommandPalette} />
+              <div data-testid="route-probe" />
+            </>
+          }
+        />
+        <Route path="/history" element={<h1>History Route</h1>} />
+      </Routes>
     </MemoryRouter>,
   );
   return onOpenCommandPalette;
 }
 
-it("renders Inbox count, pinned folders first, 34px child indent, and omits legacy search/footer chrome", () => {
-  const openPalette = setup("/next");
-  expect(screen.getByRole("link", { name: /Inbox/ })).toHaveTextContent("1");
+it("renders Today (with 3-dot History menu), Next, Calendar, pinned folders first, and Settings footer", () => {
+  const openPalette = setup("/today");
+  expect(screen.getByRole("link", { name: /Today/ })).toHaveTextContent("1");
+  expect(screen.getByRole("link", { name: /Next/ })).toHaveTextContent("2");
+  expect(screen.getByRole("link", { name: /Calendar/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Settings/ })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Inbox/ })).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  expect(screen.queryByText(/Account & Settings/i)).toBeNull();
 
   const folderLinks = screen
     .getAllByRole("link")
@@ -89,6 +112,12 @@ it("renders Inbox count, pinned folders first, 34px child indent, and omits lega
   expect(screen.queryByText("Ops")).toBeNull();
   fireEvent.click(screen.getByLabelText("Expand all"));
   expect(screen.getByText("Ops")).toBeVisible();
+
+  fireEvent.click(screen.getByLabelText("Today options"));
+  const histItem = screen.getByRole("menuitem", { name: /History/ });
+  expect(histItem).toHaveTextContent("G H");
+  fireEvent.click(histItem);
+  expect(screen.getByRole("heading", { name: "History Route" })).toBeVisible();
 });
 
 it("offers 5-item folder context menu via right-click or button with Pin to top and creates a subfolder", async () => {

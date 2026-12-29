@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NavLink, useMatch, useNavigate, useSearchParams } from "react-router";
 import {
+  Calendar,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -8,20 +9,28 @@ import {
   Crosshair,
   Ellipsis,
   FolderPlus,
-  Inbox,
+  ListTodo,
   Palette,
   Pencil,
   Pin,
   PinOff,
   Plus,
+  Settings,
+  Sun,
   Trash2,
   X,
 } from "lucide-react";
+import { BrandMark } from "../components/BrandMark";
 import { useWorkspace } from "./store";
-import { sortKeyAfter, type WorkspaceFolder } from "./dag";
+import {
+  countTodayReadyTasks,
+  sortKeyAfter,
+  type WorkspaceFolder,
+} from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
 import { TASK_DRAG_MIME } from "./TaskRow";
+import { workspaceDate } from "./shortSyntax";
 
 interface SidebarProps {
   onOpenCommandPalette?: () => void;
@@ -39,6 +48,7 @@ export function Sidebar({
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   const [menuFolderId, setMenuFolderId] = useState<string | null>(null);
+  const [todayMenuOpen, setTodayMenuOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<WorkspaceFolder | null>(
     null,
   );
@@ -62,13 +72,17 @@ export function Sidebar({
   const activeParent = board.folders[currentFolderId];
 
   useEffect(() => {
-    if (!menuFolderId) return;
+    if (!menuFolderId && !todayMenuOpen) return;
     function onDocClick(e: MouseEvent) {
-      if (!(e.target as Element | null)?.closest("[data-folder-menu]"))
-        setMenuFolderId(null);
+      const target = e.target as Element | null;
+      if (!target?.closest("[data-folder-menu]")) setMenuFolderId(null);
+      if (!target?.closest("[data-today-menu]")) setTodayMenuOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuFolderId(null);
+      if (e.key === "Escape") {
+        setMenuFolderId(null);
+        setTodayMenuOpen(false);
+      }
     }
     document.addEventListener("mousedown", onDocClick);
     document.addEventListener("keydown", onKey);
@@ -76,7 +90,7 @@ export function Sidebar({
       document.removeEventListener("mousedown", onDocClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menuFolderId]);
+  }, [menuFolderId, todayMenuOpen]);
 
   const children = new Map<string, WorkspaceFolder[]>();
   const counts = new Map<string, { ready: number; open: number }>();
@@ -99,13 +113,13 @@ export function Sidebar({
     });
   }
 
-  let inboxOpenCount = 0;
+  const today = workspaceDate(board.timezone);
+  const todayCount = countTodayReadyTasks(board, view, today);
+  const nextCount = view.next_tasks.length;
+
   for (const task of Object.values(board.tasks)) {
     if (task.status !== "open" || task.archived) continue;
-    if (!task.folder_id) {
-      inboxOpenCount++;
-      continue;
-    }
+    if (!task.folder_id) continue;
     const count = counts.get(task.folder_id);
     if (!count) continue;
     count.open++;
@@ -128,7 +142,7 @@ export function Sidebar({
       (selectedTaskId && board.tasks[selectedTaskId]?.folder_id) ||
       currentFolderId;
     if (!targetFolderId) {
-      navigate("/inbox");
+      navigate("/next");
       return;
     }
     const next = new Set(collapsed);
@@ -457,7 +471,10 @@ export function Sidebar({
   return (
     <nav className="sb-inner" aria-label="Workspace">
       <div className="sb-head">
-        <span className="sb-brand-title">TaskFlow</span>
+        <NavLink to="/today" className="sb-brand-link" title="TaskFlow">
+          <BrandMark size={26} />
+          <span className="sb-brand-title">TaskFlow</span>
+        </NavLink>
         <div className="sb-head-tools">
           <button
             type="button"
@@ -500,16 +517,79 @@ export function Sidebar({
       </div>
 
       <div className="sb-scroll">
-        <NavLink
-          className={({ isActive }) => `sb-item sb-inbox${isActive ? " on" : ""}`}
-          to="/inbox"
-        >
-          <Inbox size={15} />
-          <span className="sb-name">Inbox</span>
-          {inboxOpenCount > 0 && (
-            <span className="count">{inboxOpenCount}</span>
-          )}
-        </NavLink>
+        <div className="sb-primary-nav">
+          <div className="sb-today-row" data-today-menu>
+            <NavLink
+              className={({ isActive }) =>
+                `sb-item sb-nav-today${isActive ? " on" : ""}`
+              }
+              to="/today"
+            >
+              <Sun size={15} />
+              <span className="sb-name">Today</span>
+              <span className="sb-today-right">
+                <button
+                  type="button"
+                  className="sb-today-more"
+                  aria-label="Today options"
+                  aria-haspopup="menu"
+                  aria-expanded={todayMenuOpen}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setTodayMenuOpen((open) => !open);
+                  }}
+                >
+                  <Ellipsis size={13} />
+                </button>
+                {todayCount > 0 && (
+                  <span className="count">{todayCount}</span>
+                )}
+              </span>
+            </NavLink>
+            {todayMenuOpen && (
+              <div
+                className="menu sb-today-menu"
+                role="menu"
+                aria-label="Today menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item sb-today-menu-item"
+                  onClick={() => {
+                    setTodayMenuOpen(false);
+                    navigate("/history");
+                  }}
+                >
+                  <span>History</span>
+                  <kbd className="sb-menu-kbd">G H</kbd>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <NavLink
+            className={({ isActive }) =>
+              `sb-item sb-nav-primary${isActive ? " on" : ""}`
+            }
+            to="/next"
+          >
+            <ListTodo size={15} />
+            <span className="sb-name">Next</span>
+            {nextCount > 0 && <span className="count">{nextCount}</span>}
+          </NavLink>
+
+          <NavLink
+            className={({ isActive }) =>
+              `sb-item sb-nav-primary${isActive ? " on" : ""}`
+            }
+            to="/calendar"
+          >
+            <Calendar size={15} />
+            <span className="sb-name">Calendar</span>
+          </NavLink>
+        </div>
 
         <div className="sb-label">
           <NavLink to="/folders" end>
@@ -575,6 +655,18 @@ export function Sidebar({
             </div>
           </form>
         )}
+      </div>
+
+      <div className="sb-footer">
+        <NavLink
+          className={({ isActive }) =>
+            `sb-item sb-settings-link${isActive ? " on" : ""}`
+          }
+          to="/workspace/settings"
+        >
+          <Settings size={15} />
+          <span className="sb-name">Settings</span>
+        </NavLink>
       </div>
 
       <FolderStyleDialog
