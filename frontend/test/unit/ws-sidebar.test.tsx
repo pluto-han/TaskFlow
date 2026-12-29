@@ -41,10 +41,11 @@ vi.mock("../../src/workspace/store", () => ({
         inbox1: {
           id: "inbox1",
           folder_id: "",
+          sort_key: "a0",
           status: "open",
           due: todayIso,
         },
-        a: { id: "a", folder_id: "f", status: "open" },
+        a: { id: "a", folder_id: "f", sort_key: "a2", status: "open" },
         b: { id: "b", folder_id: "g", status: "open" },
         c: { id: "c", folder_id: "g", status: "done" },
       },
@@ -175,7 +176,11 @@ it("moves a dragged task into a folder on drop", async () => {
       [
         expect.objectContaining({
           type: "update_task",
-          task: expect.objectContaining({ id: "inbox1", folder_id: "f" }),
+          task: expect.objectContaining({
+            id: "inbox1",
+            folder_id: "f",
+            sort_key: "a3",
+          }),
         }),
       ],
       expect.stringMatching(/Moved/),

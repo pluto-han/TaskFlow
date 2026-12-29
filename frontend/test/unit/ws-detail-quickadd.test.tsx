@@ -346,3 +346,62 @@ it("defaults new tasks created in Today QuickAddBar to today's planned date", as
     },
   });
 });
+
+it("recalculates sort_key when moving an unfiled task into a folder so it appends below the DAG chain", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  const initialBoard = {
+    ...empty,
+    folders: {
+      ship: { id: "ship", name: "Ship v1.0", parent_id: "", sort_key: "a0" },
+    },
+    tasks: {
+      t1: { ...task, id: "t1", folder_id: "ship", title: "Plan release", sort_key: "a0", number: 1 },
+      t2: { ...task, id: "t2", folder_id: "ship", title: "Reserve domain", sort_key: "a1", number: 2 },
+      t3: { ...task, id: "t3", folder_id: "ship", title: "Launch", sort_key: "a2", number: 3 },
+      u1: { ...task, id: "u1", folder_id: "", title: "555", sort_key: "a0", number: 4 },
+    },
+    edges: [
+      { before_id: "t1", after_id: "t2" },
+      { before_id: "t2", after_id: "t3" },
+    ],
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...initialBoard, seq: 0 }))
+    .mockImplementation((_url, init) => {
+      const op = JSON.parse(init.body).ops[0];
+      return Promise.resolve(
+        Response.json({
+          seq: 1,
+          actor: "You",
+          effects: {
+            before: initialBoard,
+            after: {
+              ...initialBoard,
+              tasks: { ...initialBoard.tasks, [op.task.id]: op.task },
+            },
+          },
+        }),
+      );
+    });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <WorkspaceProvider>
+      <DetailPane taskId="u1" onClose={vi.fn()} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  await screen.findByLabelText("Title");
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
+  const shipBtn = await screen.findByRole("button", { name: "Ship v1.0" });
+  fireEvent.click(shipBtn);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  const op = JSON.parse(fetch.mock.calls[1][1].body).ops[0];
+  expect(op).toMatchObject({
+    type: "update_task",
+    task: {
+      id: "u1",
+      folder_id: "ship",
+    },
+  });
+  expect(op.task.sort_key > "a2").toBe(true);
+});

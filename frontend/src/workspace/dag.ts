@@ -401,6 +401,19 @@ export function sortKeyAfter(a: string) {
   return sortKeyBetween(a, "");
 }
 
+export function nextTaskSortKey(
+  tasks: Record<string, WorkspaceTask>,
+  folderId: string,
+) {
+  const last = Object.values(tasks)
+    .filter((t) => t.folder_id === folderId)
+    .reduce((max, t) => {
+      const key = t.sort_key ?? "";
+      return key > max ? key : max;
+    }, "");
+  return sortKeyAfter(last);
+}
+
 /**
  * Returns true if a ready task in `view.next_tasks` belongs to the focused
  * Today view (overdue, due today, or scheduled for today).

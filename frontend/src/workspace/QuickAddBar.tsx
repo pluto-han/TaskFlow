@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState } from "react";
 import { ArrowUp, Calendar, Clock, Hash, Plus, X } from "lucide-react";
-import { sortKeyAfter } from "./dag";
+import { nextTaskSortKey } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { useWorkspace } from "./store";
 import { folderOptions, shortSyntax, workspaceDate } from "./shortSyntax";
@@ -77,9 +77,7 @@ export function QuickAddBar({
       const scheduledDate = !effectiveDue && defaultScheduledDate
         ? defaultScheduledDate
         : "";
-      const last = Object.values(board.tasks)
-        .filter((t) => t.folder_id === folder_id)
-        .reduce((max, t) => (t.sort_key > max ? t.sort_key : max), "");
+      const sort_key = nextTaskSortKey(board.tasks, folder_id);
       if (
         await mutate(
           [
@@ -92,7 +90,7 @@ export function QuickAddBar({
                 ...(scheduledDate ? { scheduled_date: scheduledDate } : {}),
                 ...(estimateMin !== null ? { estimate_min: estimateMin } : {}),
                 folder_id,
-                sort_key: sortKeyAfter(last),
+                sort_key,
               },
             },
           ],

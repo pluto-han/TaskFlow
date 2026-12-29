@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 import { useWorkspace } from "./store";
-import { sortKeyAfter, type WorkspaceFolder } from "./dag";
+import { nextTaskSortKey, sortKeyAfter, type WorkspaceFolder } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
 import { TASK_DRAG_MIME } from "./TaskRow";
@@ -285,7 +285,11 @@ export function Sidebar({
         {
           type: "update_task",
           expected_version: task.version,
-          task: { ...task, folder_id: targetFolderId },
+          task: {
+            ...task,
+            folder_id: targetFolderId,
+            sort_key: nextTaskSortKey(board.tasks, targetFolderId),
+          },
         },
       ],
       `Moved "${task.title}" to ${targetName}`,

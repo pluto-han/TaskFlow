@@ -25,7 +25,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import type { TaskPriority, WorkspaceTask } from "./dag";
+import { nextTaskSortKey, type TaskPriority, type WorkspaceTask } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
@@ -1252,7 +1252,12 @@ function Editor({
               onClick={() => {
                 folderDialog.current?.close();
                 setFolderPicker(false);
-                void update({ folder_id: "" });
+                if (task.folder_id !== "") {
+                  void update({
+                    folder_id: "",
+                    sort_key: nextTaskSortKey(board.tasks, ""),
+                  });
+                }
               }}
             >
               <Folder size={15} />
@@ -1266,7 +1271,12 @@ function Editor({
                 onClick={() => {
                   folderDialog.current?.close();
                   setFolderPicker(false);
-                  void update({ folder_id: f.id });
+                  if (task.folder_id !== f.id) {
+                    void update({
+                      folder_id: f.id,
+                      sort_key: nextTaskSortKey(board.tasks, f.id),
+                    });
+                  }
                 }}
               >
                 <Folder size={15} />
