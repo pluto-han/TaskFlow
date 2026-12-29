@@ -334,10 +334,13 @@ export function WorkspaceShell({
   const detailDualW = width >= 2560 ? 440 : 380;
   const scheduleDualW = ultrawide ? 860 : width >= 2560 ? 440 : 380;
 
+  const showRightReopen = !over && rightCollapsed && Boolean(detail || schedule);
+
   const colsClass = [
     "desk-cols",
     !open && "side-closed",
     (!hasRightSlot || over || showDual) && "pane-closed",
+    showRightReopen && "right-reopen",
     showDual && "dual-right",
     over && "over",
     dragging && "resizing",
@@ -508,7 +511,7 @@ export function WorkspaceShell({
         )}
       </div>
 
-      {!over && rightCollapsed && Boolean(detail || schedule) && (
+      {showRightReopen && (
         <button
           type="button"
           className="icon-btn right-reopen-btn"

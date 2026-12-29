@@ -52,6 +52,10 @@
   padding-left: 46px;
 }
 
+.tf-ws .desk-cols.right-reopen .main-head {
+  padding-right: 54px;
+}
+
 /* 44px / 48px Unified Workspace Launch Bar */
 .tf-ws .launch-bar {
   width: var(--rail-w, 44px);
@@ -219,7 +223,7 @@
 
 .tf-ws .right-reopen-btn {
   position: fixed;
-  top: 8px;
+  top: 10px;
   right: 10px;
   z-index: 6;
 }
