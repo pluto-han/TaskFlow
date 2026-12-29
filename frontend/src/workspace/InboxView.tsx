@@ -58,7 +58,7 @@ export function InboxView({
         <div className="head-left">
           <h1 className="main-title">Inbox</h1>
           <span className="main-count">
-            · {tasks.length} {tasks.length === 1 ? "item" : "items"}
+            {tasks.length} {tasks.length === 1 ? "item" : "items"}
           </span>
         </div>
       </header>
