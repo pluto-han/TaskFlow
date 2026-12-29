@@ -228,6 +228,14 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   fireEvent.keyDown(mdArea2, { key: "Enter", ctrlKey: true });
   expect(screen.queryByLabelText("Description")).toBeNull();
   expect(await screen.findByText("Saved via shortcut")).toBeVisible();
+
+  // Clicking Done also saves edits
+  fireEvent.click(screen.getByLabelText("Edit description"));
+  const mdArea3 = screen.getByLabelText("Description");
+  fireEvent.change(mdArea3, { target: { value: "**Saved via Done**" } });
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.queryByLabelText("Description")).toBeNull();
+  expect(await screen.findByText("Saved via Done")).toBeVisible();
 });
 it("defers on the workspace calendar and only deletes on confirmation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

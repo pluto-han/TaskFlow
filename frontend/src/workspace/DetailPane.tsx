@@ -116,6 +116,7 @@ function Editor({
   const dateDialog = useRef<HTMLDialogElement>(null);
   const depDialog = useRef<HTMLDialogElement>(null);
   const folderDialog = useRef<HTMLDialogElement>(null);
+  const mdArea = useRef<HTMLTextAreaElement>(null);
   const mdCancelled = useRef(false);
 
   useEffect(() => {
@@ -601,6 +602,7 @@ function Editor({
           {editing ? (
             <>
               <textarea
+                ref={mdArea}
                 key={task.description}
                 className="md-edit"
                 aria-label="Description"
@@ -642,7 +644,14 @@ function Editor({
                   type="button"
                   className="text-btn"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setEditing(false)}
+                  onClick={() => {
+                    const next = mdArea.current?.value;
+                    mdCancelled.current = true;
+                    if (next !== undefined && next !== task.description) {
+                      void update({ description: next });
+                    }
+                    setEditing(false);
+                  }}
                 >
                   Done
                 </button>

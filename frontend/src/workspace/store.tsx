@@ -182,7 +182,11 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       } catch (err) {
         patch({
           lastError:
-            err instanceof ApiError ? err : new ApiError("INVALID_RESPONSE"),
+            state.lastError?.code === "UNDO_CONFLICT"
+              ? state.lastError
+              : err instanceof ApiError
+                ? err
+                : new ApiError("INVALID_RESPONSE"),
           syncState: "error",
         });
         return false;
