@@ -393,3 +393,28 @@ func TestInboxAndPinPersistence(t *testing.T) {
 		t.Fatal(inbox, err)
 	}
 }
+
+func TestTaskPrioritySyncAndUndo(t *testing.T) {
+	p, s := database(t)
+	u := user(t, p)
+	op := task("Review")
+	op.Task.Priority = "medium"
+	id := op.Task.ID
+	created := mustApply(t, s, u, op)
+	op.Type, op.ExpectedVersion, op.Task.Priority = "update_task", 1, "high"
+	updated := mustApply(t, s, u, op)
+	_, changes, _, err := s.Changes(t.Context(), u, created.Seq, 10)
+	if err != nil || len(changes) != 1 || changes[0].Effects.Before.Tasks[id].Priority != "medium" || changes[0].Effects.After.Tasks[id].Priority != "high" {
+		t.Fatal(changes, err)
+	}
+	if _, err := s.Undo(t.Context(), u, app.NewID(), updated.Seq); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := s.Snapshot(t.Context(), u)
+	if got := snap.Board.Tasks[id]; err != nil || got.Priority != "medium" || got.Version != 3 {
+		t.Fatal(got, err)
+	}
+	if _, err := p.Exec(t.Context(), "UPDATE workspace_tasks SET priority='urgent' WHERE id=$1", id); err == nil {
+		t.Fatal("database accepted invalid priority")
+	}
+}

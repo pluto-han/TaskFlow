@@ -85,6 +85,20 @@ func TestHTTP(t *testing.T) {
 	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"add_dependency","edge":{"before_id":"%s","after_id":"%s"}}]}`, app.NewID(), taskID, taskID), 400, `"cycle_path"`)
 	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_folder","folder":{"id":"%s","name":"Work","pinned":true}}]}`, app.NewID(), app.NewID()), 200, `"pinned":true`)
 	call("GET", "snapshot", read, "", 200, `"pinned":true`)
+	priorityUpdate := func(value string) string {
+		return fmt.Sprintf(`{"id":"%s","ops":[{"type":"update_task","expected_version":3,"task":{"id":"%s","title":"C","priority":%s}}]}`, app.NewID(), taskID, value)
+	}
+	for _, value := range []string{`"urgent"`, "null", "1"} {
+		call("POST", "mutations", write, priorityUpdate(value), 400, `"code":"INVALID_INPUT"`)
+	}
+	response := call("POST", "mutations", write, priorityUpdate(`"high"`), 200, `"priority":"high"`)
+	if err := json.Unmarshal([]byte(response), &changed); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", "snapshot", read, "", 200, `"priority":"high"`)
+	call("GET", fmt.Sprintf("changes?since=%d", changed.Seq-1), read, "", 200, `"priority":"high"`)
+	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 200, `"priority":""`)
+	call("GET", "snapshot", read, "", 200, `"priority":""`)
 	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
 	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {
 		t.Fatal("token leak")

@@ -851,6 +851,11 @@ export interface components {
             folder_id?: string;
             title?: string;
             description?: string;
+            /**
+             * @description Omit or send an empty string for no priority.
+             * @enum {string}
+             */
+            priority?: "" | "low" | "medium" | "high";
             sort_key?: string;
             status?: string;
             start_date?: string;
@@ -867,7 +872,7 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        WorkspaceTask: WithRequired<components["schemas"]["WorkspaceTaskInput"], "id" | "folder_id" | "title" | "description" | "sort_key" | "status" | "start_date" | "due_from" | "due" | "paused" | "archived" | "number" | "created_at" | "completed_at" | "version">;
+        WorkspaceTask: WithRequired<components["schemas"]["WorkspaceTaskInput"], "id" | "folder_id" | "title" | "description" | "sort_key" | "status" | "start_date" | "due_from" | "due" | "paused" | "archived" | "number" | "created_at" | "completed_at" | "priority" | "version">;
         WorkspaceEdge: {
             /** Format: uuid */
             before_id: string;
@@ -1514,6 +1519,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceBatch"];
                 };
+            };
+            /** @description Invalid mutation, including INVALID_INPUT for invalid task priority */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Error401"];
             /** @description Version, idempotency or undo conflict */

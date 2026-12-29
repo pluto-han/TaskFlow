@@ -249,3 +249,25 @@ func TestInboxMoveAndPinUndo(t *testing.T) {
 		t.Fatal(undo, err)
 	}
 }
+
+func TestTaskPriorityRequestIdentity(t *testing.T) {
+	repo := new(stub)
+	s := app.New(repo)
+	op := task("A")
+	id := app.NewID()
+	seen := map[string]bool{}
+	for _, priority := range []string{"", "low", "medium", "high"} {
+		op.Task.Priority = priority
+		b, err := s.Mutate(t.Context(), "user", id, []w.Operation{op})
+		if err != nil || b.Effects.After.Tasks[op.Task.ID].Priority != priority || seen[string(repo.hash)] {
+			t.Fatalf("priority %q: batch=%+v hash=%x err=%v", priority, b, repo.hash, err)
+		}
+		seen[string(repo.hash)] = true
+	}
+	for _, priority := range []string{"urgent", "HIGH", " low"} {
+		op.Task.Priority = priority
+		if _, err := s.Mutate(t.Context(), "user", id, []w.Operation{op}); !errors.Is(err, w.ErrInvalidPriority) {
+			t.Fatalf("priority %q: %v", priority, err)
+		}
+	}
+}

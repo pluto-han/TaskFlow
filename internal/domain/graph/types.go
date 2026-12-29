@@ -11,6 +11,7 @@ type Task struct {
 	Status, StartDate, DueFrom, Due           string
 	Paused, Archived                          bool
 	Number, CreatedAt, CompletedAt, Version   int64
+	Priority                                  string
 }
 
 func (t Task) Closed() bool { return t.Status == "done" || t.Status == "dropped" }

@@ -64,24 +64,33 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	r.Actor = normalizeActor(r.Actor)
 	// Keep pre-version-check hashes stable and exclude mutable actor names.
-	// Shadow Pinned only for hashing so false retains the legacy JSON bytes.
+	// Omit new zero-valued fields only for hashing to retain the legacy JSON bytes.
 	type hashFolder struct {
 		g.Folder
 		Pinned bool `json:",omitempty"`
 	}
+	type hashTask struct {
+		g.Task
+		Priority string `json:",omitempty"`
+	}
 	type hashOperation struct {
 		Type              string
 		Folder            hashFolder
-		Task              g.Task
+		Task              hashTask
 		Edge              g.Edge
 		Timezone, SortKey string
 		ExpectedVersion   int64 `json:",omitempty"`
 	}
 	var ops []hashOperation
 	for _, op := range r.Ops {
+		switch op.Task.Priority {
+		case "", "low", "medium", "high":
+		default:
+			return w.Batch{}, w.ErrInvalidPriority
+		}
 		ops = append(ops, hashOperation{
 			Type: op.Type, Folder: hashFolder{op.Folder, op.Folder.Pinned},
-			Task: op.Task, Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
+			Task: hashTask{op.Task, op.Task.Priority}, Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
 			ExpectedVersion: op.ExpectedVersion,
 		})
 	}

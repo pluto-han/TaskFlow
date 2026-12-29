@@ -8,6 +8,7 @@ import (
 
 var (
 	ErrInvalid             = errors.New("invalid workspace operation")
+	ErrInvalidPriority     = errors.New("invalid task priority")
 	ErrConflict            = errors.New("workspace entity conflict")
 	ErrIdempotencyConflict = errors.New("mutation ID already used for a different request")
 	ErrUndoConflict        = errors.New("mutation cannot be undone")

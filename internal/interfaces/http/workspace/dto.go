@@ -1,6 +1,8 @@
 package interfaceshttpworkspace
 
 import (
+	"encoding/json"
+
 	"github.com/gin-gonic/gin"
 	g "github.com/pluto-han/taskflow/internal/domain/graph"
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
@@ -37,6 +39,22 @@ type task struct {
 	CreatedAt   int64  `json:"created_at"`
 	CompletedAt int64  `json:"completed_at"`
 	Version     int64  `json:"version"`
+	Priority    string `json:"priority"`
+}
+
+// A missing priority defaults to empty, but an explicit null is not a string.
+type priorityInput string
+
+func (p *priorityInput) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" || json.Unmarshal(data, (*string)(p)) != nil {
+		return w.ErrInvalidPriority
+	}
+	return nil
+}
+
+type taskInput struct {
+	task
+	Priority priorityInput `json:"priority"`
 }
 
 type edge struct {
@@ -45,13 +63,13 @@ type edge struct {
 }
 
 type operation struct {
-	ExpectedVersion int64  `json:"expected_version,omitempty"`
-	Type            string `json:"type"`
-	Folder          folder `json:"folder"`
-	Task            task   `json:"task"`
-	Edge            edge   `json:"edge"`
-	Timezone        string `json:"timezone"`
-	SortKey         string `json:"sort_key"`
+	ExpectedVersion int64     `json:"expected_version,omitempty"`
+	Type            string    `json:"type"`
+	Folder          folder    `json:"folder"`
+	Task            taskInput `json:"task"`
+	Edge            edge      `json:"edge"`
+	Timezone        string    `json:"timezone"`
+	SortKey         string    `json:"sort_key"`
 }
 
 type request struct {
@@ -62,7 +80,9 @@ type request struct {
 func (r request) operations() []w.Operation {
 	ops := make([]w.Operation, len(r.Ops))
 	for i, o := range r.Ops {
-		ops[i] = w.Operation{Type: o.Type, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: g.Task(o.Task), Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
+		t := g.Task(o.Task.task)
+		t.Priority = string(o.Task.Priority)
+		ops[i] = w.Operation{Type: o.Type, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
 	}
 	return ops
 }

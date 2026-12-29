@@ -46,6 +46,8 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.As(err, &cycle):
 		detail = errorDetail{Code: "CYCLE_DETECTED", Message: cycle.Error(), CyclePath: cycle.Path}
+	case errors.Is(err, w.ErrInvalidPriority):
+		detail = errorDetail{Code: "INVALID_INPUT", Message: w.ErrInvalidPriority.Error()}
 	case errors.Is(err, w.ErrInvalid):
 		detail = errorDetail{Code: "INVALID_REQUEST", Message: w.ErrInvalid.Error()}
 	case errors.Is(err, w.ErrUnauthorized):
@@ -121,6 +123,10 @@ func decode(c *gin.Context, v any, optional bool) bool {
 	err := d.Decode(v)
 	if optional && err == io.EOF {
 		return true
+	}
+	if errors.Is(err, w.ErrInvalidPriority) {
+		fail(c, err)
+		return false
 	}
 	if err != nil || d.Decode(new(any)) != io.EOF {
 		fail(c, w.ErrInvalid)
