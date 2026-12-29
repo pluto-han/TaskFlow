@@ -518,7 +518,7 @@ export function DoneView({
 
       <div className="main-scroll">
         <div className="done-page">
-          <Fold open={activityOpen}>
+          {activityOpen && (
             <section className="done-activity" aria-label="Recent activity">
               <div className="done-activity-head">
                 <span>Recent changes</span>
@@ -591,7 +591,7 @@ export function DoneView({
                 </div>
               )}
             </section>
-          </Fold>
+          )}
 
           <section className="rhythm-card" aria-label="Completion rhythm">
             <div className="rhythm-top">

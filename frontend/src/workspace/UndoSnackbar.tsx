@@ -42,11 +42,12 @@ export function UndoSnackbar({
         </span>
         <button
           type="button"
-          onClick={() => {
-            void refreshSnapshot().then(() => {
+          onClick={async () => {
+            const ok = await refreshSnapshot();
+            if (ok) {
               dismissUndo();
               clearError();
-            });
+            }
           }}
         >
           Refresh

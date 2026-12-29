@@ -242,7 +242,7 @@
 }
 
 /* Inline quick-days chip bar & 460px Date/Repeat/History dialogs (C21, C22) */
-.tf-ws dialog.ws-dialog.date-dialog {
+.tf-ws dialog.ws-dialog:is(.date-dialog, .schedule-dialog) {
   width: min(460px, calc(100vw - 32px));
   border: 1px solid var(--border-hairline);
   border-radius: var(--r-xl);

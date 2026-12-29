@@ -125,13 +125,17 @@ function Editor({
         setOpenMenu(null);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpenMenu(null);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpenMenu(null);
+      }
     }
     document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [openMenu]);
 
@@ -627,6 +631,7 @@ function Editor({
                   }
                   if (e.target.value !== task.description)
                     void update({ description: e.target.value });
+                  setEditing(false);
                 }}
               />
               <div className="md-tools">
@@ -636,6 +641,7 @@ function Editor({
                 <button
                   type="button"
                   className="text-btn"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setEditing(false)}
                 >
                   Done
@@ -649,12 +655,14 @@ function Editor({
               tabIndex={0}
               aria-label="Edit description"
               onClick={() => {
+                setOpenMenu(null);
                 mdCancelled.current = false;
                 setEditing(true);
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
+                  setOpenMenu(null);
                   mdCancelled.current = false;
                   setEditing(true);
                 }

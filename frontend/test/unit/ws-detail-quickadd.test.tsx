@@ -193,7 +193,7 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   const area = screen.getByLabelText("Description");
   fireEvent.change(area, { target: { value: "**Approved**" } });
   fireEvent.blur(area);
-  fireEvent.click(screen.getByText("Done"));
+  expect(screen.queryByLabelText("Description")).toBeNull();
   expect((await screen.findByText("Approved")).tagName).toBe("STRONG");
   expect(op().expected_version).toBe(4);
 
