@@ -552,8 +552,8 @@ export function SchedulePanel({
         <div className="sched-shift-banner" role="status">
           <span>
             {shiftPrompt.length === 1
-              ? `Now ends after follow-up "${shiftPrompt[0].task.title}" — move it to ${shiftPrompt[0].nextDate} ${formatMinuteOfDay(shiftPrompt[0].nextStartMin)}?`
-              : `Now ends after ${shiftPrompt.length} follow-up tasks (starting with "${shiftPrompt[0].task.title}") — move them later?`}
+              ? `Now ends after follow-up "${shiftPrompt[0].task.title}" (${shiftPrompt[0].nextDate} ${formatMinuteOfDay(shiftPrompt[0].nextStartMin)})`
+              : `Now ends after ${shiftPrompt.length} follow-up tasks (starting with "${shiftPrompt[0].task.title}")`}
           </span>
           <button
             type="button"
