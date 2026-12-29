@@ -18,6 +18,7 @@ export function QuickAddBar({
 }) {
   const { board, mutate } = useWorkspace();
   const [text, setText] = useState("");
+  const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(new Set<string>());
   const [focused, setFocused] = useState(false);
   const [suggestIdx, setSuggestIdx] = useState(0);
@@ -31,7 +32,8 @@ export function QuickAddBar({
     due,
     folderId: parsed,
   } = shortSyntax(text, folders, workspaceDate(board.timezone), dismissed);
-  const query = /(?<!\S)@("[^"]*|[^"\s]*)$/.exec(text);
+  const prefix = text.slice(0, Math.min(caret, text.length));
+  const query = /(?<!\S)@("[^"]*|[^"\s]*)$/.exec(prefix);
   const suggestions =
     query && !dismissed.has(query.index + ":" + query[0])
       ? folders
@@ -48,14 +50,19 @@ export function QuickAddBar({
 
   function applySuggestion(f: (typeof folders)[number]) {
     if (!query) return;
-    setText(
-      text.slice(0, query.index) +
-        "@" +
-        (/\s/.test(f.path) ? '"' + f.path + '"' : f.path) +
-        " ",
-    );
+    const inserted =
+      "@" + (/\s/.test(f.path) ? '"' + f.path + '"' : f.path) + " ";
+    const after = text.slice(Math.min(caret, text.length));
+    const nextText =
+      text.slice(0, query.index) + inserted + after.replace(/^\s+/, "");
+    const nextCaret = query.index + inserted.length;
+    setText(nextText);
+    setCaret(nextCaret);
     setSuggestIdx(0);
-    input.current?.focus();
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(nextCaret, nextCaret);
+    });
   }
 
   async function submit() {
@@ -198,7 +205,17 @@ export function QuickAddBar({
                 readOnly={saving}
                 onChange={(e) => {
                   setText(e.target.value);
+                  setCaret(e.target.selectionStart ?? e.target.value.length);
                   setSuggestIdx(0);
+                }}
+                onClick={(e) => {
+                  setCaret(e.currentTarget.selectionStart ?? text.length);
+                }}
+                onKeyUp={(e) => {
+                  setCaret(e.currentTarget.selectionStart ?? text.length);
+                }}
+                onSelect={(e) => {
+                  setCaret(e.currentTarget.selectionStart ?? text.length);
                 }}
                 onKeyDown={(e) => {
                   if (suggestions.length > 0) {

@@ -126,3 +126,30 @@ it("offers 5-item folder context menu via right-click or button with Pin to top 
     expect(screen.queryByLabelText("Folder name")).toBeNull(),
   );
 });
+
+it("moves a dragged task into a folder on drop", async () => {
+  mutate.mockClear();
+  setup("/inbox");
+  const shipLink = screen.getByRole("link", { name: /Ship/ });
+  const row = shipLink.closest(".sb-tree-row")!;
+  const dataTransfer = {
+    types: ["application/x-taskflow-task-id"],
+    dropEffect: "none",
+    getData: (mime: string) =>
+      mime === "application/x-taskflow-task-id" ? "inbox1" : "",
+  };
+  fireEvent.dragOver(row, { dataTransfer });
+  expect(row).toHaveClass("drop-target");
+  fireEvent.drop(row, { dataTransfer });
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          type: "update_task",
+          task: expect.objectContaining({ id: "inbox1", folder_id: "f" }),
+        }),
+      ],
+      expect.stringMatching(/Moved/),
+    ),
+  );
+});

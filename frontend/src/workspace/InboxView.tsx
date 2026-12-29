@@ -1,21 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { folderOpenTasks, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
 import { useWorkspace } from "./store";
-import { TaskRow } from "./TaskRow";
+import { TaskRow, useListKeyboardNav } from "./TaskRow";
 
 interface InboxViewProps {
   selectedId?: string;
   onSelect: (id: string) => void;
   quickAdd?: ReactNode;
-}
-
-function isTyping(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
 }
 
 export function InboxView({
@@ -25,7 +17,6 @@ export function InboxView({
 }: InboxViewProps) {
   const { board, view, mutate, unlockedIds } = useWorkspace();
   const [completed, setCompleted] = useState(false);
-  const [cursorId, setCursorId] = useState("");
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: board.timezone || "UTC",
   }).format(new Date());
@@ -52,52 +43,14 @@ export function InboxView({
     );
   }
 
-  const navRef = useRef({ visibleIds, cursorId, board, onSelect, toggleTask });
-  useEffect(() => {
-    navRef.current = { visibleIds, cursorId, board, onSelect, toggleTask };
-  });
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.shiftKey ||
-        isTyping(e.target) ||
-        document.querySelector("dialog[open]")
-      ) {
-        return;
-      }
-      const { visibleIds: ids, cursorId: cur } = navRef.current;
-      if (!ids.length) return;
-      const key = e.key.toLowerCase();
-      if (key === "j" || key === "k") {
-        e.preventDefault();
-        const idx = ids.indexOf(cur);
-        const nextIdx =
-          key === "j"
-            ? idx < 0
-              ? 0
-              : (idx + 1) % ids.length
-            : idx <= 0
-              ? ids.length - 1
-              : idx - 1;
-        setCursorId(ids[nextIdx]);
-      } else if (e.key === "Enter" && cur && ids.includes(cur)) {
-        e.preventDefault();
-        navRef.current.onSelect(cur);
-      } else if (e.key === " " && cur && ids.includes(cur)) {
-        const task = navRef.current.board.tasks[cur];
-        if (!task) return;
-        e.preventDefault();
-        navRef.current.toggleTask(task);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const [cursorId, setCursorId] = useListKeyboardNav(
+    visibleIds,
+    onSelect,
+    (id) => {
+      const task = board.tasks[id];
+      if (task) toggleTask(task);
+    },
+  );
 
   return (
     <>

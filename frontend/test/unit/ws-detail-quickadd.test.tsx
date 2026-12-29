@@ -140,6 +140,16 @@ async function setup() {
     op: () => JSON.parse(fetch.mock.calls.at(-1)![1].body).ops[0],
   };
 }
+it("autocompletes @folder mid-string at caret position", async () => {
+  await setup();
+  const input = screen.getByLabelText("Quick add") as HTMLInputElement;
+  fireEvent.change(input, {
+    target: { value: "Audit @Sh tomorrow 30m", selectionStart: 9 },
+  });
+  fireEvent.click(screen.getByRole("option", { name: "Ship" }));
+  expect(input).toHaveValue("Audit @Ship tomorrow 30m");
+});
+
 it("autocompletes and submits after escaping a due chip", async () => {
   const { op, fetch } = await setup();
   const input = screen.getByLabelText("Quick add");

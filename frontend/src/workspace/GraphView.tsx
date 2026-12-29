@@ -84,7 +84,7 @@ const edgeTypes = {
 function GraphCanvas({
   folderId,
   embedded = false,
-  selectedId = "",
+  selectedId,
   onSelect,
   onViewChange,
   quickAdd,
@@ -93,7 +93,7 @@ function GraphCanvas({
   const flow = useReactFlow();
   const [done, setDone] = useState(false);
   const [sub, setSub] = useState(false);
-  const [selected, select] = useState(selectedId);
+  const [selected, select] = useState(selectedId ?? "");
   const [link, setLink] = useState<string | null>(null);
   const [remove, setRemove] = useState<WorkspaceEdge>();
   const cycle = useRef<HTMLDialogElement>(null);
@@ -193,7 +193,7 @@ function GraphCanvas({
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  const activeSelected = selectedId || selected;
+  const activeSelected = selectedId !== undefined ? selectedId : selected;
   const focus = link !== null ? link : activeSelected;
   const hasFocus = !!focus && ids.has(focus);
   const { up, down } = lineage(links, hasFocus ? focus : "");

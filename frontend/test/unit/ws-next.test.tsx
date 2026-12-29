@@ -269,6 +269,14 @@ it("supports J/K keyboard cursor navigation and Enter selection without DAG nois
   expect(screen.getByText("Alpha").closest(".ws-task")).toHaveClass("focused");
   fireEvent.keyDown(window, { key: "j" });
   expect(screen.getByText("Beta").closest(".ws-task")).toHaveClass("focused");
-  fireEvent.keyDown(window, { key: "Enter" });
+
+  // Enter/Space on a focused button must NOT be hijacked by list navigation
+  const groupBtn = screen.getByRole("button", { name: "Group" });
+  groupBtn.focus();
+  fireEvent.keyDown(groupBtn, { key: "Enter" });
+  expect(select).not.toHaveBeenCalled();
+
+  groupBtn.blur();
+  fireEvent.keyDown(document.body, { key: "Enter" });
   expect(select).toHaveBeenCalledWith("Beta");
 });

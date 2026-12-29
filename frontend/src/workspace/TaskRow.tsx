@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, Clock, CornerDownRight } from "lucide-react";
 import type { TaskSummary, WorkspaceTask } from "./dag";
 import { formatSmartDate } from "./dateFormat";
@@ -6,6 +6,81 @@ import { FolderIcon } from "./folderIcons";
 import { TaskCheck } from "./TaskCheck";
 
 export const TASK_DRAG_MIME = "application/x-taskflow-task-id";
+
+function isInteractiveTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        'button, a, input, textarea, select, [role="button"], [role="menuitem"], [role="tab"], [role="option"]',
+      ),
+    )
+  );
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+export function useListKeyboardNav(
+  visibleIds: string[],
+  onOpen: (id: string) => void,
+  onToggle: (id: string) => void,
+) {
+  const [cursorId, setCursorId] = useState("");
+  const ref = useRef({ visibleIds, cursorId, onOpen, onToggle });
+  useEffect(() => {
+    ref.current = { visibleIds, cursorId, onOpen, onToggle };
+  });
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey ||
+        isTypingTarget(e.target) ||
+        document.querySelector("dialog[open]")
+      ) {
+        return;
+      }
+      const { visibleIds: ids, cursorId: cur } = ref.current;
+      if (!ids.length) return;
+      const key = e.key.toLowerCase();
+      if (key === "j" || key === "k") {
+        e.preventDefault();
+        const idx = ids.indexOf(cur);
+        const nextIdx =
+          key === "j"
+            ? idx < 0
+              ? 0
+              : (idx + 1) % ids.length
+            : idx <= 0
+              ? ids.length - 1
+              : idx - 1;
+        setCursorId(ids[nextIdx]);
+      } else if (e.key === "Enter" && cur && ids.includes(cur)) {
+        if (isInteractiveTarget(e.target)) return;
+        e.preventDefault();
+        ref.current.onOpen(cur);
+      } else if (e.key === " " && cur && ids.includes(cur)) {
+        if (isInteractiveTarget(e.target)) return;
+        e.preventDefault();
+        ref.current.onToggle(cur);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return [cursorId, setCursorId] as const;
+}
 
 export interface TaskRowFolder {
   name: string;

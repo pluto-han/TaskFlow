@@ -10,7 +10,7 @@ import { useWorkspace } from "./store";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
 import { plusDays } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
-import { TaskRow } from "./TaskRow";
+import { TaskRow, useListKeyboardNav } from "./TaskRow";
 
 const chainKey = "taskflow.workspace.chains";
 function readChains() {
@@ -164,7 +164,6 @@ export function NextView({
   const [expanded, setExpanded] = useState(readChains);
   const [folded, setFolded] = useState(new Set<string>());
   const [byFolder, setByFolder] = useState(false);
-  const [cursorId, setCursorId] = useState("");
   const [loading, setLoading] = useState(false);
   const [doneTodayOpen, setDoneTodayOpen] = useState(false);
   const [historyCompletedAt, setHistoryCompletedAt] = useState<
@@ -376,55 +375,14 @@ export function NextView({
   }
 
   const visibleIds = sections.flatMap((s) => (folded.has(s.key) ? [] : s.ids));
-  const navRef = useRef({ visibleIds, cursorId, board, onSelect, complete });
-  useEffect(() => {
-    navRef.current = { visibleIds, cursorId, board, onSelect, complete };
-  });
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const target = e.target;
-      if (
-        e.defaultPrevented ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.shiftKey ||
-        (target instanceof HTMLElement &&
-          (target.isContentEditable ||
-            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) ||
-        document.querySelector("dialog[open]")
-      ) {
-        return;
-      }
-      const { visibleIds: ids, cursorId: cur } = navRef.current;
-      if (!ids.length) return;
-      const key = e.key.toLowerCase();
-      if (key === "j" || key === "k") {
-        e.preventDefault();
-        const idx = ids.indexOf(cur);
-        const nextIdx =
-          key === "j"
-            ? idx < 0
-              ? 0
-              : (idx + 1) % ids.length
-            : idx <= 0
-              ? ids.length - 1
-              : idx - 1;
-        setCursorId(ids[nextIdx]);
-      } else if (e.key === "Enter" && cur && ids.includes(cur)) {
-        e.preventDefault();
-        navRef.current.onSelect(cur);
-      } else if (e.key === " " && cur && ids.includes(cur)) {
-        const task = navRef.current.board.tasks[cur];
-        if (!task) return;
-        e.preventDefault();
-        navRef.current.complete(task);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const [cursorId, setCursorId] = useListKeyboardNav(
+    visibleIds,
+    onSelect,
+    (id) => {
+      const task = board.tasks[id];
+      if (task) complete(task);
+    },
+  );
 
   function renderDoneRow(task: WorkspaceTask) {
     const folder = board.folders[task.folder_id];

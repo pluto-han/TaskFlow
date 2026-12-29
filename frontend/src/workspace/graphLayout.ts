@@ -9,11 +9,21 @@ type Pending = {
 };
 
 let workerInstance: Worker | null = null;
+let workerDisabled = false;
 let nextRequestId = 1;
-const pending = new Map<number, Pending>();
+const pending = new Map<number, Pending & { graph: ElkNode }>();
+
+function getFallbackEngine() {
+  if (!fallbackEngine) {
+    fallbackEngine = import("elkjs/lib/elk.bundled.js").then(
+      ({ default: Bundled }) => new Bundled(),
+    );
+  }
+  return fallbackEngine;
+}
 
 function getWorker(): Worker | null {
-  if (typeof Worker === "undefined") return null;
+  if (workerDisabled || typeof Worker === "undefined") return null;
   if (!workerInstance) {
     try {
       workerInstance = new Worker(
@@ -35,14 +45,19 @@ function getWorker(): Worker | null {
         else if (result) entry.resolve(result);
         else entry.reject(new Error("Empty ELK worker response"));
       };
-      workerInstance.onerror = (err) => {
-        for (const [, entry] of pending) {
-          entry.reject(new Error(err.message || "ELK worker failed"));
-        }
-        pending.clear();
+      workerInstance.onerror = () => {
+        workerDisabled = true;
         workerInstance = null;
+        const entries = [...pending.values()];
+        pending.clear();
+        for (const entry of entries) {
+          getFallbackEngine()
+            .then((eng) => eng.layout(entry.graph))
+            .then(entry.resolve, entry.reject);
+        }
       };
     } catch {
+      workerDisabled = true;
       return null;
     }
   }
@@ -57,16 +72,11 @@ async function runElkLayout(graph: ElkNode): Promise<ElkNode> {
   if (worker) {
     return new Promise<ElkNode>((resolve, reject) => {
       const requestId = nextRequestId++;
-      pending.set(requestId, { resolve, reject });
+      pending.set(requestId, { resolve, reject, graph });
       worker.postMessage({ requestId, graph });
     });
   }
-  if (!fallbackEngine) {
-    fallbackEngine = import("elkjs/lib/elk.bundled.js").then(
-      ({ default: Bundled }) => new Bundled(),
-    );
-  }
-  return (await fallbackEngine).layout(graph);
+  return (await getFallbackEngine()).layout(graph);
 }
 export function lineage(
   edges: Dependency[],
@@ -183,7 +193,7 @@ export async function graphLayout(
   across: boolean,
   room: number,
 ): Promise<Layout> {
-  const height = 68;
+  const height = 76;
   const { beside, layers, band, between } = spacing(across);
   /** Tasks `n` side by side: on phones for them to fit, or two chains of one, as far as titles stay readable. */
   const sized = (n: number): Size => {

@@ -366,7 +366,7 @@
 }
 
 .tf-ws .rail-list .row {
-  --row-h: 56px;
+  --row-h: 52px;
 }
 
 /* Split mode (C05b): 416px list + 1px divider + live DAG canvas */
@@ -708,6 +708,14 @@
     border-color 0.15s var(--ease);
 }
 
+.tf-ws .quick-add-wrap:not(.active) {
+  height: 46px;
+}
+
+.tf-ws .quick-add-wrap:not(.active) .qa-field {
+  border: 0;
+}
+
 .tf-ws .quick-add-wrap.active {
   margin: 8px 16px 6px;
   border-bottom: 0;
@@ -756,7 +764,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 46px;
+  min-height: 45px;
   padding: 0 18px;
 }
 
@@ -1074,11 +1082,11 @@
   width: 100%;
   height: 100%;
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   text-align: left;
   background: var(--bg-canvas);
   border: 1px solid var(--border-strong);

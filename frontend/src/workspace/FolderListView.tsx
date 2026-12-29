@@ -369,7 +369,7 @@ export function FolderHeader({
   );
 }
 
-const height = 56;
+const height = 52;
 
 export function FolderListView({
   folderId,
