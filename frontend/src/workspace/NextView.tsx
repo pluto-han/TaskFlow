@@ -9,6 +9,7 @@ import { dagApi } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
 import {
+  isTodayFocusTask,
   resolveWorkspacePrefs,
   type WorkspaceBoard,
   type WorkspaceTask,
@@ -148,6 +149,7 @@ function Chain({
 }
 
 interface NextProps {
+  mode?: "today" | "next";
   onSelect: (id: string) => void;
   selectedId?: string;
   query?: string;
@@ -155,6 +157,7 @@ interface NextProps {
 }
 
 export function NextView({
+  mode = "next",
   onSelect,
   selectedId = "",
   query = "",
@@ -276,6 +279,9 @@ export function NextView({
   }
 
   const filteredIds = view.next_tasks.filter((id) => {
+    if (mode === "today" && !isTodayFocusTask(board, view, id, today)) {
+      return false;
+    }
     const task = board.tasks[id];
     if (!filter) return true;
     return [task.title, task.description, folderPath(board, task.folder_id)].some(
@@ -310,16 +316,19 @@ export function NextView({
       "No due date": [],
     };
     for (const id of filteredIds) {
+      const task = board.tasks[id];
       const date = view.summary[id].effective_deadline.slice(0, 10);
-      const bucket = !date
-        ? "No due date"
-        : date < today
+      const scheduledToday = task.scheduled_date === today;
+      const bucket =
+        date && date < today
           ? "Overdue"
-          : date === today
+          : date === today || scheduledToday
             ? "Today"
-            : date <= nextWeek
-              ? "Next 7 days"
-              : "Later";
+            : !date
+              ? "No due date"
+              : date <= nextWeek
+                ? "Next 7 days"
+                : "Later";
       buckets[bucket].push(id);
     }
     for (const [label, ids] of Object.entries(buckets)) {
@@ -487,7 +496,7 @@ export function NextView({
     <>
       <header className="main-head">
         <div className="head-left">
-          <h1 className="main-title">Next</h1>
+          <h1 className="main-title">{mode === "today" ? "Today" : "Next"}</h1>
           <div className="crumbs">
             <span>{formatTodayHeader(board.timezone)}</span>
           </div>

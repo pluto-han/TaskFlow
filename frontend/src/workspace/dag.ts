@@ -400,3 +400,32 @@ export function sortKeyBefore(b: string) {
 export function sortKeyAfter(a: string) {
   return sortKeyBetween(a, "");
 }
+
+/**
+ * Returns true if a ready task in `view.next_tasks` belongs to the focused
+ * Today view (overdue, due today, or scheduled for today).
+ */
+export function isTodayFocusTask(
+  board: WorkspaceBoard,
+  view: BoardView,
+  id: string,
+  today: string,
+): boolean {
+  const task = board.tasks[id];
+  if (!task || task.archived || task.status !== "open") return false;
+  const dueDate = view.summary[id]?.effective_deadline?.slice(0, 10) ?? "";
+  if (dueDate && dueDate <= today) return true;
+  return task.scheduled_date === today;
+}
+
+export function countTodayReadyTasks(
+  board: WorkspaceBoard,
+  view: BoardView,
+  today: string,
+): number {
+  let count = 0;
+  for (const id of view.next_tasks) {
+    if (isTodayFocusTask(board, view, id, today)) count++;
+  }
+  return count;
+}

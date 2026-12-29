@@ -280,3 +280,42 @@ it("supports J/K keyboard cursor navigation and Enter selection without DAG nois
   fireEvent.keyDown(document.body, { key: "Enter" });
   expect(select).toHaveBeenCalledWith("Beta");
 });
+
+it("filters to overdue, due-today, and scheduled-today tasks in today mode", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-27T18:00Z"));
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "fetch",
+    fetchMock.mockReset().mockResolvedValueOnce(
+      Response.json({
+        ...empty,
+        tasks: {
+          Late: task("Late", "2026-12-27"),
+          DueToday: task("DueToday", "2026-12-28"),
+          SchedToday: {
+            ...task("SchedToday"),
+            scheduled_date: "2026-12-28",
+            scheduled_start_min: 600,
+            scheduled_duration_min: 60,
+          },
+          Soon: task("Soon", "2026-12-30"),
+          Free: task("Free"),
+        },
+      }),
+    ),
+  );
+  render(
+    <WorkspaceProvider>
+      <NextView mode="today" onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Today" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Late")).toBeVisible();
+  expect(screen.getByText("DueToday")).toBeVisible();
+  expect(screen.getByText("SchedToday")).toBeVisible();
+  expect(screen.queryByText("Soon")).toBeNull();
+  expect(screen.queryByText("Free")).toBeNull();
+});
