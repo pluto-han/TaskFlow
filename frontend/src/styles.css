@@ -197,6 +197,13 @@ body {
   margin-block: 16px;
 }
 
+.public-shell .field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .public-shell .field label {
   font-size: 13px;
   font-weight: 600;
@@ -337,7 +344,9 @@ body {
 }
 
 .public-shell .auth-forgot {
-  margin: 0 0 16px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .public-shell .auth-switch {

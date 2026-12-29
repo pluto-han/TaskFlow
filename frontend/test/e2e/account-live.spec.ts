@@ -102,7 +102,7 @@ test("account UI to PostgreSQL and fake mail: verify, revoke, change and recover
   await expect(recoveryPage).toHaveURL(/\/next$/);
   await openSettingsAccount(recoveryPage);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(
     page.getByRole("heading", { name: "Forgot your password?" }),
   ).toBeVisible();

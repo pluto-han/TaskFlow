@@ -126,7 +126,14 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 )}
               </div>
               <div className="field">
-                <label htmlFor="password">Password</label>
+                <div className="field-head">
+                  <label htmlFor="password">Password</label>
+                  {!register && (
+                    <Link className="auth-forgot" to="/forgot-password">
+                      Forgot password?
+                    </Link>
+                  )}
+                </div>
                 <input
                   id="password"
                   name="password"
@@ -170,11 +177,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     </p>
                   )}
                 </div>
-              )}
-              {!register && (
-                <Link className="auth-forgot" to="/forgot-password">
-                  Forgot your password?
-                </Link>
               )}
               <button
                 className="button primary wide"
