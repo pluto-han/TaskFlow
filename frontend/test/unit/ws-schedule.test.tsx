@@ -290,3 +290,62 @@ it("allows adding, editing, and clearing schedule and estimate from DetailPane",
     task: { id: "t3", estimate_min: null },
   });
 });
+
+it("preserves non-preset duration (e.g. 47m) in DetailPane schedule duration select", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  const customSnap = {
+    ...snapshot,
+    tasks: {
+      ...snapshot.tasks,
+      t3: { ...snapshot.tasks.t3, estimate_min: 47 },
+    },
+  };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(customSnap))
+    .mockImplementation((_url, init) => {
+      const op = JSON.parse(init.body).ops[0];
+      return Promise.resolve(
+        Response.json({
+          seq: fetchMock.mock.calls.length,
+          actor: "You",
+          effects: {
+            before: { folders: {}, tasks: {}, edges: [], next_order: {}, timezone: "" },
+            after: {
+              folders: {},
+              tasks: { [op.task.id]: { ...customSnap.tasks.t3, ...op.task, version: 2 } },
+              edges: [],
+              next_order: {},
+              timezone: "",
+            },
+          },
+        }),
+      );
+    });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(
+    <WorkspaceProvider>
+      <DetailPane taskId="t3" onClose={vi.fn()} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+
+  expect(await screen.findByDisplayValue("Unscheduled task")).toBeVisible();
+  fireEvent.click(screen.getByLabelText("Add property"));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Schedule time/i }));
+  const durSelect = screen.getByLabelText(
+    "Schedule duration",
+  ) as HTMLSelectElement;
+  expect(durSelect.value).toBe("47");
+  expect(durSelect.selectedOptions[0]?.textContent).toBe("47m");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+  // Re-open schedule editor and confirm 47m is still selected
+  fireEvent.click(screen.getByLabelText("Edit schedule"));
+  const reopened = screen.getByLabelText(
+    "Schedule duration",
+  ) as HTMLSelectElement;
+  expect(reopened.value).toBe("47");
+  expect(reopened.selectedOptions[0]?.textContent).toBe("47m");
+});

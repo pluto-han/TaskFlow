@@ -181,11 +181,24 @@ function Editor({
           value={schedDurInput}
           onChange={(e) => setSchedDurInput(Number(e.target.value))}
         >
-          {[15, 30, 45, 60, 90, 120, 180].map((m) => (
-            <option key={m} value={m}>
-              {formatDurationShort(m)}
-            </option>
-          ))}
+          {Array.from(
+            new Set([
+              15,
+              30,
+              45,
+              60,
+              90,
+              120,
+              180,
+              ...(schedDurInput > 0 ? [schedDurInput] : []),
+            ]),
+          )
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                {formatDurationShort(m)}
+              </option>
+            ))}
         </select>
       </label>
       <div className="dip-actions">
