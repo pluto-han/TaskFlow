@@ -519,11 +519,11 @@ export function NextView({
                   aria-expanded={!isFolded}
                   onClick={() => toggleFold(section.key)}
                 >
+                  <span className="chev" aria-hidden="true">
+                    <ChevronDown size={14} />
+                  </span>
                   <span>{section.label}</span>
                   <span className="fold-count">{section.ids.length}</span>
-                  <span className="chev" aria-hidden="true">
-                    <ChevronDown size={15} />
-                  </span>
                 </button>
               </h2>
               <Fold open={!isFolded}>

@@ -38,8 +38,7 @@
 .tf-ws .fold-title .chev {
   display: inline-flex;
   flex-shrink: 0;
-  margin-left: auto;
-  color: var(--outline);
+  color: var(--text-muted);
   transition:
     transform 0.2s,
     color 0.15s;
