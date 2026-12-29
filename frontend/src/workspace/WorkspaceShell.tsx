@@ -10,11 +10,11 @@ import {
   Calendar,
   ChevronsLeft,
   ChevronsRight,
-  CircleCheck,
   Folder,
   ListTodo,
   PanelLeft,
   Settings,
+  Sun,
 } from "lucide-react";
 import { useColumns, useWindowWidth } from "./columns";
 import { useWorkspaceTheme } from "./theme";
@@ -28,10 +28,10 @@ import "../styles/ws-controls.css";
 import { TASK_DRAG_MIME } from "./TaskRow";
 
 const tabs = [
+  ["Today", "/today", Sun],
   ["Next", "/next", ListTodo],
   ["Calendar", "/calendar", Calendar],
   ["Folders", "/folders", Folder],
-  ["Done", "/done", CircleCheck],
   ["Settings", "/workspace/settings", Settings],
 ] as const;
 

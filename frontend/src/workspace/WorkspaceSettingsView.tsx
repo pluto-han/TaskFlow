@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   Bell,
   CalendarDays,
@@ -13,6 +13,7 @@ import {
   Upload,
   UserRound,
 } from "lucide-react";
+import { BrandMark } from "../components/BrandMark";
 import { AgentSettingsView } from "./AgentSettingsView";
 import { resolveWorkspacePrefs, type WorkspacePrefs } from "./dag";
 import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
@@ -48,6 +49,7 @@ const SHORTCUT_GROUPS: Array<{
     title: "Navigation & Panels",
     items: [
       { label: "Open Command Palette", keys: ["⌘", "K"] },
+      { label: "Open History (completed & activity)", keys: ["G", "H"] },
       { label: "Toggle project sidebar", keys: ["["] },
       { label: "Toggle right Schedule / Details panel", keys: ["]"] },
       { label: "Open keyboard shortcuts", keys: ["?"] },
@@ -301,7 +303,14 @@ export function WorkspaceSettingsView({
     <div className="ws-settings-shell">
       <aside className="ws-settings-nav">
         <div className="ws-settings-nav-head">
-          <h1 className="ws-settings-nav-title">Settings</h1>
+          <Link
+            to="/today"
+            className="ws-settings-brand"
+            title="Back to workspace"
+          >
+            <BrandMark size={26} />
+            <h1 className="ws-settings-nav-title">Settings</h1>
+          </Link>
         </div>
         <nav className="ws-settings-nav-list" aria-label="Settings sections">
           {NAV_GROUPS.map((group) => (
