@@ -105,11 +105,9 @@ body {
 }
 
 .public-shell .brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
-  background: var(--btn-pri-bg);
-  color: var(--btn-pri-ink);
   display: grid;
   place-items: center;
   flex: none;
@@ -208,16 +206,26 @@ body {
   color: var(--on-surface);
   font: inherit;
   font-size: 15px;
-  outline: none;
-  transition: border-color 0.15s var(--ease);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
 }
 
-.public-shell .field input:not([type="checkbox"]):focus {
-  border-color: var(--primary);
+.public-shell .field input:not([type="checkbox"]):focus-visible {
+  border-color: var(--accent-primary);
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .public-shell .field input:not([type="checkbox"])[aria-invalid="true"] {
   border-color: var(--error);
+}
+
+.public-shell .field input:not([type="checkbox"])[aria-invalid="true"]:focus-visible {
+  outline: 2px solid var(--error);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--error-container);
 }
 
 .public-shell .field input:not([type="checkbox"]):disabled {
@@ -383,9 +391,9 @@ body {
   *,
   *::before,
   *::after {
-    transition: none !important;
-    animation: none !important;
     scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 0.12s !important;
   }
 }
 

@@ -24,7 +24,7 @@ export function BrandMark({
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : "TaskFlow"}
     >
-      <rect width="64" height="64" rx="15" fill="var(--accent-primary, #1B7A52)" />
+      <rect width="64" height="64" rx="15" fill="var(--brand-mark-bg, #1B7A52)" />
       <path
         d="M19.5 42V39C19.5 35.5 22.3 33 25.8 33H37"
         stroke="#FFFFFF"
@@ -45,7 +45,7 @@ export function BrandMark({
         cx="19.5"
         cy="48.5"
         r="3.6"
-        fill="var(--accent-primary, #1B7A52)"
+        fill="var(--brand-mark-bg, #1B7A52)"
         stroke="#FFFFFF"
         strokeOpacity="0.75"
         strokeWidth="2.8"

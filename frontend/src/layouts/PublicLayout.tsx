@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { GitFork } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
+import { BrandMark } from "../components/BrandMark";
 import { useWorkspaceTheme } from "../workspace/theme";
 
 export function PublicLayout({
@@ -27,7 +27,7 @@ export function PublicLayout({
         <header className="topbar">
           <Link className="brand" to="/next" aria-label="TaskFlow home">
             <span className="brand-mark" aria-hidden="true">
-              <GitFork size={16} />
+              <BrandMark size={28} />
             </span>
             <span>TaskFlow</span>
           </Link>

@@ -9,7 +9,6 @@ import {
   Ellipsis,
   Folder,
   FolderPlus,
-  GitFork,
   PanelLeftClose,
   Pencil,
   Plus,
@@ -19,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
+import { BrandMark } from "../components/BrandMark";
 import { useWorkspace } from "./store";
 import { sortKeyAfter, type WorkspaceFolder } from "./dag";
 
@@ -301,7 +301,7 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
       <div className="sb-head">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
-            <GitFork size={16} />
+            <BrandMark size={28} />
           </span>
           <span>TaskFlow</span>
         </div>

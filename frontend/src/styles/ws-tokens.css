@@ -48,6 +48,8 @@
   --graph-bg: #f9fafb;
   --graph-group-bg: #ffffffc8;
 
+  --brand-mark-bg: #1b7a52;
+
   /* Legacy compatibility aliases (preserved until ui-07 cleanup) */
   --surface: var(--bg-canvas);
   --surface-low: var(--bg-sidebar);
@@ -57,7 +59,7 @@
   --surface-highest: #e4e4e7;
   --on-surface: var(--text-primary);
   --on-surface-variant: var(--text-secondary);
-  --on-surface-faint: var(--text-muted);
+  --on-surface-faint: #636976;
   --outline: var(--border-strong);
   --outline-variant: var(--border-hairline);
   --rail: var(--rail-line);
@@ -177,6 +179,7 @@
   --graph-group-bg: #faf8f3c8;
 
   --surface-highest: #dfd7c8;
+  --on-surface-faint: #6b6257;
   --on-primary: #fdfbf7;
   --press: rgba(31, 27, 22, 0.05);
   --inverse-surface: #1f1b16;
@@ -206,6 +209,7 @@
   --graph-group-bg: #ffffffc8;
 
   --surface-highest: #dce2ec;
+  --on-surface-faint: #5c6578;
   --press: rgba(17, 24, 39, 0.05);
   --inverse-surface: #111827;
   --inverse-on-surface: #f5f7fa;
@@ -235,6 +239,7 @@
   --graph-group-bg: #ffffffc8;
 
   --surface-highest: #e2e2e6;
+  --on-surface-faint: #636976;
   --press: rgba(23, 23, 23, 0.05);
   --inverse-surface: #171717;
   --inverse-on-surface: #ffffff;
@@ -275,7 +280,10 @@
   --graph-bg: #0e0f11;
   --graph-group-bg: #16181ce0;
 
+  --brand-mark-bg: #3fb984;
+
   --surface-highest: #2c2c30;
+  --on-surface-faint: #8d93a1;
   --on-primary: #0d1612;
   --top-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --press: rgba(236, 238, 242, 0.06);
@@ -318,6 +326,7 @@
   --graph-group-bg: #1c1a18e0;
 
   --surface-highest: #302d29;
+  --on-surface-faint: #958e83;
   --on-primary: #161513;
   --press: rgba(239, 233, 222, 0.06);
   --inverse-surface: #efe9de;
@@ -351,6 +360,7 @@
   --graph-group-bg: #11141ce0;
 
   --surface-highest: #232836;
+  --on-surface-faint: #868fa3;
   --on-primary: #070b14;
   --press: rgba(238, 240, 245, 0.06);
   --inverse-surface: #eef0f5;
@@ -381,6 +391,7 @@
   --graph-group-bg: #16181ce0;
 
   --surface-highest: #2c2c30;
+  --on-surface-faint: #8d93a1;
   --on-primary: #141517;
   --press: rgba(236, 238, 242, 0.06);
   --inverse-surface: #eceef2;

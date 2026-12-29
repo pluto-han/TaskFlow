@@ -127,11 +127,9 @@
 }
 
 .tf-ws .brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
-  background: var(--btn-pri-bg);
-  color: var(--btn-pri-ink);
   display: grid;
   place-items: center;
   flex: none;
@@ -161,11 +159,20 @@
   padding: 0 12px;
   height: 36px;
   border-radius: var(--r-field);
+  border: 1px solid transparent;
   background: var(--surface-container);
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--on-surface-variant);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.tf-ws .sb-inner .search:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .tf-ws .sb-inner .search input {
@@ -382,6 +389,14 @@
   border-radius: 8px;
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.tf-ws .sb-new-box:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .tf-ws .sb-new-box input {

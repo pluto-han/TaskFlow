@@ -127,10 +127,16 @@
   .tf-ws *,
   .tf-ws *::before,
   .tf-ws *::after {
-    animation: none !important;
     scroll-behavior: auto !important;
     transition-property: color, background-color, border-color, opacity !important;
     transition-duration: 0.12s !important;
+  }
+
+  .tf-ws dialog,
+  .tf-ws .menu,
+  .tf-ws .snackbar,
+  .tf-ws .node.source {
+    animation: none !important;
   }
 }
 

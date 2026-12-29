@@ -942,16 +942,25 @@
   .tf-ws .menu-item,
   .tf-ws .text-btn,
   .tf-ws .fold-title,
-  .tf-ws .ws-settings-tab {
+  .tf-ws .ws-settings-tab,
+  .tf-ws .seg button {
     min-height: 44px;
   }
   .tf-ws .menu-item {
     font-size: 15px;
   }
   .tf-ws .chip,
+  .tf-ws .quick-days .chip,
   .tf-ws .chain-btn,
-  .tf-ws .set-chip {
+  .tf-ws .set-chip,
+  .tf-ws .d-chips .set-chip {
     min-width: 44px;
     min-height: 44px;
+  }
+  .tf-ws .set-chip-x {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
   }
 }
