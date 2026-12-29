@@ -223,7 +223,11 @@ function Workspace() {
         selectedId={taskId}
         onSelect={select}
         query={query}
-        quickAdd={<QuickAddBar />}
+        quickAdd={
+          <QuickAddBar
+            defaultScheduledDate={pathname === "/today" ? today : ""}
+          />
+        }
       />
     );
   }

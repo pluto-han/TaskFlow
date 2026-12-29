@@ -301,3 +301,48 @@ it("uses Prerequisite/Follow-up labels and prerequisite-not-done status text", a
   expect(screen.queryByRole("button", { name: "Before" })).toBeNull();
   expect(screen.queryByRole("button", { name: "After" })).toBeNull();
 });
+
+it("defaults new tasks created in Today QuickAddBar to today's planned date", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...empty,
+        seq: 0,
+        tasks: {},
+        folders: {},
+      }),
+    )
+    .mockImplementation((_url, init) => {
+      const op = JSON.parse(init.body).ops[0];
+      return Promise.resolve(
+        Response.json({
+          seq: 1,
+          actor: "You",
+          effects: {
+            before: empty,
+            after: { ...empty, tasks: { [op.task.id]: op.task } },
+          },
+        }),
+      );
+    });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <WorkspaceProvider>
+      <QuickAddBar defaultScheduledDate="2026-12-29" />
+    </WorkspaceProvider>,
+  );
+  const input = await screen.findByLabelText("Quick add");
+  fireEvent.change(input, { target: { value: "Buy milk" } });
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetch.mock.calls[1][1].body).ops[0]).toMatchObject({
+    type: "create_task",
+    task: {
+      title: "Buy milk",
+      due: "",
+      scheduled_date: "2026-12-29",
+    },
+  });
+});

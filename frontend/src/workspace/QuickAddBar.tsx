@@ -8,11 +8,13 @@ import { folderOptions, shortSyntax, workspaceDate } from "./shortSyntax";
 export function QuickAddBar({
   folderId = "",
   defaultDue = "",
+  defaultScheduledDate = "",
   narrow = false,
   placeholder = "Add a task… @folder due:tomorrow 30m",
 }: {
   folderId?: string;
   defaultDue?: string;
+  defaultScheduledDate?: string;
   narrow?: boolean;
   placeholder?: string;
 }) {
@@ -72,6 +74,9 @@ export function QuickAddBar({
     try {
       const folder_id = parsed || folderId;
       const effectiveDue = due || defaultDue;
+      const scheduledDate = !effectiveDue && defaultScheduledDate
+        ? defaultScheduledDate
+        : "";
       const last = Object.values(board.tasks)
         .filter((t) => t.folder_id === folder_id)
         .reduce((max, t) => (t.sort_key > max ? t.sort_key : max), "");
@@ -84,6 +89,7 @@ export function QuickAddBar({
                 id: crypto.randomUUID(),
                 title,
                 due: effectiveDue,
+                ...(scheduledDate ? { scheduled_date: scheduledDate } : {}),
                 ...(estimateMin !== null ? { estimate_min: estimateMin } : {}),
                 folder_id,
                 sort_key: sortKeyAfter(last),
