@@ -9,7 +9,6 @@ import {
   Crosshair,
   Ellipsis,
   FolderPlus,
-  ListTodo,
   Palette,
   Pencil,
   Pin,
@@ -22,15 +21,10 @@ import {
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 import { useWorkspace } from "./store";
-import {
-  countTodayReadyTasks,
-  sortKeyAfter,
-  type WorkspaceFolder,
-} from "./dag";
+import { sortKeyAfter, type WorkspaceFolder } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
 import { TASK_DRAG_MIME } from "./TaskRow";
-import { workspaceDate } from "./shortSyntax";
 
 interface SidebarProps {
   onOpenCommandPalette?: () => void;
@@ -115,9 +109,7 @@ export function Sidebar({
     });
   }
 
-  const today = workspaceDate(board.timezone);
-  const todayCount = countTodayReadyTasks(board, view, today);
-  const nextCount = view.next_tasks.length;
+  const readyCount = view.next_tasks.length;
 
   for (const task of Object.values(board.tasks)) {
     if (task.status !== "open" || task.archived) continue;
@@ -144,7 +136,7 @@ export function Sidebar({
       (selectedTaskId && board.tasks[selectedTaskId]?.folder_id) ||
       currentFolderId;
     if (!targetFolderId) {
-      navigate("/next");
+      navigate("/today");
       return;
     }
     const next = new Set(collapsed);
@@ -555,8 +547,8 @@ export function Sidebar({
                 >
                   <Ellipsis size={13} />
                 </button>
-                {todayCount > 0 && (
-                  <span className="count">{todayCount}</span>
+                {readyCount > 0 && (
+                  <span className="count">{readyCount}</span>
                 )}
               </span>
             </NavLink>
@@ -581,17 +573,6 @@ export function Sidebar({
               </div>
             )}
           </div>
-
-          <NavLink
-            className={({ isActive }) =>
-              `sb-item sb-nav-primary${isActive ? " on" : ""}`
-            }
-            to="/next"
-          >
-            <ListTodo size={15} />
-            <span className="sb-name">Next</span>
-            {nextCount > 0 && <span className="count">{nextCount}</span>}
-          </NavLink>
 
           <NavLink
             className={({ isActive }) =>

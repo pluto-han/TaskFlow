@@ -123,7 +123,7 @@ it("opens a mobile drawer over five tabs and closes on Escape", () => {
     within(screen.getByRole("navigation"))
       .getAllByRole("link")
       .map((a) => a.textContent),
-  ).toEqual(["Today", "Next", "Calendar", "Folders", "Settings"]);
+  ).toEqual(["Today", "Calendar", "Folders", "Settings"]);
   fireEvent.click(screen.getByLabelText("Open sidebar"));
   expect(screen.getByRole("dialog")).toHaveTextContent("Tree collapse");
   fireEvent.keyDown(document, { key: "Escape" });

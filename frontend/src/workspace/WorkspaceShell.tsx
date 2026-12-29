@@ -11,7 +11,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Folder,
-  ListTodo,
   PanelLeft,
   Settings,
   Sun,
@@ -29,7 +28,6 @@ import { TASK_DRAG_MIME } from "./TaskRow";
 
 const tabs = [
   ["Today", "/today", Sun],
-  ["Next", "/next", ListTodo],
   ["Calendar", "/calendar", Calendar],
   ["Folders", "/folders", Folder],
   ["Settings", "/workspace/settings", Settings],

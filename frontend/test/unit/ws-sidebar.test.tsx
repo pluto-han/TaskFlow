@@ -84,10 +84,10 @@ function setup(path = "/today") {
   return onOpenCommandPalette;
 }
 
-it("renders Today (with 3-dot History menu), Next, Calendar, pinned folders first, and Settings footer", () => {
+it("renders Today (with 3-dot History menu), Calendar, pinned folders first, and Settings footer", () => {
   const openPalette = setup("/today");
-  expect(screen.getByRole("link", { name: /Today/ })).toHaveTextContent("1");
-  expect(screen.getByRole("link", { name: /Next/ })).toHaveTextContent("2");
+  expect(screen.getByRole("link", { name: /Today/ })).toHaveTextContent("2");
+  expect(screen.queryByRole("link", { name: /^Next/ })).toBeNull();
   expect(screen.getByRole("link", { name: /Calendar/ })).toBeVisible();
   expect(screen.getByRole("link", { name: /Settings/ })).toBeVisible();
   expect(screen.queryByRole("link", { name: /Inbox/ })).toBeNull();

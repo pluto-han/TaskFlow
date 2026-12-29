@@ -219,15 +219,11 @@ function Workspace() {
     }
     return (
       <NextView
-        mode={pathname === "/today" ? "today" : "next"}
+        title="Today"
         selectedId={taskId}
         onSelect={select}
         query={query}
-        quickAdd={
-          <QuickAddBar
-            defaultScheduledDate={pathname === "/today" ? today : ""}
-          />
-        }
+        quickAdd={<QuickAddBar defaultScheduledDate={today} />}
       />
     );
   }

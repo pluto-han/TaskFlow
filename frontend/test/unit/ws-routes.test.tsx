@@ -367,10 +367,10 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
   const paletteInput = screen.getByLabelText("Search commands");
   expect(paletteInput).toHaveFocus();
-  fireEvent.change(paletteInput, { target: { value: "nxt" } });
+  fireEvent.change(paletteInput, { target: { value: "tdy" } });
   fireEvent.keyDown(paletteInput, { key: "Enter" });
   await waitFor(() =>
-    expect(screen.getByLabelText("Current route")).toHaveTextContent("/next"),
+    expect(screen.getByLabelText("Current route")).toHaveTextContent("/today"),
   );
   expect(screen.queryByLabelText("Search commands")).toBeNull();
 
@@ -406,8 +406,8 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   await waitFor(() => expect(undoSpy).toHaveBeenCalledWith(expect.anything(), 2));
 });
 
-it("redirects legacy /inbox route to /next", async () => {
+it("redirects legacy /inbox and /next routes to /today", async () => {
   mount("/inbox");
-  await screen.findByRole("heading", { name: "Next" });
-  expect(screen.getByLabelText("Current route")).toHaveTextContent("/next");
+  await screen.findByRole("heading", { name: "Today" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/today");
 });

@@ -151,6 +151,7 @@ function Chain({
 
 interface NextProps {
   mode?: "today" | "next";
+  title?: string;
   onSelect: (id: string) => void;
   selectedId?: string;
   query?: string;
@@ -159,6 +160,7 @@ interface NextProps {
 
 export function NextView({
   mode = "next",
+  title,
   onSelect,
   selectedId = "",
   query = "",
@@ -506,7 +508,9 @@ export function NextView({
     <>
       <header className="main-head">
         <div className="head-left">
-          <h1 className="main-title">{mode === "today" ? "Today" : "Next"}</h1>
+          <h1 className="main-title">
+            {title ?? (mode === "today" ? "Today" : "Next")}
+          </h1>
           <div className="crumbs">
             <span>{formatTodayHeader(board.timezone)}</span>
           </div>

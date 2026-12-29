@@ -127,8 +127,9 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
         >
           <Route element={<PublicLayout />}>
             <Route path="/" element={<Navigate to="/today" replace />} />
+            <Route path="/next" element={<Navigate to="/today" replace />} />
             <Route path="/done" element={<Navigate to="/history" replace />} />
-            <Route path="/inbox" element={<Navigate to="/next" replace />} />
+            <Route path="/inbox" element={<Navigate to="/today" replace />} />
             <Route path="/login" element={<AuthPage key="login" />} />
             <Route
               path="/register"
@@ -137,7 +138,6 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
           </Route>
           <Route element={<CalmWorkspacePage />}>
             <Route path="/today" element={null} />
-            <Route path="/next" element={null} />
             <Route path="/calendar" element={null} />
             <Route path="/folders" element={null} />
             <Route path="/folders/:folderId" element={null} />
