@@ -1,14 +1,73 @@
 // Adapted from NextTodo (MIT License), Copyright (c) 2026 JunieXD.
-import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
-import workerUrl from "elkjs/lib/elk-worker.min.js?url";
+import type { ElkNode } from "elkjs/lib/elk-api.js";
 
 export type Dependency = [string, string];
-const engine =
-  typeof Worker !== "undefined"
-    ? Promise.resolve(new ELK({ workerUrl }))
-    : import("elkjs/lib/elk.bundled.js").then(
-        ({ default: Bundled }) => new Bundled(),
+
+type Pending = {
+  resolve: (node: ElkNode) => void;
+  reject: (err: Error) => void;
+};
+
+let workerInstance: Worker | null = null;
+let nextRequestId = 1;
+const pending = new Map<number, Pending>();
+
+function getWorker(): Worker | null {
+  if (typeof Worker === "undefined") return null;
+  if (!workerInstance) {
+    try {
+      workerInstance = new Worker(
+        new URL("./graphLayout.worker.ts", import.meta.url),
+        { type: "module" },
       );
+      workerInstance.onmessage = (
+        event: MessageEvent<{
+          requestId: number;
+          result?: ElkNode;
+          error?: string;
+        }>,
+      ) => {
+        const { requestId, result, error } = event.data;
+        const entry = pending.get(requestId);
+        if (!entry) return;
+        pending.delete(requestId);
+        if (error) entry.reject(new Error(error));
+        else if (result) entry.resolve(result);
+        else entry.reject(new Error("Empty ELK worker response"));
+      };
+      workerInstance.onerror = (err) => {
+        for (const [, entry] of pending) {
+          entry.reject(new Error(err.message || "ELK worker failed"));
+        }
+        pending.clear();
+        workerInstance = null;
+      };
+    } catch {
+      return null;
+    }
+  }
+  return workerInstance;
+}
+
+let fallbackEngine: Promise<{ layout: (g: ElkNode) => Promise<ElkNode> }> | null =
+  null;
+
+async function runElkLayout(graph: ElkNode): Promise<ElkNode> {
+  const worker = getWorker();
+  if (worker) {
+    return new Promise<ElkNode>((resolve, reject) => {
+      const requestId = nextRequestId++;
+      pending.set(requestId, { resolve, reject });
+      worker.postMessage({ requestId, graph });
+    });
+  }
+  if (!fallbackEngine) {
+    fallbackEngine = import("elkjs/lib/elk.bundled.js").then(
+      ({ default: Bundled }) => new Bundled(),
+    );
+  }
+  return (await fallbackEngine).layout(graph);
+}
 export function lineage(
   edges: Dependency[],
   id: string,
@@ -124,7 +183,7 @@ export async function graphLayout(
   across: boolean,
   room: number,
 ): Promise<Layout> {
-  const height = 60;
+  const height = 68;
   const { beside, layers, band, between } = spacing(across);
   /** Tasks `n` side by side: on phones for them to fit, or two chains of one, as far as titles stay readable. */
   const sized = (n: number): Size => {
@@ -133,7 +192,7 @@ export async function graphLayout(
         ? (room - 4 * band - 3 * between) / 2
         : (room - 2 * (band + between) - (n - 1) * beside) / n;
     return {
-      width: across ? 184 : Math.floor(Math.max(104, Math.min(146, each))),
+      width: across ? 208 : Math.floor(Math.max(120, Math.min(168, each))),
       height,
     };
   };
@@ -198,7 +257,7 @@ async function layoutChain(
   beside: number,
   layers: number,
 ): Promise<ElkNode> {
-  return (await engine).layout<ElkNode>({
+  return runElkLayout({
     id: "root",
     layoutOptions: {
       "elk.algorithm": "layered",

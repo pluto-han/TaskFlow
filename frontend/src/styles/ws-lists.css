@@ -1073,16 +1073,16 @@
 .tf-ws .node {
   width: 100%;
   height: 100%;
-  border-radius: var(--r-card);
-  padding: 8px 12px;
+  border-radius: 10px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   text-align: left;
-  background: var(--graph-waiting);
-  border: 1px solid var(--outline-variant);
-  color: var(--on-surface);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   cursor: pointer;
   transition:
     opacity 0.2s,
@@ -1090,16 +1090,16 @@
 }
 
 .tf-ws .node.ready {
-  background: var(--graph-ready);
-  color: var(--on-primary-container);
-  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
 }
 
 .tf-ws .node.done,
 .tf-ws .node.dropped {
-  background: var(--graph-done);
-  border-color: transparent;
-  color: var(--on-surface-faint);
+  background: var(--bg-subtle);
+  border-color: var(--border-hairline);
+  color: var(--text-muted);
 }
 
 .tf-ws .node.done .n-title,
@@ -1130,7 +1130,7 @@
 }
 
 .tf-ws .n-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
   display: -webkit-box;
@@ -1141,24 +1141,61 @@
   overflow-wrap: anywhere;
 }
 
-.tf-ws .node.has-meta .n-title {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
 .tf-ws .n-meta {
-  font-size: 12px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   gap: 4px;
-  opacity: 0.85;
+  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.tf-ws .node.ready .n-meta {
-  opacity: 0.78;
+.tf-ws .graph-legend {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-1);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.tf-ws .legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tf-ws .legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.tf-ws .legend-dot.ready {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+.tf-ws .legend-dot.blocked {
+  background: var(--bg-canvas);
+  border-color: var(--border-strong);
+}
+
+.tf-ws .legend-dot.done {
+  background: var(--bg-subtle);
+  border-color: var(--border-hairline);
 }
 
 .tf-ws .node .n-meta:is(.overdue, .today) {

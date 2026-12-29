@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useWindowWidth } from "./columns";
 import type { WorkspaceEdge } from "./dag";
+import { formatSmartDate } from "./dateFormat";
 import { FolderHeader, type FolderProps } from "./FolderListView";
 import {
   edgeKey,
@@ -213,22 +214,18 @@ function GraphCanvas({
     const task = board.tasks[id];
     const summary = view.summary[id];
     const status = summary.status;
-    const dueDate = task.due.slice(0, 10);
     let meta = "";
     let metaTone: "overdue" | "today" | undefined;
     if (status === "paused") {
       meta = "Paused";
     } else if (task.due) {
-      meta = task.due.replace("T", " ");
-      if (task.status === "open") {
-        if (dueDate < today) metaTone = "overdue";
-        else if (dueDate === today) metaTone = "today";
+      const smart = formatSmartDate(task.due, today, {
+        isOpen: task.status === "open",
+      });
+      if (smart) {
+        meta = smart.label;
+        metaTone = smart.tone;
       }
-    } else if (summary.waiting_on > 0) {
-      meta =
-        summary.waiting_on === 1
-          ? "1 prerequisite not done"
-          : `${summary.waiting_on} prerequisites not done`;
     }
 
     const nodeClass = [
@@ -434,6 +431,7 @@ function GraphCanvas({
                 edgeTypes={edgeTypes}
                 nodesDraggable={false}
                 nodesConnectable={false}
+                onlyRenderVisibleElements
                 fitView
                 fitViewOptions={{ padding: 0.16 }}
                 minZoom={0.35}
@@ -463,11 +461,25 @@ function GraphCanvas({
               </ReactFlow>
             )
           )}
+          <div className="graph-legend" aria-label="Graph legend">
+            <span className="legend-item">
+              <span className="legend-dot ready" aria-hidden="true" />
+              Ready
+            </span>
+            <span className="legend-item">
+              <span className="legend-dot blocked" aria-hidden="true" />
+              Blocked
+            </span>
+            <span className="legend-item">
+              <span className="legend-dot done" aria-hidden="true" />
+              Done
+            </span>
+          </div>
         </div>
       </div>
 
       <dialog
-        className="ws-dialog"
+        className="ws-dialog cycle-dialog"
         aria-label="Dependency cycle"
         ref={cycle}
         onCancel={clearError}
