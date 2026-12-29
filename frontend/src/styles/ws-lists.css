@@ -664,15 +664,25 @@
   font-weight: 600;
 }
 
-/* Double-layer capsule Quick Add bar */
+/* Minimal 46px flat Quick-Add bar with focused 16px-inset popover (C12) */
 .tf-ws .quick-add-wrap {
   position: relative;
   flex: none;
-  margin: 4px 28px 10px;
+  margin: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  transition:
+    margin 0.15s var(--ease),
+    border-color 0.15s var(--ease);
+}
+
+.tf-ws .quick-add-wrap.active {
+  margin: 8px 16px 6px;
+  border-bottom: 0;
 }
 
 .tf-ws .quick-add-wrap.narrow {
-  width: calc(100% - 56px);
+  width: calc(100% - 32px);
   max-width: 648px;
   margin-inline: auto;
 }
@@ -680,12 +690,11 @@
 .tf-ws .quick-add {
   position: relative;
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 5px;
-  border-radius: var(--r-capsule);
-  background: var(--group-bg);
-  border: 1px solid var(--outline-variant);
+  align-items: center;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
 
 .tf-ws .qa-field {
@@ -693,21 +702,54 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: var(--r-field);
+  border-radius: 0;
   border: 1px solid transparent;
-  background: var(--surface-container);
+  background: transparent;
   transition:
     border-color 0.15s,
-    box-shadow 0.15s;
+    box-shadow 0.15s,
+    background-color 0.15s,
+    border-radius 0.15s;
 }
 
-.tf-ws .qa-field:focus-within {
+.tf-ws .quick-add-wrap.active .qa-field {
+  border-radius: 10px;
   border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-popover);
+}
+
+.tf-ws .qa-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+}
+
+.tf-ws .quick-add-wrap.active .qa-input-row {
+  padding: 4px 12px 4px 14px;
+}
+
+.tf-ws .qa-plus-ic {
+  color: var(--text-muted);
+  flex: none;
+}
+
+.tf-ws .qa-kbd {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  flex: none;
 }
 
 .tf-ws .qa-input {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -719,19 +761,19 @@
   border: 0;
   background: transparent;
   outline: none;
-  font-size: 15px;
-  line-height: 22px;
-  padding: 9px 14px;
-  color: var(--on-surface);
+  font-size: 13.5px;
+  line-height: 20px;
+  padding: 10px 0;
+  color: var(--text-primary);
 }
 
 .tf-ws .qa-marks {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  padding: 9px 14px;
-  font-size: 15px;
-  line-height: 22px;
+  padding: 10px 0;
+  font-size: 13.5px;
+  line-height: 20px;
   white-space: pre;
   color: transparent;
   pointer-events: none;
@@ -739,7 +781,7 @@
 
 .tf-ws .qa-marks mark {
   color: transparent;
-  background: var(--primary-container);
+  background: var(--accent-soft);
   border-radius: 4px;
   padding: 1px 0;
 }
@@ -748,25 +790,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 10px 0;
+  padding: 8px 14px 0;
 }
 
 .tf-ws .set-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: 26px;
-  border-radius: 8px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-size: 13px;
+  min-height: 24px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  font-size: 12px;
   font-weight: 500;
 }
 
 .tf-ws .set-chip-main {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 0 4px 0 8px;
   max-width: 220px;
 }
@@ -781,9 +823,9 @@
   display: grid;
   place-items: center;
   width: 22px;
-  height: 26px;
+  height: 24px;
   opacity: 0.72;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 6px 6px 0;
 }
 
 .tf-ws .set-chip-x:hover {
@@ -792,17 +834,17 @@
 }
 
 .tf-ws .qa-btn {
-  height: 40px;
-  border-radius: var(--r-btn);
-  padding: 0 12px;
+  height: 30px;
+  border-radius: 7px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--on-surface-variant);
-  background: var(--surface-container);
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
   flex: none;
   transition:
     background-color 0.15s,
@@ -810,7 +852,7 @@
 }
 
 .tf-ws .qa-btn.icon {
-  width: 40px;
+  width: 30px;
   padding: 0;
 }
 
@@ -827,17 +869,21 @@
   position: absolute;
   z-index: 20;
   left: 0;
-  right: 0;
+  width: min(248px, 100%);
   top: calc(100% + 6px);
   padding: 4px;
-  border-radius: 14px;
-  background: var(--surface-high);
-  box-shadow: var(--shadow-3);
-  border: 1px solid var(--outline-variant);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-popover);
+  border: 1px solid var(--border-hairline);
   max-height: 240px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+}
+
+.tf-ws .qa-suggestions .menu-item.active {
+  background: var(--bg-selected);
 }
 
 .tf-ws.phone .quick-add-wrap {
@@ -847,10 +893,9 @@
   right: 12px;
   bottom: calc(var(--tabbar-h) + 10px);
   margin: 0;
-}
-
-.tf-ws.phone .quick-add {
-  box-shadow: var(--shadow-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  box-shadow: var(--shadow-popover);
 }
 
 .tf-ws.phone .qa-suggestions {

@@ -51,9 +51,19 @@ type Token = {
   id: string;
   raw: string;
   start: number;
-  kind: "folder" | "due" | "tag";
+  kind: "folder" | "due" | "tag" | "duration";
   value: string;
 };
+
+function parseDurationMinutes(raw: string): number | null {
+  const m = /^(?:(\d{1,2})h(?:(\d{1,2})m)?|(\d{1,3})m)$/i.exec(raw);
+  if (!m) return null;
+  const hours = m[1] ? Number(m[1]) : 0;
+  const mins = m[2] ? Number(m[2]) : m[3] ? Number(m[3]) : 0;
+  const total = hours * 60 + mins;
+  return total > 0 && total <= 1440 ? total : null;
+}
+
 export function shortSyntax(
   input: string,
   folders: ReturnType<typeof folderOptions>,
@@ -63,13 +73,14 @@ export function shortSyntax(
   // Consume quoted names as one token, including any date-like words inside.
   const matches = [
     ...input.matchAll(
-      /(?<!\S)(?:@"[^"]*"|@[^"\s]+|due:\S*|today|tomorrow(?: (?:1[0-2]|[1-9])(?:am|pm))?|next (?:sun|mon|tue|wed|thu|fri|sat)|in \d{1,4}d|#[\p{L}\p{N}_-]+)(?=\s|$)/giu,
+      /(?<!\S)(?:@"[^"]*"|@[^"\s]+|due:\S*|today|tomorrow(?: (?:1[0-2]|[1-9])(?:am|pm))?|next (?:sun|mon|tue|wed|thu|fri|sat)|in \d{1,4}d|\d{1,2}h(?:\d{1,2}m)?|\d{1,3}m|#[\p{L}\p{N}_-]+)(?=\s|$)/giu,
     ),
   ];
   const explicit = matches.some((m) => /^due:/i.test(m[0]));
   const tokens: Token[] = [];
   let folderId = "",
     due = "",
+    estimateMin: number | null = null,
     title = "",
     cursor = 0;
   for (const match of matches) {
@@ -89,6 +100,12 @@ export function shortSyntax(
       if (folderId || found.length !== 1) continue;
       folderId = found[0].id;
       tokens.push({ id, start, raw, kind: "folder", value: found[0].path });
+    } else if (/^\d/.test(raw)) {
+      if (estimateMin !== null) continue;
+      const mins = parseDurationMinutes(raw);
+      if (mins === null) continue;
+      estimateMin = mins;
+      tokens.push({ id, start, raw, kind: "duration", value: raw.toLowerCase() });
     } else {
       if (due || explicit !== /^due:/i.test(raw)) continue;
       due = dateValue(raw, today);
@@ -99,5 +116,11 @@ export function shortSyntax(
     cursor = start + raw.length;
     if (input[cursor] === " ") cursor++;
   }
-  return { title: (title + input.slice(cursor)).trim(), folderId, due, tokens };
+  return {
+    title: (title + input.slice(cursor)).trim(),
+    folderId,
+    due,
+    estimateMin,
+    tokens,
+  };
 }

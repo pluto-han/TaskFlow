@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState } from "react";
-import { ArrowUp, Calendar, Folder, Hash, X } from "lucide-react";
+import { ArrowUp, Calendar, Clock, Hash, Plus, X } from "lucide-react";
 import { sortKeyAfter } from "./dag";
+import { FolderIcon } from "./folderIcons";
 import { useWorkspace } from "./store";
 import { folderOptions, shortSyntax, workspaceDate } from "./shortSyntax";
 
@@ -8,7 +9,7 @@ export function QuickAddBar({
   folderId = "",
   defaultDue = "",
   narrow = false,
-  placeholder = "Add a task… (try tomorrow or @Folder)",
+  placeholder = "Add a task… @folder due:tomorrow 30m",
 }: {
   folderId?: string;
   defaultDue?: string;
@@ -18,6 +19,8 @@ export function QuickAddBar({
   const { board, mutate } = useWorkspace();
   const [text, setText] = useState("");
   const [dismissed, setDismissed] = useState(new Set<string>());
+  const [focused, setFocused] = useState(false);
+  const [suggestIdx, setSuggestIdx] = useState(0);
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const marks = useRef<HTMLDivElement>(null);
@@ -28,7 +31,6 @@ export function QuickAddBar({
     due,
     folderId: parsed,
   } = shortSyntax(text, folders, workspaceDate(board.timezone), dismissed);
-  const chipTokens = tokens.filter((t) => t.kind !== "folder");
   const query = /(?<!\S)@("[^"]*|[^"\s]*)$/.exec(text);
   const suggestions =
     query && !dismissed.has(query.index + ":" + query[0])
@@ -40,6 +42,21 @@ export function QuickAddBar({
           )
           .slice(0, 6)
       : [];
+  const activeSuggest = suggestions.length
+    ? Math.min(suggestIdx, suggestions.length - 1)
+    : 0;
+
+  function applySuggestion(f: (typeof folders)[number]) {
+    if (!query) return;
+    setText(
+      text.slice(0, query.index) +
+        "@" +
+        (/\s/.test(f.path) ? '"' + f.path + '"' : f.path) +
+        " ",
+    );
+    setSuggestIdx(0);
+    input.current?.focus();
+  }
 
   async function submit() {
     if (!title || saving) return;
@@ -69,6 +86,7 @@ export function QuickAddBar({
       ) {
         setText("");
         setDismissed(new Set());
+        setSuggestIdx(0);
       }
     } finally {
       setSaving(false);
@@ -100,8 +118,18 @@ export function QuickAddBar({
     return parts;
   }
 
+  const expanded = focused || text.length > 0;
+
   return (
-    <div className={`quick-add-wrap${narrow ? " narrow" : ""}`}>
+    <div
+      className={`quick-add-wrap${narrow ? " narrow" : ""}${expanded ? " active" : ""}`}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocused(false);
+        }
+      }}
+    >
       <form
         className="quick-add"
         onSubmit={(e) => {
@@ -110,15 +138,34 @@ export function QuickAddBar({
         }}
       >
         <div className="qa-field">
-          {chipTokens.length > 0 && (
+          {tokens.length > 0 && (
             <div className="set-chips">
-              {chipTokens.map((t) => {
-                const Icon =
-                  t.kind === "due" ? Calendar : Hash;
+              {tokens.map((t) => {
+                const folderMeta =
+                  t.kind === "folder" && parsed
+                    ? board.folders[parsed]
+                    : undefined;
                 return (
                   <span className="set-chip" key={t.id}>
                     <span className="set-chip-main">
-                      <Icon size={13} />
+                      {t.kind === "folder" ? (
+                        <span
+                          style={
+                            folderMeta?.color
+                              ? { color: folderMeta.color }
+                              : undefined
+                          }
+                          aria-hidden="true"
+                        >
+                          <FolderIcon name={folderMeta?.icon} size={12} />
+                        </span>
+                      ) : t.kind === "due" ? (
+                        <Calendar size={12} />
+                      ) : t.kind === "duration" ? (
+                        <Clock size={12} />
+                      ) : (
+                        <Hash size={12} />
+                      )}
                       <span>{t.value}</span>
                     </span>
                     <button
@@ -130,61 +177,104 @@ export function QuickAddBar({
                         input.current?.focus();
                       }}
                     >
-                      <X size={13} />
+                      <X size={12} />
                     </button>
                   </span>
                 );
               })}
             </div>
           )}
-          <div className="qa-input">
-            <div className="qa-marks" ref={marks} aria-hidden="true">
-              {renderMarks()}
+          <div className="qa-input-row">
+            <Plus size={15} className="qa-plus-ic" aria-hidden="true" />
+            <div className="qa-input">
+              <div className="qa-marks" ref={marks} aria-hidden="true">
+                {renderMarks()}
+              </div>
+              <input
+                aria-label="Quick add"
+                placeholder={placeholder}
+                ref={input}
+                value={text}
+                readOnly={saving}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setSuggestIdx(0);
+                }}
+                onKeyDown={(e) => {
+                  if (suggestions.length > 0) {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setSuggestIdx((activeSuggest + 1) % suggestions.length);
+                      return;
+                    }
+                    if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setSuggestIdx(
+                        (activeSuggest - 1 + suggestions.length) %
+                          suggestions.length,
+                      );
+                      return;
+                    }
+                    if (e.key === "Tab" || e.key === "Enter") {
+                      e.preventDefault();
+                      applySuggestion(suggestions[activeSuggest]);
+                      return;
+                    }
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setFocused(false);
+                    input.current?.blur();
+                  }
+                }}
+                onScroll={(e) => {
+                  if (marks.current)
+                    marks.current.scrollLeft = e.currentTarget.scrollLeft;
+                }}
+              />
             </div>
-            <input
-              aria-label="Quick add"
-              placeholder={placeholder}
-              ref={input}
-              value={text}
-              readOnly={saving}
-              onChange={(e) => setText(e.target.value)}
-              onScroll={(e) => {
-                if (marks.current)
-                  marks.current.scrollLeft = e.currentTarget.scrollLeft;
-              }}
-            />
+            {!expanded ? (
+              <kbd className="qa-kbd" aria-hidden="true">
+                N
+              </kbd>
+            ) : (
+              <button
+                type="submit"
+                className="qa-btn icon send"
+                aria-label="Add task"
+                disabled={saving || !title}
+              >
+                <ArrowUp size={16} />
+              </button>
+            )}
           </div>
         </div>
-        <button
-          type="submit"
-          className="qa-btn icon send"
-          aria-label="Add task"
-          disabled={saving || !title}
-        >
-          <ArrowUp size={18} />
-        </button>
       </form>
       {query && suggestions.length > 0 && (
         <div className="qa-suggestions" role="listbox" aria-label="Folders">
-          {suggestions.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className="menu-item"
-              onClick={() => {
-                setText(
-                  text.slice(0, query.index) +
-                    "@" +
-                    (/\s/.test(f.path) ? '"' + f.path + '"' : f.path) +
-                    " ",
-                );
-                input.current?.focus();
-              }}
-            >
-              <Folder size={15} />
-              <span>{f.path}</span>
-            </button>
-          ))}
+          {suggestions.map((f, idx) => {
+            const meta = board.folders[f.id];
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="option"
+                aria-selected={idx === activeSuggest}
+                className={`menu-item${idx === activeSuggest ? " active" : ""}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setSuggestIdx(idx)}
+                onClick={() => applySuggestion(f)}
+              >
+                <span
+                  style={meta?.color ? { color: meta.color } : undefined}
+                  aria-hidden="true"
+                >
+                  <FolderIcon name={meta?.icon} size={14} />
+                </span>
+                <span>{f.path}</span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

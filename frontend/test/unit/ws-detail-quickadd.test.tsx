@@ -53,8 +53,22 @@ it("respects explicit priority and leaves dismissed tokens verbatim", () => {
   expect(result.tokens).toHaveLength(3);
   expect(
     shortSyntax(input, options, today, new Set(result.tokens.map((t) => t.id))),
-  ).toEqual({ title: input, due: "", folderId: "", tokens: [] });
+  ).toEqual({
+    title: input,
+    due: "",
+    folderId: "",
+    estimateMin: null,
+    tokens: [],
+  });
   expect(shortSyntax("Plan due:2026-02-31 today", options, today).due).toBe("");
+  expect(shortSyntax("Review PR 30m", options, today)).toMatchObject({
+    title: "Review PR",
+    estimateMin: 30,
+  });
+  expect(shortSyntax("Deep work 1h30m", options, today)).toMatchObject({
+    title: "Deep work",
+    estimateMin: 90,
+  });
 });
 const task = {
   id: "a",
@@ -130,9 +144,9 @@ it("autocompletes and submits after escaping a due chip", async () => {
   const { op, fetch } = await setup();
   const input = screen.getByLabelText("Quick add");
   fireEvent.change(input, { target: { value: "Write @Sh" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ship" }));
+  fireEvent.click(screen.getByRole("option", { name: "Ship" }));
   expect(input).toHaveValue("Write @Ship ");
-  expect(screen.queryByLabelText("Dismiss @Ship")).toBeNull();
+  expect(screen.getByLabelText("Dismiss @Ship")).toBeVisible();
   fireEvent.change(input, { target: { value: "Write @Ship due:fri #tag" } });
   fireEvent.click(screen.getByLabelText("Dismiss due:fri"));
   expect(input).toHaveValue("Write @Ship due:fri #tag");
