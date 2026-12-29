@@ -16,7 +16,7 @@
 }
 
 .tf-ws .group-title.today {
-  color: var(--warn);
+  color: var(--text-primary);
 }
 
 .tf-ws .group-title.day {
