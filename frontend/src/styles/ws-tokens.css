@@ -47,7 +47,7 @@
   --graph-bg: #f9fafb;
   --graph-group-bg: #ffffffc8;
 
-  --brand-mark-bg: var(--accent-primary);
+  --brand-mark-bg: #1b7a52;
 
   /* Compatibility aliases referenced by workspace stylesheets */
   --surface: var(--bg-canvas);
@@ -167,6 +167,7 @@
   --rail-line: #c6bcac;
   --graph-bg: #f5f1e8;
   --graph-group-bg: #faf8f3c8;
+  --brand-mark-bg: #b84321;
 
   --surface-highest: #dfd7c8;
   --on-surface-faint: #6b6257;
@@ -270,7 +271,7 @@
   --graph-bg: #0e0f11;
   --graph-group-bg: #16181ce0;
 
-  --brand-mark-bg: var(--accent-primary);
+  --brand-mark-bg: #3fb984;
 
   --surface-highest: #2c2c30;
   --on-surface-faint: #8d93a1;
