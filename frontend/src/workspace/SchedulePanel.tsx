@@ -1,0 +1,506 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { AlertTriangle, Lock } from "lucide-react";
+import type { WorkspaceTask } from "./dag";
+import { workspaceDate } from "./shortSyntax";
+import { useWorkspace } from "./store";
+import { TASK_DRAG_MIME } from "./TaskRow";
+import {
+  computeDownstreamShifts,
+  DEFAULT_END_HOUR,
+  DEFAULT_START_HOUR,
+  detectScheduleInversions,
+  formatDurationShort,
+  formatHourLabel,
+  formatMinuteOfDay,
+  isScheduled,
+  layoutDayEvents,
+  PX_PER_HOUR,
+  snapMinutes,
+  type DownstreamShift,
+} from "./timeGrid";
+
+export interface SchedulePanelProps {
+  days: string[];
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  startHour?: number;
+  endHour?: number;
+  showColumnHeaders?: boolean;
+}
+
+function nowMinutesInZone(timezone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone || "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+    const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+    return (h % 24) * 60 + m;
+  } catch {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+}
+
+function formatColHeader(iso: string, today: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+  }).format(dt);
+  return { weekday, day: d, isToday: iso === today };
+}
+
+export function SchedulePanel({
+  days,
+  selectedId = "",
+  onSelect,
+  startHour = DEFAULT_START_HOUR,
+  endHour = DEFAULT_END_HOUR,
+  showColumnHeaders = days.length > 1,
+}: SchedulePanelProps) {
+  const { board, view, mutate } = useWorkspace();
+  const timezone = board.timezone || "UTC";
+  const today = workspaceDate(timezone);
+
+  const [nowMin, setNowMin] = useState(() => nowMinutesInZone(timezone));
+  const [ghost, setGhost] = useState<{
+    day: string;
+    startMin: number;
+    durationMin: number;
+    title: string;
+  } | null>(null);
+  const [resizing, setResizing] = useState<{
+    taskId: string;
+    durationMin: number;
+  } | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [shiftPrompt, setShiftPrompt] = useState<DownstreamShift[] | null>(
+    null,
+  );
+  const hoverTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const id = window.setInterval(
+      () => setNowMin(nowMinutesInZone(timezone)),
+      60_000,
+    );
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(hoverTimer.current);
+    };
+  }, [timezone]);
+
+  const hours = useMemo(
+    () =>
+      Array.from({ length: endHour - startHour }, (_, i) => startHour + i),
+    [startHour, endHour],
+  );
+  const totalHeightPx = hours.length * PX_PER_HOUR;
+
+  const inversions = useMemo(() => detectScheduleInversions(board), [board]);
+
+  const dayEvents = useMemo(() => {
+    const byDay = new Map<string, WorkspaceTask[]>();
+    for (const day of days) byDay.set(day, []);
+    for (const task of Object.values(board.tasks)) {
+      if (task.archived || !isScheduled(task)) continue;
+      const bucket = byDay.get(task.scheduled_date!);
+      if (bucket) bucket.push(task);
+    }
+    return byDay;
+  }, [board.tasks, days]);
+
+  async function commitSchedule(
+    task: WorkspaceTask,
+    date: string,
+    startMin: number,
+    durationMin: number,
+  ) {
+    const clampedDur = Math.max(15, Math.min(1440 - startMin, durationMin));
+    const ok = await mutate(
+      [
+        {
+          type: "update_task",
+          expected_version: task.version,
+          task: {
+            ...task,
+            scheduled_date: date,
+            scheduled_start_min: startMin,
+            scheduled_duration_min: clampedDur,
+          },
+        },
+      ],
+      `Scheduled "${task.title}" at ${formatMinuteOfDay(startMin)}`,
+    );
+    if (ok) {
+      const shifts = computeDownstreamShifts(
+        board,
+        task.id,
+        date,
+        startMin,
+        clampedDur,
+      );
+      if (shifts.length > 0) setShiftPrompt(shifts);
+    }
+  }
+
+  async function applyDownstreamShifts() {
+    if (!shiftPrompt?.length) return;
+    const ops = shiftPrompt.map(({ task, nextDate, nextStartMin }) => ({
+      type: "update_task" as const,
+      expected_version: task.version,
+      task: {
+        ...task,
+        scheduled_date: nextDate,
+        scheduled_start_min: nextStartMin,
+      },
+    }));
+    setShiftPrompt(null);
+    await mutate(ops, "Shifted downstream tasks");
+  }
+
+  function pointerToStartMin(
+    e: { clientY: number; altKey: boolean },
+    colEl: HTMLElement,
+  ) {
+    const rect = colEl.getBoundingClientRect();
+    const y = Math.max(0, e.clientY - rect.top);
+    const rawMin = startHour * 60 + (y / PX_PER_HOUR) * 60;
+    return snapMinutes(rawMin, e.altKey ? 5 : 15);
+  }
+
+  const nowTopPx = ((nowMin - startHour * 60) / 60) * PX_PER_HOUR;
+  const showNowLine = nowTopPx >= 0 && nowTopPx <= totalHeightPx;
+
+  return (
+    <div
+      className={`sched-root${days.length > 1 ? " multi-day" : ""}`}
+      data-days={days.length}
+    >
+      {showColumnHeaders && (
+        <div
+          className="sched-col-heads"
+          style={{ "--cols": days.length } as CSSProperties}
+        >
+          <div className="sched-gutter-head" aria-hidden="true" />
+          {days.map((iso) => {
+            const { weekday, day, isToday } = formatColHeader(iso, today);
+            return (
+              <div
+                key={iso}
+                className={`sched-col-head${isToday ? " today" : ""}`}
+              >
+                <span className="sched-col-dow">{weekday}</span>
+                <span className="sched-col-num">{day}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="sched-scroll">
+        <div
+          className="sched-grid"
+          style={
+            {
+              "--cols": days.length,
+              height: totalHeightPx,
+            } as CSSProperties
+          }
+        >
+          <div className="sched-gutter" aria-hidden="true">
+            {hours.map((h, i) => (
+              <div
+                key={h}
+                className="sched-hour-label"
+                style={{ top: i * PX_PER_HOUR }}
+              >
+                {formatHourLabel(h)}
+              </div>
+            ))}
+          </div>
+
+          {days.map((day) => {
+            const tasks = dayEvents.get(day) ?? [];
+            const rawEvents = tasks.map((t) => ({
+              id: t.id,
+              startMin: t.scheduled_start_min!,
+              durationMin:
+                resizing && resizing.taskId === t.id
+                  ? resizing.durationMin
+                  : t.scheduled_duration_min!,
+            }));
+            if (ghost && ghost.day === day) {
+              rawEvents.push({
+                id: "__ghost__",
+                startMin: ghost.startMin,
+                durationMin: ghost.durationMin,
+              });
+            }
+            const placed = layoutDayEvents(rawEvents, startHour, PX_PER_HOUR);
+
+            return (
+              <div
+                key={day}
+                className={`sched-day-col${day === today ? " is-today" : ""}`}
+                data-day={day}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes(TASK_DRAG_MIME)) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  const startMin = pointerToStartMin(e, e.currentTarget);
+                  if (
+                    !ghost ||
+                    ghost.day !== day ||
+                    ghost.startMin !== startMin
+                  ) {
+                    setGhost({
+                      day,
+                      startMin,
+                      durationMin: 60,
+                      title: "Drop to schedule",
+                    });
+                  }
+                }}
+                onDragLeave={(e) => {
+                  if (
+                    !e.currentTarget.contains(e.relatedTarget as Node | null)
+                  ) {
+                    setGhost(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  const taskId = e.dataTransfer.getData(TASK_DRAG_MIME);
+                  setGhost(null);
+                  if (!taskId) return;
+                  const task = board.tasks[taskId];
+                  if (!task) return;
+                  e.preventDefault();
+                  const startMin = pointerToStartMin(e, e.currentTarget);
+                  const dur =
+                    task.scheduled_duration_min || task.estimate_min || 60;
+                  void commitSchedule(task, day, startMin, dur);
+                }}
+              >
+                {hours.map((h, i) => (
+                  <div
+                    key={h}
+                    className="sched-hour-line"
+                    style={{ top: i * PX_PER_HOUR }}
+                  />
+                ))}
+
+                {day === today && showNowLine && (
+                  <div
+                    className="sched-now-line"
+                    style={{ top: nowTopPx }}
+                    aria-hidden="true"
+                  >
+                    <span className="sched-now-dot" />
+                  </div>
+                )}
+
+                {placed.map((p) => {
+                  const blockStyle: CSSProperties = {
+                    top: p.topPx,
+                    height: p.heightPx,
+                    left: `calc(${p.leftPct}% + 2.5px)`,
+                    width: `calc(${p.widthPct}% - 5px)`,
+                  };
+
+                  if (p.id === "__ghost__") {
+                    return (
+                      <div
+                        key="__ghost__"
+                        className="sched-ghost"
+                        style={blockStyle}
+                        aria-hidden="true"
+                      >
+                        <span>
+                          {formatMinuteOfDay(p.startMin)} –{" "}
+                          {formatMinuteOfDay(p.startMin + p.durationMin)}
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  const task = board.tasks[p.id];
+                  if (!task) return null;
+                  const status = view.summary[p.id]?.status ?? "ready";
+                  const invertedPreds = inversions.get(p.id);
+                  const isShort = p.durationMin <= 45;
+                  const folderColor = board.folders[task.folder_id]?.color;
+
+                  return (
+                    <div
+                      key={p.id}
+                      role="button"
+                      tabIndex={0}
+                      className={[
+                        "sched-block",
+                        status,
+                        isShort && "short",
+                        selectedId === p.id && "selected",
+                        invertedPreds?.length && "inverted",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      style={{
+                        ...blockStyle,
+                        ...(folderColor
+                          ? ({ "--block-accent": folderColor } as CSSProperties)
+                          : {}),
+                      }}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
+                        e.dataTransfer.setData("text/plain", task.title);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onClick={() => onSelect(p.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelect(p.id);
+                        }
+                      }}
+                      onMouseEnter={() => {
+                        window.clearTimeout(hoverTimer.current);
+                        hoverTimer.current = window.setTimeout(
+                          () => setHoveredId(p.id),
+                          250,
+                        );
+                      }}
+                      onMouseLeave={() => {
+                        window.clearTimeout(hoverTimer.current);
+                        setHoveredId((cur) => (cur === p.id ? null : cur));
+                      }}
+                    >
+                      <div className="sched-block-head">
+                        <span className="sched-block-title">{task.title}</span>
+                        {status === "waiting" && (
+                          <Lock
+                            size={11}
+                            className="sched-block-ic"
+                            aria-label="Waiting on prerequisite"
+                          />
+                        )}
+                        {invertedPreds && invertedPreds.length > 0 && (
+                          <AlertTriangle
+                            size={11}
+                            className="sched-block-warn"
+                            aria-label="Scheduled before prerequisite ends"
+                          />
+                        )}
+                      </div>
+                      {!isShort && (
+                        <span className="sched-block-time">
+                          {formatMinuteOfDay(p.startMin)} –{" "}
+                          {formatMinuteOfDay(p.startMin + p.durationMin)}
+                        </span>
+                      )}
+
+                      {hoveredId === p.id && (
+                        <div className="sched-hover-card" role="tooltip">
+                          <strong>{task.title}</strong>
+                          <span>
+                            {formatMinuteOfDay(p.startMin)} –{" "}
+                            {formatMinuteOfDay(p.startMin + p.durationMin)} (
+                            {formatDurationShort(p.durationMin)})
+                          </span>
+                          {invertedPreds && invertedPreds.length > 0 && (
+                            <span className="sched-hover-warn">
+                              Scheduled before prerequisite ends
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div
+                        className="sched-resize-handle"
+                        aria-hidden="true"
+                        onClick={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          const startY = e.clientY;
+                          const origDur = p.durationMin;
+                          const target = e.currentTarget;
+                          target.setPointerCapture(e.pointerId);
+                          let latestDur = origDur;
+
+                          const onMove = (ev: PointerEvent) => {
+                            const deltaMin =
+                              ((ev.clientY - startY) / PX_PER_HOUR) * 60;
+                            const step = ev.altKey ? 5 : 15;
+                            latestDur = Math.max(
+                              15,
+                              Math.min(
+                                1440 - p.startMin,
+                                Math.round((origDur + deltaMin) / step) * step,
+                              ),
+                            );
+                            setResizing({
+                              taskId: p.id,
+                              durationMin: latestDur,
+                            });
+                          };
+                          const onUp = () => {
+                            target.removeEventListener("pointermove", onMove);
+                            target.removeEventListener("pointerup", onUp);
+                            setResizing(null);
+                            if (latestDur !== origDur) {
+                              void commitSchedule(
+                                task,
+                                day,
+                                p.startMin,
+                                latestDur,
+                              );
+                            }
+                          };
+                          target.addEventListener("pointermove", onMove);
+                          target.addEventListener("pointerup", onUp);
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {shiftPrompt && shiftPrompt.length > 0 && (
+        <div className="sched-shift-banner" role="status">
+          <span>Moved past follow-up · Shift downstream?</span>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => void applyDownstreamShifts()}
+          >
+            Shift
+          </button>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => setShiftPrompt(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

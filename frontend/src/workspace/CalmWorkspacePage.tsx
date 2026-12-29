@@ -10,6 +10,7 @@ import { loginTarget } from "../auth/navigation";
 import { AgentSettingsView } from "./AgentSettingsView";
 import { CalendarView } from "./CalendarView";
 import { CommandPalette } from "./CommandPalette";
+import { DailyStatsPopover } from "./DailyStatsPopover";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
 import { FolderListView, type FolderViewMode } from "./FolderListView";
@@ -17,6 +18,8 @@ import { FolderSplitView } from "./FolderSplitView";
 import { InboxView } from "./InboxView";
 import { NextView } from "./NextView";
 import { QuickAddBar } from "./QuickAddBar";
+import { SchedulePanel } from "./SchedulePanel";
+import { plusDays, workspaceDate } from "./shortSyntax";
 import { Sidebar } from "./Sidebar";
 import { useWorkspace, WorkspaceProvider } from "./store";
 import { UndoSnackbar } from "./UndoSnackbar";
@@ -50,7 +53,8 @@ function Workspace() {
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const { undoToast, undo, syncState } = useWorkspace();
+  const { board, undoToast, undo, syncState } = useWorkspace();
+  const today = workspaceDate(board.timezone);
   const syncNotice =
     syncState === "error"
       ? "Sync failed — retrying…"
@@ -231,15 +235,23 @@ function Workspace() {
         ) : undefined
       }
       schedule={
-        showScheduleSlot ? (
-          <div className="schedule-slot-placeholder">
-            <h2 className="schedule-slot-title">Today&apos;s Schedule</h2>
-            <p className="schedule-slot-copy">
-              Timeblocking and Today timeline will appear here. Select a task to
-              inspect its details.
-            </p>
-          </div>
-        ) : undefined
+        showScheduleSlot
+          ? (dayCount) => (
+              <SchedulePanel
+                days={
+                  dayCount === 3
+                    ? [today, plusDays(today, 1), plusDays(today, 2)]
+                    : [today]
+                }
+                selectedId={taskId}
+                onSelect={select}
+                showColumnHeaders={dayCount === 3}
+              />
+            )
+          : undefined
+      }
+      scheduleHeaderActions={
+        showScheduleSlot ? <DailyStatsPopover date={today} /> : undefined
       }
       onCloseDetail={() => select("")}
       syncNotice={syncNotice}

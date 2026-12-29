@@ -24,7 +24,9 @@ import "../styles/ws-lists.css";
 import "../styles/ws-done.css";
 import "../styles/ws-detail.css";
 import "../styles/ws-dates.css";
+import "../styles/ws-schedule.css";
 import "../styles/ws-controls.css";
+import { TASK_DRAG_MIME } from "./TaskRow";
 
 const tabs = [
   ["Next", "/next", ListTodo],
@@ -84,7 +86,8 @@ interface ShellProps {
     | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
   detail?: ReactNode;
   detailKey?: string;
-  schedule?: ReactNode;
+  schedule?: ReactNode | ((days: 1 | 3) => ReactNode);
+  scheduleHeaderActions?: ReactNode;
   onCloseDetail?: () => void;
   snackbar?: ReactNode;
   syncNotice?: string;
@@ -157,6 +160,7 @@ export function WorkspaceShell({
   detail,
   detailKey,
   schedule,
+  scheduleHeaderActions,
   onCloseDetail,
   snackbar,
   syncNotice,
@@ -313,9 +317,12 @@ export function WorkspaceShell({
     );
   }
 
+  const scheduleNode =
+    typeof schedule === "function" ? schedule(ultrawide ? 3 : 1) : schedule;
   const activeMode: RightSlotMode =
-    detail && (!schedule || rightTab === "details") ? "details" : "schedule";
-  const showDual = dualRight && !over && (Boolean(detail) || Boolean(schedule));
+    detail && (!scheduleNode || rightTab === "details") ? "details" : "schedule";
+  const showDual =
+    dualRight && !over && (Boolean(detail) || Boolean(scheduleNode));
   const detailDualW = width >= 2560 ? 440 : 380;
   const scheduleDualW = ultrawide ? 860 : width >= 2560 ? 440 : 380;
 
@@ -376,25 +383,30 @@ export function WorkspaceShell({
             ) : (
               <div aria-hidden="true" />
             )}
-            {schedule && !rightCollapsed ? (
+            {scheduleNode && !rightCollapsed ? (
               <aside
                 aria-label="Today schedule"
                 className="schedule-pane dual-pane"
                 style={{ width: scheduleDualW }}
               >
                 <div className="right-slot-bar">
-                  <span className="schedule-slot-title">Schedule</span>
-                  <button
-                    type="button"
-                    className="icon-btn sm right-collapse-btn"
-                    aria-label="Collapse right panel"
-                    title="Collapse right panel (])"
-                    onClick={() => setRightCollapsedPref(true)}
-                  >
-                    <ChevronsRight size={15} />
-                  </button>
+                  <span className="schedule-slot-title">
+                    {ultrawide ? "3-Day Schedule" : "Schedule"}
+                  </span>
+                  <div className="right-slot-actions">
+                    {scheduleHeaderActions}
+                    <button
+                      type="button"
+                      className="icon-btn sm right-collapse-btn"
+                      aria-label="Collapse right panel"
+                      title="Collapse right panel (])"
+                      onClick={() => setRightCollapsedPref(true)}
+                    >
+                      <ChevronsRight size={15} />
+                    </button>
+                  </div>
                 </div>
-                <div className="pane-inner">{schedule}</div>
+                <div className="pane-inner">{scheduleNode}</div>
               </aside>
             ) : (
               <div aria-hidden="true" />
@@ -405,11 +417,20 @@ export function WorkspaceShell({
             aria-label={
               activeMode === "details" ? "Task details" : "Today schedule"
             }
-            className="detail-pane right-slot"
+            className={`detail-pane right-slot mode-${activeMode}`}
             style={{ width: shown.pane }}
+            onDragEnter={(e) => {
+              if (
+                scheduleNode &&
+                activeMode === "details" &&
+                e.dataTransfer.types.includes(TASK_DRAG_MIME)
+              ) {
+                setRightTab("schedule");
+              }
+            }}
           >
             <div className="col-edge pane-edge ws-edge" {...edge("pane")} />
-            {schedule && (
+            {scheduleNode && (
               <div className="right-slot-bar">
                 <div className="right-slot-seg" role="tablist" aria-label="Right panel mode">
                   <button
@@ -432,19 +453,22 @@ export function WorkspaceShell({
                     Details
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="icon-btn sm right-collapse-btn"
-                  aria-label="Collapse right panel"
-                  title="Collapse right panel (])"
-                  onClick={() => setRightCollapsedPref(true)}
-                >
-                  <ChevronsRight size={15} />
-                </button>
+                <div className="right-slot-actions">
+                  {activeMode === "schedule" && scheduleHeaderActions}
+                  <button
+                    type="button"
+                    className="icon-btn sm right-collapse-btn"
+                    aria-label="Collapse right panel"
+                    title="Collapse right panel (])"
+                    onClick={() => setRightCollapsedPref(true)}
+                  >
+                    <ChevronsRight size={15} />
+                  </button>
+                </div>
               </div>
             )}
             <div className="pane-inner">
-              {activeMode === "details" ? detail : schedule}
+              {activeMode === "details" ? detail : scheduleNode}
             </div>
           </aside>
         ) : (

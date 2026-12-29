@@ -163,6 +163,18 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.tf-ws .right-slot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tf-ws .right-slot.mode-schedule > .pane-inner,
+.tf-ws .schedule-pane > .pane-inner {
+  padding: 0;
+  overflow: hidden;
+}
+
 .tf-ws .right-slot-seg {
   display: inline-flex;
   align-items: center;
