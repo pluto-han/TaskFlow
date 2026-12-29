@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "react";
+import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/ws-tokens.css";
 import "../styles/ws-base.css";
