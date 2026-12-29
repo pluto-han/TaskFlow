@@ -147,17 +147,19 @@
   font-size: 15px;
   font-weight: 400;
   color: var(--on-surface);
-  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
-.tf-ws .field > input:focus,
-.tf-ws .select:focus,
-.tf-ws .ws-input:focus {
+.tf-ws .field > input:focus-visible,
+.tf-ws .select:focus-visible,
+.tf-ws .ws-input:focus-visible,
+.tf-ws .field > textarea:focus-visible,
+.tf-ws .ws-textarea:focus-visible {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
   outline: none;
-}
-
-.tf-ws[data-keys] .select:focus-visible {
-  border-color: var(--primary);
 }
 
 .tf-ws .picker-search {
@@ -170,6 +172,14 @@
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
   color: var(--on-surface-variant);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.tf-ws .picker-search:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .tf-ws .picker-search input {
@@ -195,14 +205,11 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--on-surface);
-  outline: none;
   resize: vertical;
   min-height: 96px;
-}
-
-.tf-ws .field > textarea:focus,
-.tf-ws .ws-textarea:focus {
-  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 /* Workspace tone selector (2×2 neutral-ramp cards) */
@@ -923,14 +930,28 @@
   padding: 16px 16px calc(92px + var(--tabbar-h));
 }
 
-/* Mobile touch-target ergonomics (44px on coarse pointers / mobile) */
+/* Mobile touch-target ergonomics (44px minimum on coarse pointers / mobile) */
 @media (max-width: 767px), (pointer: coarse) {
-  .tf-ws .icon-btn {
+  .tf-ws .icon-btn,
+  .tf-ws .icon-btn.sm {
+    min-width: 44px;
+    min-height: 44px;
     width: 44px;
     height: 44px;
   }
-  .tf-ws .menu-item {
+  .tf-ws .menu-item,
+  .tf-ws .text-btn,
+  .tf-ws .fold-title,
+  .tf-ws .ws-settings-tab {
     min-height: 44px;
+  }
+  .tf-ws .menu-item {
     font-size: 15px;
+  }
+  .tf-ws .chip,
+  .tf-ws .chain-btn,
+  .tf-ws .set-chip {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

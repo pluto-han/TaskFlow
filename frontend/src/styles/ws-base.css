@@ -103,18 +103,14 @@
   color: var(--on-primary-container);
 }
 
-.tf-ws :focus-visible {
-  outline: none;
-}
-
-.tf-ws[data-keys] :is(button, a, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--primary);
+.tf-ws :is(button, a, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 
-.tf-ws :is(input, textarea):focus,
 .tf-ws :is(input, textarea):focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -1px;
 }
 
 /* Native modal dialog scroll containment (modern-web-guidance: dialog) */
@@ -131,8 +127,10 @@
   .tf-ws *,
   .tf-ws *::before,
   .tf-ws *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 0.12s !important;
   }
 }
 
