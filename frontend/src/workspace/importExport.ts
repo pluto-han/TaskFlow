@@ -326,6 +326,9 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
     if (board.tasks[t.id as string]) continue;
     const title = text(t.title).trim();
     if (!title) throw new ImportError("Every task needs a title.");
+    const priority = (["low", "medium", "high"] as const).find(
+      (p) => p === t.priority,
+    );
     ops.push({
       type: "create_task",
       task: {
@@ -337,10 +340,7 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
         status:
           (["open", "done", "dropped"] as const).find((s) => s === t.status) ??
           "open",
-        priority:
-          (["", "low", "medium", "high"] as const).find(
-            (p) => p === t.priority,
-          ) ?? "",
+        ...(priority ? { priority } : {}),
         start_date: isoDate(t.start_date).slice(0, 10),
         due_from: isoDate(t.due_from),
         due: isoDate(t.due),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Link, useInRouterContext } from "react-router";
 import {
   ChevronDown,
   FolderTree,
@@ -151,6 +152,7 @@ export function NextView({
   quickAdd,
 }: NextProps) {
   const { authorize } = useAuth();
+  const inRouter = useInRouterContext();
   const {
     board,
     view,
@@ -511,19 +513,26 @@ export function NextView({
                   No tasks yet. Load a sample dependency graph to see how Next
                   surfaces what is ready to act on now.
                 </p>
-                <button
-                  type="button"
-                  className="filled-btn"
-                  disabled={loading}
-                  onClick={async () => {
-                    setLoading(true);
-                    await loadExamplePlan();
-                    setLoading(false);
-                  }}
-                >
-                  <Sparkles size={16} />
-                  Load &quot;Ship v1.0&quot; example plan
-                </button>
+                <div className="first-plan-actions">
+                  <button
+                    type="button"
+                    className="filled-btn"
+                    disabled={loading}
+                    onClick={async () => {
+                      setLoading(true);
+                      await loadExamplePlan();
+                      setLoading(false);
+                    }}
+                  >
+                    <Sparkles size={16} />
+                    Load &quot;Ship v1.0&quot; example plan
+                  </button>
+                  {inRouter && (
+                    <Link to="/workspace/settings" className="tonal-btn">
+                      Import JSON / Todoist
+                    </Link>
+                  )}
+                </div>
               </div>
             ) : (
               <p className="empty">

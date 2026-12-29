@@ -31,7 +31,8 @@ export function UndoButton({
 export function UndoSnackbar({
   suppressCycle = false,
 }: { suppressCycle?: boolean } = {}) {
-  const { undoToast, dismissUndo, lastError, clearError } = useWorkspace();
+  const { undoToast, dismissUndo, lastError, clearError, refreshSnapshot } =
+    useWorkspace();
   if (lastError?.code === "UNDO_CONFLICT")
     return (
       <div role="alert" className="snackbar">
@@ -39,6 +40,17 @@ export function UndoSnackbar({
           Cannot undo this change because the workspace has changed. Check the
           latest tasks.
         </span>
+        <button
+          type="button"
+          onClick={() => {
+            void refreshSnapshot().then(() => {
+              dismissUndo();
+              clearError();
+            });
+          }}
+        >
+          Refresh
+        </button>
         <button
           type="button"
           aria-label="Dismiss conflict"

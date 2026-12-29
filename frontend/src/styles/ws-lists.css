@@ -1315,3 +1315,10 @@
   color: var(--on-surface-variant);
   max-width: 46ch;
 }
+
+.tf-ws .first-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

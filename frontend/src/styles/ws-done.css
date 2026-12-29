@@ -2,7 +2,14 @@
 
 .tf-ws.desk .done-page {
   width: 100%;
-  padding-bottom: 40px;
+  padding: 12px 0 40px;
+}
+
+/* Done Logbook (C07): no strikethrough on completed task titles for crisp review readability */
+.tf-ws .done-page .task.done .task-title,
+.tf-ws .done-page .task.done .task-title:hover {
+  text-decoration: none;
+  color: var(--text-primary);
 }
 
 .tf-ws .done-tool-btn {

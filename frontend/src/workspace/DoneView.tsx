@@ -18,6 +18,7 @@ import {
 import { dagApi, type Batch } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import { Fold, RowFold } from "./Fold";
+import { FolderIcon } from "./folderIcons";
 import {
   bucketTimeline,
   buildMatrixWeeks,
@@ -405,7 +406,19 @@ export function DoneView({
               <span className="task-meta">
                 {showFolder && (
                   <span className="m-path">
-                    <Folder size={12} aria-hidden="true" />
+                    <span
+                      style={
+                        board.folders[task.folder_id]?.color
+                          ? { color: board.folders[task.folder_id].color }
+                          : undefined
+                      }
+                      aria-hidden="true"
+                    >
+                      <FolderIcon
+                        name={board.folders[task.folder_id]?.icon}
+                        size={12}
+                      />
+                    </span>
                     <span>{item.folderPath}</span>
                   </span>
                 )}
