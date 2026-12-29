@@ -1053,6 +1053,12 @@
   pointer-events: none;
 }
 
+.tf-ws .graph-wrap .react-flow {
+  color-scheme: inherit;
+  --xy-background-color: transparent;
+  background-color: transparent;
+}
+
 .tf-ws .graph-wrap .react-flow__viewport-portal {
   pointer-events: none;
   z-index: -1;
