@@ -299,6 +299,18 @@ it("filters to overdue, due-today, and scheduled-today tasks in today mode", asy
             scheduled_start_min: 600,
             scheduled_duration_min: 60,
           },
+          DateOnlyToday: {
+            ...task("DateOnlyToday"),
+            scheduled_date: "2026-12-28",
+            scheduled_start_min: null,
+            scheduled_duration_min: null,
+          },
+          DateOnlyFuture: {
+            ...task("DateOnlyFuture"),
+            scheduled_date: "2026-12-30",
+            scheduled_start_min: null,
+            scheduled_duration_min: null,
+          },
           Soon: task("Soon", "2026-12-30"),
           Free: task("Free"),
         },
@@ -316,6 +328,8 @@ it("filters to overdue, due-today, and scheduled-today tasks in today mode", asy
   expect(screen.getByText("Late")).toBeVisible();
   expect(screen.getByText("DueToday")).toBeVisible();
   expect(screen.getByText("SchedToday")).toBeVisible();
+  expect(screen.getByText("DateOnlyToday")).toBeVisible();
+  expect(screen.queryByText("DateOnlyFuture")).toBeNull();
   expect(screen.queryByText("Soon")).toBeNull();
   expect(screen.queryByText("Free")).toBeNull();
 });

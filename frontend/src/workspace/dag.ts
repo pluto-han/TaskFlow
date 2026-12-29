@@ -415,7 +415,7 @@ export function isTodayFocusTask(
   if (!task || task.archived || task.status !== "open") return false;
   const dueDate = view.summary[id]?.effective_deadline?.slice(0, 10) ?? "";
   if (dueDate && dueDate <= today) return true;
-  return task.scheduled_date === today;
+  return Boolean(task.scheduled_date) && task.scheduled_date! <= today;
 }
 
 export function countTodayReadyTasks(

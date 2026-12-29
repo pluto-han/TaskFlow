@@ -20,6 +20,7 @@ import { TaskRow, useListKeyboardNav } from "./TaskRow";
 import {
   formatDurationClock,
   formatMinuteOfDay,
+  hasPlannedDate,
   isScheduled,
 } from "./timeGrid";
 
@@ -318,11 +319,12 @@ export function NextView({
     for (const id of filteredIds) {
       const task = board.tasks[id];
       const date = view.summary[id].effective_deadline.slice(0, 10);
-      const scheduledToday = task.scheduled_date === today;
+      const plannedForToday =
+        Boolean(task.scheduled_date) && task.scheduled_date! <= today;
       const bucket =
         date && date < today
           ? "Overdue"
-          : date === today || scheduledToday
+          : date === today || plannedForToday
             ? "Today"
             : !date
               ? "No due date"
@@ -447,6 +449,14 @@ export function NextView({
           weekday: "short",
         }).format(dt);
       }
+    } else if (hasPlannedDate(task) && task.scheduled_date !== today) {
+      const [sy, sm, sd] = task.scheduled_date!.split("-").map(Number);
+      const dt = new Date(Date.UTC(sy, sm - 1, sd));
+      scheduledTime = new Intl.DateTimeFormat("en-US", {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+      }).format(dt);
     }
     const estimateLabel = task.estimate_min
       ? formatDurationClock(task.estimate_min)

@@ -181,6 +181,10 @@ export function layoutDayEvents(
   return placed;
 }
 
+export function hasPlannedDate(task: WorkspaceTask): boolean {
+  return Boolean(task.scheduled_date);
+}
+
 export function isScheduled(task: WorkspaceTask): boolean {
   return (
     Boolean(task.scheduled_date) &&
