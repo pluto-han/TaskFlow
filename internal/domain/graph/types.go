@@ -2,7 +2,7 @@ package domaingraph
 
 type Folder struct {
 	ID, ParentID, Name, Color, Icon, Description, SortMode, SortKey string
-	Archived, HiddenFromNext                                        bool
+	Archived, HiddenFromNext, Pinned                                bool
 	Version                                                         int64
 }
 

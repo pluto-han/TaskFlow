@@ -17,6 +17,7 @@ type folder struct {
 	SortKey        string `json:"sort_key"`
 	Archived       bool   `json:"archived"`
 	HiddenFromNext bool   `json:"hidden_from_next"`
+	Pinned         bool   `json:"pinned"`
 	Version        int64  `json:"version"`
 }
 

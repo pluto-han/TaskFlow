@@ -20,6 +20,172 @@
     }
   ],
   "paths": {
+    "/v1/snapshot": {
+      "get": {
+        "operationId": "workspaceSnapshot",
+        "responses": {
+          "200": {
+            "description": "Workspace snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSnapshot"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          }
+        }
+      }
+    },
+    "/v1/changes": {
+      "get": {
+        "operationId": "workspaceChanges",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceChanges"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "410": {
+            "description": "A fresh snapshot is required"
+          }
+        }
+      }
+    },
+    "/v1/mutations": {
+      "post": {
+        "operationId": "workspaceMutate",
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceMutation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Workspace batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBatch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "409": {
+            "description": "Version, idempotency or undo conflict"
+          }
+        }
+      }
+    },
+    "/v1/undo/{seq}": {
+      "post": {
+        "operationId": "workspaceUndo",
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBatch"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "409": {
+            "description": "Version, idempotency or undo conflict"
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "operationId": "register",
@@ -3213,6 +3379,425 @@
       }
     },
     "schemas": {
+      "WorkspaceFolderInput": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parent_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sort_mode": {
+            "type": "string"
+          },
+          "sort_key": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "hidden_from_next": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Pin this folder in the project tree. Defaults to false."
+          }
+        }
+      },
+      "WorkspaceFolder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkspaceFolderInput"
+          }
+        ],
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "color",
+          "icon",
+          "description",
+          "sort_mode",
+          "sort_key",
+          "archived",
+          "hidden_from_next",
+          "version",
+          "pinned"
+        ]
+      },
+      "WorkspaceTaskInput": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "folder_id": {
+            "type": "string",
+            "description": "Folder UUID or an empty string for Inbox. Omission on write also selects Inbox."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sort_key": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "due_from": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completed_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "WorkspaceTask": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkspaceTaskInput"
+          }
+        ],
+        "required": [
+          "id",
+          "folder_id",
+          "title",
+          "description",
+          "sort_key",
+          "status",
+          "start_date",
+          "due_from",
+          "due",
+          "paused",
+          "archived",
+          "number",
+          "created_at",
+          "completed_at",
+          "version"
+        ]
+      },
+      "WorkspaceEdge": {
+        "type": "object",
+        "required": [
+          "before_id",
+          "after_id"
+        ],
+        "properties": {
+          "before_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "after_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "WorkspaceBoard": {
+        "type": "object",
+        "required": [
+          "folders",
+          "tasks",
+          "edges",
+          "next_order",
+          "timezone"
+        ],
+        "properties": {
+          "folders": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkspaceFolder"
+            }
+          },
+          "tasks": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkspaceTask"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceEdge"
+            }
+          },
+          "next_order": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkspaceSnapshot": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkspaceBoard"
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "next_tasks",
+              "summary"
+            ],
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "next_tasks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "summary": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "effective_deadline",
+                    "not_started",
+                    "waiting_on",
+                    "unlocks",
+                    "steps"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "effective_deadline": {
+                      "type": "string"
+                    },
+                    "not_started": {
+                      "type": "boolean"
+                    },
+                    "waiting_on": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "unlocks": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "steps": {
+                      "type": "object",
+                      "required": [
+                        "step",
+                        "total"
+                      ],
+                      "properties": {
+                        "step": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "WorkspaceBatch": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor",
+          "seq",
+          "created_at",
+          "undo_of_seq",
+          "effects"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "undo_of_seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "effects": {
+            "type": "object",
+            "required": [
+              "before",
+              "after"
+            ],
+            "properties": {
+              "before": {
+                "$ref": "#/components/schemas/WorkspaceBoard"
+              },
+              "after": {
+                "$ref": "#/components/schemas/WorkspaceBoard"
+              }
+            }
+          }
+        }
+      },
+      "WorkspaceChanges": {
+        "type": "object",
+        "required": [
+          "seq",
+          "latest_seq",
+          "has_more",
+          "batches"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latest_seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceBatch"
+            }
+          }
+        }
+      },
+      "WorkspaceMutation": {
+        "type": "object",
+        "required": [
+          "id",
+          "ops"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "create_folder",
+                    "update_folder",
+                    "delete_folder",
+                    "create_task",
+                    "update_task",
+                    "delete_task",
+                    "add_dependency",
+                    "remove_dependency",
+                    "set_next_order",
+                    "set_timezone"
+                  ]
+                },
+                "expected_version": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "folder": {
+                  "$ref": "#/components/schemas/WorkspaceFolderInput"
+                },
+                "task": {
+                  "$ref": "#/components/schemas/WorkspaceTaskInput"
+                },
+                "edge": {
+                  "$ref": "#/components/schemas/WorkspaceEdge"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "sort_key": {
+                  "type": "string"
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      },
       "ErrorDetail": {
         "type": "object",
         "properties": {

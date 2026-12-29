@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/v1/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaceSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaceChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mutations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workspaceMutate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/undo/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workspaceUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/register": {
         parameters: {
             query?: never;
@@ -762,6 +826,127 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        WorkspaceFolderInput: {
+            /** Format: uuid */
+            id: string;
+            parent_id?: string;
+            name?: string;
+            color?: string;
+            icon?: string;
+            description?: string;
+            sort_mode?: string;
+            sort_key?: string;
+            archived?: boolean;
+            hidden_from_next?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** @description Pin this folder in the project tree. Defaults to false. */
+            pinned?: boolean;
+        };
+        WorkspaceFolder: WithRequired<components["schemas"]["WorkspaceFolderInput"], "id" | "parent_id" | "name" | "color" | "icon" | "description" | "sort_mode" | "sort_key" | "archived" | "hidden_from_next" | "version" | "pinned">;
+        WorkspaceTaskInput: {
+            /** Format: uuid */
+            id: string;
+            /** @description Folder UUID or an empty string for Inbox. Omission on write also selects Inbox. */
+            folder_id?: string;
+            title?: string;
+            description?: string;
+            sort_key?: string;
+            status?: string;
+            start_date?: string;
+            due_from?: string;
+            due?: string;
+            paused?: boolean;
+            archived?: boolean;
+            /** Format: int64 */
+            number?: number;
+            /** Format: int64 */
+            created_at?: number;
+            /** Format: int64 */
+            completed_at?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        WorkspaceTask: WithRequired<components["schemas"]["WorkspaceTaskInput"], "id" | "folder_id" | "title" | "description" | "sort_key" | "status" | "start_date" | "due_from" | "due" | "paused" | "archived" | "number" | "created_at" | "completed_at" | "version">;
+        WorkspaceEdge: {
+            /** Format: uuid */
+            before_id: string;
+            /** Format: uuid */
+            after_id: string;
+        };
+        WorkspaceBoard: {
+            folders: {
+                [key: string]: components["schemas"]["WorkspaceFolder"];
+            };
+            tasks: {
+                [key: string]: components["schemas"]["WorkspaceTask"];
+            };
+            edges: components["schemas"]["WorkspaceEdge"][];
+            next_order: {
+                [key: string]: string;
+            };
+            timezone: string;
+        };
+        WorkspaceSnapshot: components["schemas"]["WorkspaceBoard"] & {
+            /** Format: int64 */
+            seq: number;
+            next_tasks: string[];
+            summary: {
+                [key: string]: {
+                    status: string;
+                    effective_deadline: string;
+                    not_started: boolean;
+                    /** Format: int64 */
+                    waiting_on: number;
+                    /** Format: int64 */
+                    unlocks: number;
+                    steps: {
+                        /** Format: int64 */
+                        step: number;
+                        /** Format: int64 */
+                        total: number;
+                    };
+                };
+            };
+        };
+        WorkspaceBatch: {
+            /** Format: uuid */
+            id: string;
+            actor: string;
+            /** Format: int64 */
+            seq: number;
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            undo_of_seq: number;
+            effects: {
+                before: components["schemas"]["WorkspaceBoard"];
+                after: components["schemas"]["WorkspaceBoard"];
+            };
+        };
+        WorkspaceChanges: {
+            /** Format: int64 */
+            seq: number;
+            /** Format: int64 */
+            latest_seq: number;
+            has_more: boolean;
+            batches: components["schemas"]["WorkspaceBatch"][];
+        };
+        WorkspaceMutation: {
+            /** Format: uuid */
+            id: string;
+            ops: {
+                /** @enum {string} */
+                type: "create_folder" | "update_folder" | "delete_folder" | "create_task" | "update_task" | "delete_task" | "add_dependency" | "remove_dependency" | "set_next_order" | "set_timezone";
+                /** Format: int64 */
+                expected_version?: number;
+                folder?: components["schemas"]["WorkspaceFolderInput"];
+                task?: components["schemas"]["WorkspaceTaskInput"];
+                edge?: components["schemas"]["WorkspaceEdge"];
+                timezone?: string;
+                sort_key?: string;
+            }[];
+        };
         ErrorDetail: {
             /** @enum {string} */
             code: "AUTH_BUSY" | "EMAIL_ALREADY_EXISTS" | "FORBIDDEN" | "READ_ONLY_TOKEN" | "INTERNAL_ERROR" | "INVALID_INVITEE" | "INVALID_PROJECT" | "INVALID_QUERY" | "INVALID_REQUEST" | "INVALID_TASK" | "INVALID_USER" | "INVITATION_INVALID" | "LOGIN_RATE_LIMITED" | "METHOD_NOT_ALLOWED" | "NOT_READY" | "OWNER_REQUIRED" | "PROJECT_NOT_EMPTY" | "PROJECT_NOT_FOUND" | "REGISTRATION_BUSY" | "REQUEST_TIMEOUT" | "REQUEST_TOO_LARGE" | "ROUTE_NOT_FOUND" | "TASK_CONFLICT" | "TASK_NOT_FOUND" | "TOOL_NOT_FOUND" | "UNAUTHORIZED" | "HTTPS_REQUIRED" | "ORIGIN_NOT_ALLOWED" | "RATE_LIMITED" | "PLAN_DAY_CHANGED" | "INVALID_RECURRENCE" | "RECURRENCE_NOT_FOUND" | "RECURRENCE_CONFLICT" | "INVALID_DISCORD_BINDING" | "INVALID_DISCORD_INTERACTION" | "INVALID_DISCORD_SIGNATURE" | "DISCORD_BINDING_CONFLICT" | "DISCORD_CODE_RATE_LIMITED" | "DISCORD_DISABLED" | "AMBIGUOUS_CREDENTIALS" | "CSRF_INVALID" | "INVALID_PASSWORD_CHANGE" | "CURRENT_PASSWORD_INCORRECT" | "SESSION_NOT_FOUND" | "CREDENTIALS_CHANGED" | "EMAIL_DISABLED" | "EMAIL_RATE_LIMITED" | "EMAIL_TOKEN_INVALID" | "INVALID_RESET_EMAIL" | "INVALID_RESET_PASSWORD" | "RESET_TOKEN_INVALID";
@@ -1256,6 +1441,127 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    workspaceSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSnapshot"];
+                };
+            };
+            401: components["responses"]["Error401"];
+        };
+    };
+    workspaceChanges: {
+        parameters: {
+            query?: {
+                since?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceChanges"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            /** @description A fresh snapshot is required */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaceMutate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceMutation"];
+            };
+        };
+        responses: {
+            /** @description Workspace batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceBatch"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            /** @description Version, idempotency or undo conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaceUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Workspace batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceBatch"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            /** @description Version, idempotency or undo conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -3103,3 +3409,6 @@ export interface operations {
         };
     };
 }
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};

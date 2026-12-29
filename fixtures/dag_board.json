@@ -18,5 +18,19 @@
   "next":["A"],
   "deadline":"2026-12-29T00:00",
   "steps":{"step":1,"total":3},
-  "unlocks":2
+  "unlocks":2,
+  "inbox": {
+    "board": {
+      "folders":{"F":{"id":"F","pinned":true}},
+      "tasks":{
+        "A":{"id":"A","folderID":"","sortKey":"a9"},
+        "B":{"id":"B","folderID":"F","sortKey":"a0","due":"2026-12-30"},
+        "C":{"id":"C","folderID":"F","sortKey":"a1","due":"2026-12-30"}
+      },
+      "edges":[{"beforeID":"A","afterID":"B"}]
+    },
+    "next":["A","C"],
+    "afterDone":["B","C"],
+    "deadline":"2026-12-30T24:00"
+  }
 }

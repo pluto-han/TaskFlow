@@ -22,7 +22,7 @@ var readOptions = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.Re
 
 func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
 	b := g.Board{Folders: map[string]g.Folder{}, Tasks: map[string]g.Task{}, NextOrder: map[string]string{}}
-	rows, err := tx.Query(ctx, `SELECT id::text,coalesce(parent_id::text,''),name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,version FROM folders WHERE owner_id=$1`, user)
+	rows, err := tx.Query(ctx, `SELECT id::text,coalesce(parent_id::text,''),name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,pinned,version FROM folders WHERE owner_id=$1`, user)
 	if err != nil {
 		return b, err
 	}
@@ -237,12 +237,12 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 	batch := new(pgx.Batch)
 	// Move surviving rows out of deleted subtrees before any cascades run.
 	for _, f := range a.Folders {
-		batch.Queue(`INSERT INTO folders AS f(owner_id,id,parent_id,name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,version)
- VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		batch.Queue(`INSERT INTO folders AS f(owner_id,id,parent_id,name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,pinned,version)
+ VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
  ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,name=excluded.name,color=excluded.color,icon=excluded.icon,
  description=excluded.description,sort_mode=excluded.sort_mode,sort_key=excluded.sort_key,archived=excluded.archived,
- hidden_from_next=excluded.hidden_from_next,version=excluded.version WHERE f.owner_id=excluded.owner_id`,
-			user, f.ID, f.ParentID, f.Name, f.Color, f.Icon, f.Description, f.SortMode, f.SortKey, f.Archived, f.HiddenFromNext, f.Version)
+ hidden_from_next=excluded.hidden_from_next,pinned=excluded.pinned,version=excluded.version WHERE f.owner_id=excluded.owner_id`,
+			user, f.ID, f.ParentID, f.Name, f.Color, f.Icon, f.Description, f.SortMode, f.SortKey, f.Archived, f.HiddenFromNext, f.Pinned, f.Version)
 	}
 	for _, t := range a.Tasks {
 		batch.Queue(`INSERT INTO workspace_tasks AS t(owner_id,id,folder_id,title,description,sort_key,status,start_date,due_from,due,paused,archived,number,created_at,completed_at,version)

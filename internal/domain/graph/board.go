@@ -30,6 +30,7 @@ func (b Board) folderOrder() map[string]folderInfo {
 	for id, f := range b.Folders {
 		children[f.ParentID] = append(children[f.ParentID], id)
 	}
+	// Reserve the zero value for Inbox (""): visible, active and ranked before all folders.
 	info := map[string]folderInfo{}
 	var visit func(string)
 	visit = func(parent string) {

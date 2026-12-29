@@ -358,3 +358,38 @@ func TestMutationAttribution(t *testing.T) {
 		t.Fatal(history, err)
 	}
 }
+
+func TestInboxAndPinPersistence(t *testing.T) {
+	p, s := database(t)
+	u, ctx := user(t, p), t.Context()
+	a, f := task("A"), folder("F")
+	created := mustApply(t, s, u, a, f)
+	check := func(folderID string, pinned bool, version int64) {
+		t.Helper()
+		snap, err := s.Snapshot(ctx, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, project := snap.Board.Tasks[a.Task.ID], snap.Board.Folders[f.Folder.ID]
+		if got.FolderID != folderID || project.Pinned != pinned || got.Version != version || project.Version != version {
+			t.Fatal(got, project)
+		}
+	}
+	check("", false, 1)
+	a.Type, a.Task.FolderID = "update_task", f.Folder.ID
+	f.Type, f.Folder.Pinned = "update_folder", true
+	moved := mustApply(t, s, u, a, f)
+	check(f.Folder.ID, true, 2)
+	_, changes, _, err := s.Changes(ctx, u, created.Seq, 10)
+	if err != nil || len(changes) != 1 || !changes[0].Effects.After.Folders[f.Folder.ID].Pinned || changes[0].Effects.After.Tasks[a.Task.ID].FolderID != f.Folder.ID {
+		t.Fatal(changes, err)
+	}
+	if _, err = s.Undo(ctx, u, app.NewID(), moved.Seq); err != nil {
+		t.Fatal(err)
+	}
+	check("", false, 3)
+	var inbox bool
+	if err = p.QueryRow(ctx, "SELECT folder_id IS NULL FROM workspace_tasks WHERE id=$1", a.Task.ID).Scan(&inbox); err != nil || !inbox {
+		t.Fatal(inbox, err)
+	}
+}

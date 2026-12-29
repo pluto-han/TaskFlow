@@ -98,3 +98,28 @@ func TestOrdering(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxFixture(t *testing.T) {
+	var fixtureData struct {
+		Inbox struct {
+			Board           g.Board
+			Next, AfterDone []string
+			Deadline        string
+		}
+	}
+	fixture(t, "dag_board", &fixtureData)
+	f := fixtureData.Inbox
+	b := f.Board
+	v, err := b.Now(time.Time{})
+	if err != nil || !slices.Equal(v.NextTasks, f.Next) || !slices.Equal(b.FolderOpenTasks(""), []string{"A"}) ||
+		v.Summary["A"].Unlocks != 1 || v.Summary["A"].EffectiveDeadline != f.Deadline || v.Summary["B"].Status != "waiting" {
+		t.Fatal(v, err)
+	}
+	a := b.Tasks["A"]
+	a.Status = "done"
+	b.Tasks["A"] = a
+	v, err = b.Now(time.Time{})
+	if err != nil || !slices.Equal(v.NextTasks, f.AfterDone) || v.Summary["B"].Status != "ready" {
+		t.Fatal(v, err)
+	}
+}

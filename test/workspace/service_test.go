@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -203,5 +204,48 @@ func TestCompletedAtTransitions(t *testing.T) {
 	applyEffects(eff)
 	if got := board.Tasks[directID].CompletedAt; got != 600 {
 		t.Fatalf("expected completed_at=600 when created as done, got %d", got)
+	}
+}
+
+func TestFolderPinRequestIdentity(t *testing.T) {
+	repo := new(stub)
+	s := app.New(repo)
+	const id = "00000000-0000-4000-8000-000000000001"
+	op := w.Operation{Type: "create_folder", Folder: g.Folder{ID: id, Name: "Work"}}
+	if _, err := s.Mutate(t.Context(), "user", id, []w.Operation{op}); err != nil {
+		t.Fatal(err)
+	}
+	// Retries after migration must match the pre-pinning request hash.
+	const legacy = "07a32caa07926570a14007a188bbbcc8a22f948df2a12699ae05fc40eb47d040"
+	if fmt.Sprintf("%x", repo.hash) != legacy {
+		t.Fatalf("request hash changed: %x", repo.hash)
+	}
+	op.Folder.Pinned = true
+	if _, err := s.Mutate(t.Context(), "user", id, []w.Operation{op}); err != nil || fmt.Sprintf("%x", repo.hash) == legacy {
+		t.Fatal("pin must affect request identity", err)
+	}
+}
+
+func TestInboxMoveAndPinUndo(t *testing.T) {
+	a, f := task("A"), folder("F")
+	alloc := func() (int64, error) { return 1, nil }
+	initial, err := w.Plan(g.Board{Tasks: map[string]g.Task{}, Folders: map[string]g.Folder{}}, []w.Operation{a, f}, nil, 1, alloc)
+	if err != nil || initial.After.Tasks[a.Task.ID].FolderID != "" {
+		t.Fatal(initial, err)
+	}
+	a.Type, a.ExpectedVersion, a.Task.FolderID = "update_task", 1, app.NewID()
+	if _, err = w.Plan(initial.After, []w.Operation{a}, nil, 2, alloc); !errors.Is(err, w.ErrInvalid) {
+		t.Fatal("accepted missing folder", err)
+	}
+	a.Task.FolderID = f.Folder.ID
+	f.Type, f.ExpectedVersion, f.Folder.Pinned = "update_folder", 1, true
+	moved, err := w.Plan(initial.After, []w.Operation{a, f}, nil, 2, alloc)
+	if err != nil || !moved.After.Folders[f.Folder.ID].Pinned || moved.After.Tasks[a.Task.ID].FolderID != f.Folder.ID {
+		t.Fatal(moved, err)
+	}
+	undo, err := w.Plan(moved.After, nil, &moved, 3, alloc)
+	got, project := undo.After.Tasks[a.Task.ID], undo.After.Folders[f.Folder.ID]
+	if err != nil || got.Version != 3 || got.FolderID != "" || project.Version != 3 || project.Pinned {
+		t.Fatal(undo, err)
 	}
 }

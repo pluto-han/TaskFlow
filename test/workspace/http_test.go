@@ -59,7 +59,7 @@ func TestHTTP(t *testing.T) {
 	id, taskID := app.NewID(), app.NewID()
 	body := fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_task","task":{"id":"%s","title":"A"}}]}`, id, taskID)
 	first := call("POST", "mutations", write, body, 200, taskID)
-	if !strings.Contains(first, `"actor":"writer"`) {
+	if !strings.Contains(first, `"actor":"writer"`) || !strings.Contains(first, `"folder_id":""`) {
 		t.Fatal(first)
 	}
 	if first != call("POST", "mutations", write, body, 200, taskID) {
@@ -83,6 +83,8 @@ func TestHTTP(t *testing.T) {
 		t.Fatal(history)
 	}
 	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"add_dependency","edge":{"before_id":"%s","after_id":"%s"}}]}`, app.NewID(), taskID, taskID), 400, `"cycle_path"`)
+	call("POST", "mutations", write, fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_folder","folder":{"id":"%s","name":"Work","pinned":true}}]}`, app.NewID(), app.NewID()), 200, `"pinned":true`)
+	call("GET", "snapshot", read, "", 200, `"pinned":true`)
 	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
 	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {
 		t.Fatal("token leak")

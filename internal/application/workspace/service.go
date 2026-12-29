@@ -64,13 +64,26 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	r.Actor = normalizeActor(r.Actor)
 	// Keep pre-version-check hashes stable and exclude mutable actor names.
+	// Shadow Pinned only for hashing so false retains the legacy JSON bytes.
+	type hashFolder struct {
+		g.Folder
+		Pinned bool `json:",omitempty"`
+	}
 	type hashOperation struct {
-		*w.Operation
-		ExpectedVersion int64 `json:",omitempty"`
+		Type              string
+		Folder            hashFolder
+		Task              g.Task
+		Edge              g.Edge
+		Timezone, SortKey string
+		ExpectedVersion   int64 `json:",omitempty"`
 	}
 	var ops []hashOperation
-	for i := range r.Ops {
-		ops = append(ops, hashOperation{&r.Ops[i], r.Ops[i].ExpectedVersion})
+	for _, op := range r.Ops {
+		ops = append(ops, hashOperation{
+			Type: op.Type, Folder: hashFolder{op.Folder, op.Folder.Pinned},
+			Task: op.Task, Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
+			ExpectedVersion: op.ExpectedVersion,
+		})
 	}
 	raw, err := json.Marshal(struct {
 		ID        string

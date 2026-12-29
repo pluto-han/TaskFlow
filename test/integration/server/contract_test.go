@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
+	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
 	"github.com/pluto-han/taskflow/internal/httpapi"
 	interfaceshttpaccount "github.com/pluto-han/taskflow/internal/interfaces/http/account"
 	interfaceshttpintegration "github.com/pluto-han/taskflow/internal/interfaces/http/integration"
@@ -71,8 +72,8 @@ func readContract(t *testing.T) (document, map[string]any) {
 	}
 	return d, tree
 }
-func testRouter() *gin.Engine {
-	return interfaceshttprouter.New(interfaceshttprouter.Dependencies{Users: applicationaccount.New(nil, nil), Ping: func(context.Context) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
+func testRouter(workspace *applicationworkspace.Service) *gin.Engine {
+	return interfaceshttprouter.New(interfaceshttprouter.Dependencies{Workspace: workspace, Users: applicationaccount.New(nil, nil), Ping: func(context.Context) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
 }
 
 func TestContractRoutesAndReferences(t *testing.T) {
@@ -83,9 +84,17 @@ func TestContractRoutesAndReferences(t *testing.T) {
 	}
 	routes := map[string]bool{}
 	ids := map[string]bool{}
-	for _, r := range testRouter().Routes() {
+	for _, r := range testRouter(nil).Routes() {
 		path := strings.NewReplacer(":id", "{id}", ":userID", "{userID}", ":invitationID", "{invitationID}").Replace(r.Path)
 		routes[strings.ToLower(r.Method)+" "+path] = true
+	}
+	// Optional workspace registration also mounts agent and token endpoints.
+	// Include the four sync routes in the contract alongside every core route.
+	for _, r := range testRouter(applicationworkspace.New(nil)).Routes() {
+		switch r.Path {
+		case "/v1/snapshot", "/v1/changes", "/v1/mutations", "/v1/undo/:seq":
+			routes[strings.ToLower(r.Method)+" "+strings.Replace(r.Path, ":seq", "{seq}", 1)] = true
+		}
 	}
 	for path, methods := range d.Paths {
 		for method, op := range methods {
@@ -279,7 +288,7 @@ func TestContractErrorCodes(t *testing.T) {
 
 func TestRouterErrorAndHealthContracts(t *testing.T) {
 	d, _ := readContract(t)
-	r := testRouter()
+	r := testRouter(applicationworkspace.New(nil))
 	for path, methods := range d.Paths {
 		for method, op := range methods {
 			url := strings.ReplaceAll(path, "{id}", "00000000-0000-4000-8000-000000000001")
