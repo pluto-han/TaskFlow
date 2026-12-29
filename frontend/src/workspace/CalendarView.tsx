@@ -13,7 +13,7 @@ import { TaskCheck } from "./TaskCheck";
 import { TaskRow } from "./TaskRow";
 import { formatDurationClock, isScheduled } from "./timeGrid";
 
-type CalendarMode = "month" | "week" | "year";
+type CalendarMode = "week" | "month" | "year";
 
 const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -153,7 +153,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const today = workspaceDate(timezone);
   const [todayY, todayM] = parseIso(today);
 
-  const [mode, setMode] = useState<CalendarMode>("month");
+  const [mode, setMode] = useState<CalendarMode>("week");
   const [selectedDate, setSelectedDate] = useState(today);
   const [cursor, setCursor] = useState<{ year: number; month: number }>({
     year: todayY,
@@ -369,7 +369,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
     [board.tasks],
   );
   const workweekDays = currentWeek.slice(0, 5);
-  const modeIndex = mode === "month" ? 0 : mode === "week" ? 1 : 2;
+  const modeIndex = mode === "week" ? 0 : mode === "month" ? 1 : 2;
 
   return (
     <>
@@ -386,8 +386,8 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
           >
             {(
               [
-                ["month", "Month"],
                 ["week", "Week"],
+                ["month", "Month"],
                 ["year", "Year"],
               ] as const
             ).map(([m, label]) => (

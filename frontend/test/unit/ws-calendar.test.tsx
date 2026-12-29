@@ -103,6 +103,7 @@ function setup() {
 
 it("renders month view with today disc, overdue/upcoming dots, heat tint, and day selection", async () => {
   const { select } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Month" }));
   expect(
     await screen.findByRole("heading", { name: "December 2026" }),
   ).toBeVisible();
@@ -125,6 +126,7 @@ it("renders month view with today disc, overdue/upcoming dots, heat tint, and da
 
 it("creates a task on the selected day via QuickAddBar", async () => {
   const { fetch } = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Month" }));
   await screen.findByRole("heading", { name: "December 2026" });
   fireEvent.click(screen.getByRole("button", { name: "Monday, Dec 28" }));
 
@@ -160,14 +162,16 @@ it("creates a task on the selected day via QuickAddBar", async () => {
   });
 });
 
-it("switches between Month, Week, and Year modes and navigates periods", async () => {
+it("defaults to Week and switches between Week, Month, and Year modes", async () => {
   setup();
-  await screen.findByRole("heading", { name: "December 2026" });
-
-  fireEvent.click(screen.getByRole("button", { name: "Week" }));
-  expect(screen.getByRole("heading", { name: /Dec 21 – Dec 25, 2026/ })).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: /Dec 21 – Dec 25, 2026/ }),
+  ).toBeVisible();
   expect(screen.getByLabelText("Unscheduled backlog")).toBeVisible();
   expect(screen.getByText("Release build")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Month" }));
+  expect(screen.getByRole("heading", { name: "December 2026" })).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
   expect(screen.getByRole("heading", { name: "2026" })).toBeVisible();
@@ -202,6 +206,7 @@ it("prefers completed_at over due date for completion heat tint", async () => {
       <CalendarView onSelect={vi.fn()} />
     </WorkspaceProvider>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Month" }));
   await screen.findByRole("heading", { name: "December 2026" });
   const dec26 = screen.getByRole("button", { name: "Saturday, Dec 26" });
   const dec28 = screen.getByRole("button", { name: "Monday, Dec 28" });
