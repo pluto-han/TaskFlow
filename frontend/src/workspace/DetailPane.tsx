@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   Calendar,
   CalendarArrowRight,
-  Clock,
   Ellipsis,
   Flag,
   Folder,
@@ -730,17 +729,8 @@ function Editor({
                       className="menu-item"
                       onClick={() => openDatePicker("due")}
                     >
-                      <Clock size={15} />
+                      <Timer size={15} />
                       {task.due ? "Change due date" : "Due date"}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="menu-item"
-                      onClick={() => openDatePicker("start")}
-                    >
-                      <Hourglass size={15} />
-                      {task.start_date ? "Change start date" : "Start date"}
                     </button>
                     <button
                       type="button"
@@ -763,20 +753,17 @@ function Editor({
                         setOpenMenu("schedule");
                       }}
                     >
-                      <Clock size={15} />
+                      <Calendar size={15} />
                       {isScheduled(task) ? "Change schedule" : "Schedule time"}
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       className="menu-item"
-                      onClick={() => {
-                        setEstInput(String(task.estimate_min ?? 30));
-                        setOpenMenu("estimate");
-                      }}
+                      onClick={() => openDatePicker("start")}
                     >
                       <Hourglass size={15} />
-                      {task.estimate_min ? "Change estimate" : "Estimate"}
+                      {task.start_date ? "Change start date" : "Start date"}
                     </button>
                     <div className="menu-line" />
                     {(
@@ -800,31 +787,6 @@ function Editor({
                         {label}
                       </button>
                     ))}
-                    <div className="menu-line" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="menu-item"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        void update({ start_date: plusDays(today, 1) });
-                      }}
-                    >
-                      <CalendarArrowRight size={15} />
-                      Defer to tomorrow
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="menu-item"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        void update({ start_date: plusDays(today, 7) });
-                      }}
-                    >
-                      <CalendarArrowRight size={15} />
-                      Defer to next week
-                    </button>
                   </div>
                 )}
                 {!isScheduled(task) && openMenu === "schedule" && schedulePopover}
