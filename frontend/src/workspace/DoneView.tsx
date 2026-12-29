@@ -449,7 +449,7 @@ export function DoneView({
     <>
       <header className="main-head">
         <div className="head-left">
-          <h1 className="main-title">Done</h1>
+          <h1 className="main-title">Done Logbook</h1>
         </div>
         <div className="head-actions done-head-actions">
           <div
@@ -497,7 +497,7 @@ export function DoneView({
                   ? "Copied"
                   : copyState === "failed"
                     ? "Copy failed"
-                    : "Copy"}
+                    : "Copy Markdown"}
               </span>
             </button>
             <span className="sr-only" role="status">
@@ -511,7 +511,7 @@ export function DoneView({
             onClick={() => setActivityOpen((open) => !open)}
           >
             <History size={15} aria-hidden="true" />
-            <span>Activity</span>
+            <span>Activity &amp; Undo</span>
           </button>
         </div>
       </header>

@@ -189,7 +189,7 @@ afterEach(() => {
 it("buckets tasks into semantic periods with collapsed prior-month archives", async () => {
   setup();
   expect(
-    await screen.findByRole("heading", { name: "Done" }),
+    await screen.findByRole("heading", { name: "Done Logbook" }),
   ).toBeVisible();
   expect(
     within(screen.getByRole("region", { name: "Today" })).getByText(
@@ -320,7 +320,7 @@ it("copies Markdown summary with live-region feedback and handles clipboard fail
   setup();
   await screen.findByText("Self-host Inter fonts");
 
-  const copyBtn = screen.getByRole("button", { name: "Copy" });
+  const copyBtn = screen.getByRole("button", { name: "Copy Markdown" });
   const live = screen.getByRole("status");
   expect(copyBtn.contains(live)).toBe(false);
 
