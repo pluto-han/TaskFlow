@@ -212,13 +212,30 @@ export function SchedulePanel({
           <div className="sched-gutter-head" aria-hidden="true" />
           {days.map((iso) => {
             const { weekday, day, isToday } = formatColHeader(iso, today);
+            const totalMin = (blocksByDay.get(iso) ?? []).reduce(
+              (acc, b) => acc + b.durationMin,
+              0,
+            );
+            const hrs = Math.floor(totalMin / 60);
+            const rem = totalMin % 60;
+            const totalLabel =
+              totalMin > 0
+                ? hrs > 0
+                  ? `${hrs}h ${String(rem).padStart(2, "0")}m`
+                  : `${rem}m`
+                : "";
             return (
               <div
                 key={iso}
                 className={`sched-col-head${isToday ? " today" : ""}`}
               >
-                <span className="sched-col-dow">{weekday}</span>
-                <span className="sched-col-num">{day}</span>
+                <span className="sched-col-label">
+                  <span className="sched-col-dow">{weekday}</span>{" "}
+                  <span className="sched-col-num">{day}</span>
+                </span>
+                {totalLabel && (
+                  <span className="sched-col-total">{totalLabel}</span>
+                )}
               </div>
             );
           })}
