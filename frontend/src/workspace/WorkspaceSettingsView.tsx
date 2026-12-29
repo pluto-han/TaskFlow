@@ -21,6 +21,57 @@ import { PluginsSettingsTab } from "./settings/PluginsSettingsTab";
 import { SecuritySettingsTab } from "./settings/SecuritySettingsTab";
 import { useWorkspace } from "./store";
 import { ACCENT_PRESETS, type useWorkspaceTheme } from "./theme";
+import { formatDurationShort, formatMinuteOfDay } from "./timeGrid";
+
+const WEEK_START_OPTIONS = [
+  ["monday", "Monday"],
+  ["sunday", "Sunday"],
+] as const;
+
+const TIME_FORMAT_OPTIONS = [
+  ["24h", "24-hour"],
+  ["12h", "12-hour"],
+] as const;
+
+const SNAP_OPTIONS = [
+  [15, "15 min"],
+  [30, "30 min"],
+] as const;
+
+const DEFAULT_DUR_OPTIONS = [15, 30, 45, 60, 90, 120] as const;
+
+const SHORTCUT_GROUPS: Array<{
+  title: string;
+  items: Array<{ label: string; keys: string[] }>;
+}> = [
+  {
+    title: "Navigation & Panels",
+    items: [
+      { label: "Open Command Palette", keys: ["⌘", "K"] },
+      { label: "Toggle project sidebar", keys: ["["] },
+      { label: "Toggle right Schedule / Details panel", keys: ["]"] },
+      { label: "Open keyboard shortcuts", keys: ["?"] },
+      { label: "Close dialog or detail panel", keys: ["Esc"] },
+    ],
+  },
+  {
+    title: "Tasks & Views",
+    items: [
+      { label: "Focus Quick Add bar", keys: ["N"] },
+      { label: "Move selection down / up", keys: ["J", "K"] },
+      { label: "Open selected task details", keys: ["Enter"] },
+      { label: "Complete selected task", keys: ["Space"] },
+      { label: "Switch Folder view: List / Split / Graph", keys: ["L", "S", "G"] },
+      { label: "Undo last workspace action", keys: ["⌘", "Z"] },
+    ],
+  },
+  {
+    title: "Schedule & Timeboxing",
+    items: [
+      { label: "Fine 5-minute snap while dragging or resizing", keys: ["Alt", "Drag"] },
+    ],
+  },
+];
 
 const schemes = [
   ["system", "System"],
@@ -511,6 +562,170 @@ export function WorkspaceSettingsView({
                   </select>
                 </label>
               </div>
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Week starts on</span>
+                    <span className="folder-sub">
+                      First column of monthly and mini-year calendars
+                    </span>
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Week starts on"
+                    className="seg"
+                    style={
+                      {
+                        "--n": 2,
+                        "--i": prefs.week_start === "sunday" ? 1 : 0,
+                        marginLeft: "auto",
+                        minWidth: 196,
+                      } as CSSProperties
+                    }
+                  >
+                    {WEEK_START_OPTIONS.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        disabled={busy}
+                        aria-checked={prefs.week_start === id}
+                        onClick={() =>
+                          void savePrefs(
+                            { week_start: id },
+                            `Week start set to ${label}`,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Time format</span>
+                    <span className="folder-sub">
+                      Clock labels across Next time spine and Schedule grid
+                    </span>
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Time format"
+                    className="seg"
+                    style={
+                      {
+                        "--n": 2,
+                        "--i": prefs.time_format === "12h" ? 1 : 0,
+                        marginLeft: "auto",
+                        minWidth: 196,
+                      } as CSSProperties
+                    }
+                  >
+                    {TIME_FORMAT_OPTIONS.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        disabled={busy}
+                        aria-checked={prefs.time_format === id}
+                        onClick={() =>
+                          void savePrefs(
+                            { time_format: id },
+                            `Time format set to ${label}`,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Working hours</span>
+                    <span className="folder-sub">
+                      Start hour of Schedule grid and Free time window in Daily
+                      summary
+                    </span>
+                  </span>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      marginLeft: "auto",
+                    }}
+                  >
+                    <select
+                      className="select"
+                      style={{ width: "auto", height: 36 }}
+                      aria-label="Working hours start"
+                      value={prefs.work_start_min}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const startMin = Number(e.target.value);
+                        const endMin = Math.max(
+                          prefs.work_end_min,
+                          Math.min(1440, startMin + 60),
+                        );
+                        void savePrefs(
+                          { work_start_min: startMin, work_end_min: endMin },
+                          `Working hours updated to ${formatMinuteOfDay(startMin)}–${formatMinuteOfDay(endMin === 1440 ? 1439 : endMin)}`,
+                        );
+                      }}
+                    >
+                      {Array.from({ length: 23 }, (_, h) => h * 60).map((m) => (
+                        <option key={m} value={m}>
+                          {formatMinuteOfDay(m, prefs.time_format === "12h")}
+                        </option>
+                      ))}
+                    </select>
+                    <span style={{ color: "var(--text-muted)" }}>–</span>
+                    <select
+                      className="select"
+                      style={{ width: "auto", height: 36 }}
+                      aria-label="Working hours end"
+                      value={prefs.work_end_min}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const endMin = Number(e.target.value);
+                        if (endMin <= prefs.work_start_min) return;
+                        void savePrefs(
+                          { work_end_min: endMin },
+                          `Working hours updated to ${formatMinuteOfDay(prefs.work_start_min)}–${endMin === 1440 ? "24:00" : formatMinuteOfDay(endMin)}`,
+                        );
+                      }}
+                    >
+                      {Array.from({ length: 24 }, (_, i) => (i + 1) * 60)
+                        .filter((m) => m > prefs.work_start_min)
+                        .map((m) => (
+                          <option key={m} value={m}>
+                            {m === 1440
+                              ? "24:00"
+                              : formatMinuteOfDay(
+                                  m,
+                                  prefs.time_format === "12h",
+                                )}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
               {message && (
                 <div className="row no-hover">
                   <div className="ws-settings-stack">
@@ -524,6 +739,127 @@ export function WorkspaceSettingsView({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {activeTab === "calendar" && (
+            <div className="group settings">
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Drag snap interval</span>
+                    <span className="folder-sub">
+                      Default grid increment when dragging or resizing blocks
+                      (hold Alt for 5m)
+                    </span>
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Drag snap interval"
+                    className="seg"
+                    style={
+                      {
+                        "--n": 2,
+                        "--i": prefs.snap_minutes === 30 ? 1 : 0,
+                        marginLeft: "auto",
+                        minWidth: 196,
+                      } as CSSProperties
+                    }
+                  >
+                    {SNAP_OPTIONS.map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        role="radio"
+                        disabled={busy}
+                        aria-checked={prefs.snap_minutes === val}
+                        onClick={() =>
+                          void savePrefs(
+                            { snap_minutes: val },
+                            `Drag snap set to ${label}`,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="row no-hover">
+                <label
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12, cursor: "pointer" }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Default scheduled duration</span>
+                    <span className="folder-sub">
+                      Duration assigned when dragging an unestimated task onto
+                      the timeline
+                    </span>
+                  </span>
+                  <select
+                    className="select"
+                    style={{ width: "auto", height: 36, marginLeft: "auto" }}
+                    aria-label="Default scheduled duration"
+                    value={prefs.default_duration_min}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const mins = Number(e.target.value);
+                      void savePrefs(
+                        { default_duration_min: mins },
+                        `Default duration set to ${formatDurationShort(mins)}`,
+                      );
+                    }}
+                  >
+                    {DEFAULT_DUR_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {formatDurationShort(m)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {message && (
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p
+                      className={`ws-alert ${message.ok ? "ok" : "error"}`}
+                      role={message.ok ? "status" : "alert"}
+                      style={{ margin: 0 }}
+                    >
+                      {message.text}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "shortcuts" && (
+            <div className="ws-shortcut-groups">
+              {SHORTCUT_GROUPS.map((group) => (
+                <div key={group.title} className="group settings">
+                  <div className="ws-shortcut-group-title">{group.title}</div>
+                  {group.items.map((item) => (
+                    <div key={item.label} className="row no-hover">
+                      <div className="row-inner ws-shortcut-row">
+                        <span className="row-name">{item.label}</span>
+                        <span className="ws-shortcut-keys">
+                          {item.keys.map((k) => (
+                            <kbd key={k} className="ws-kbd">
+                              {k}
+                            </kbd>
+                          ))}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           )}
 

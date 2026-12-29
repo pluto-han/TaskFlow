@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
+import { resolveWorkspacePrefs } from "./dag";
 import { useWorkspace } from "./store";
 import { workspaceDate } from "./shortSyntax";
 import { formatDurationShort, summarizeDailyStats } from "./timeGrid";
@@ -32,7 +33,13 @@ export function DailyStatsPopover({ date }: { date?: string }) {
     };
   }, [open]);
 
-  const stats = summarizeDailyStats(board, today);
+  const prefs = resolveWorkspacePrefs(board.prefs);
+  const stats = summarizeDailyStats(
+    board,
+    today,
+    prefs.work_start_min / 60,
+    prefs.work_end_min / 60,
+  );
 
   return (
     <div className="daily-stats-wrap" ref={wrapRef}>

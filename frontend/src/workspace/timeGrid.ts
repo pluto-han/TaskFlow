@@ -21,7 +21,7 @@ export interface PlacedTimeGridEvent extends TimeGridEvent {
   clipped: boolean;
 }
 
-export function snapMinutes(rawMin: number, step: 5 | 15 = 15): number {
+export function snapMinutes(rawMin: number, step: 5 | 15 | 30 = 15): number {
   const clamped = Math.max(0, Math.min(1440 - step, rawMin));
   return Math.round(clamped / step) * step;
 }
@@ -38,10 +38,12 @@ export function formatMinuteOfDay(min: number, compact = false): string {
   return `${h12}:${String(m).padStart(2, "0")}${suffix}`;
 }
 
-export function formatHourLabel(hour: number): string {
-  if (hour === 0 || hour === 24) return "12 AM";
-  if (hour === 12) return "12 PM";
-  return hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
+export function formatHourLabel(hour: number, use12h = true): string {
+  const h = ((hour % 24) + 24) % 24;
+  if (!use12h) return `${String(h).padStart(2, "0")}:00`;
+  if (h === 0) return "12 AM";
+  if (h === 12) return "12 PM";
+  return h < 12 ? `${h} AM` : `${h - 12} PM`;
 }
 
 export function formatDurationShort(minutes: number): string {

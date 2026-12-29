@@ -1,6 +1,10 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Folder } from "lucide-react";
-import type { WorkspaceBoard, WorkspaceTask } from "./dag";
+import {
+  resolveWorkspacePrefs,
+  type WorkspaceBoard,
+  type WorkspaceTask,
+} from "./dag";
 import { QuickAddBar } from "./QuickAddBar";
 import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, workspaceDate } from "./shortSyntax";
@@ -11,7 +15,8 @@ import { formatDurationClock, isScheduled } from "./timeGrid";
 
 type CalendarMode = "month" | "week" | "year";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS_SHORT = [
   "Jan",
   "Feb",
@@ -41,8 +46,8 @@ function utcDate(iso: string): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-function mondayIndex(date: Date): number {
-  return (date.getUTCDay() + 6) % 7;
+function weekDayIndex(date: Date, sundayStart: boolean): number {
+  return sundayStart ? date.getUTCDay() : (date.getUTCDay() + 6) % 7;
 }
 
 function addMonths(year: number, month: number, delta: number): [number, number] {
@@ -54,9 +59,13 @@ function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function monthMatrix(year: number, month: number): string[][] {
+function monthMatrix(
+  year: number,
+  month: number,
+  sundayStart = false,
+): string[][] {
   const first = new Date(Date.UTC(year, month - 1, 1));
-  const lead = mondayIndex(first);
+  const lead = weekDayIndex(first, sundayStart);
   const startIso = plusDays(toIso(year, month, 1), -lead);
   const count = daysInMonth(year, month);
   const weeks = Math.ceil((lead + count) / 7);
@@ -71,8 +80,8 @@ function monthMatrix(year: number, month: number): string[][] {
   return rows;
 }
 
-function weekDays(anchorIso: string): string[] {
-  const offset = mondayIndex(utcDate(anchorIso));
+function weekDays(anchorIso: string, sundayStart = false): string[] {
+  const offset = weekDayIndex(utcDate(anchorIso), sundayStart);
   const monday = plusDays(anchorIso, -offset);
   return Array.from({ length: 7 }, (_, i) => plusDays(monday, i));
 }
@@ -137,6 +146,9 @@ interface CalendarViewProps {
 
 export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const { board, view, mutate } = useWorkspace();
+  const prefs = resolveWorkspacePrefs(board.prefs);
+  const sundayStart = prefs.week_start === "sunday";
+  const weekdays = sundayStart ? WEEKDAYS_SUN : WEEKDAYS_MON;
   const timezone = board.timezone || "UTC";
   const today = workspaceDate(timezone);
   const [todayY, todayM] = parseIso(today);
@@ -198,8 +210,8 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
     return { dueByDay: dueMap, doneByDay: doneMap, tasksByDay: dayTasks };
   }, [board.tasks, view.summary, today, timezone]);
 
-  const currentWeek = weekDays(selectedDate);
-  const rows = monthMatrix(cursor.year, cursor.month);
+  const currentWeek = weekDays(selectedDate, false);
+  const rows = monthMatrix(cursor.year, cursor.month, sundayStart);
   const monthPrefix = `${String(cursor.year).padStart(4, "0")}-${String(cursor.month).padStart(2, "0")}`;
 
   const title =
@@ -472,7 +484,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
             {mode === "month" && (
               <>
                 <div className="cal-week" aria-hidden="true">
-                  {WEEKDAYS.map((day) => (
+                  {weekdays.map((day) => (
                     <span key={day}>{day}</span>
                   ))}
                 </div>
@@ -493,8 +505,9 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
                 {Array.from({ length: 12 }, (_, idx) => {
                   const m = idx + 1;
                   const totalDays = daysInMonth(cursor.year, m);
-                  const skip = mondayIndex(
+                  const skip = weekDayIndex(
                     new Date(Date.UTC(cursor.year, idx, 1)),
+                    sundayStart,
                   );
                   return (
                     <button

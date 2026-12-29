@@ -8,7 +8,11 @@ import {
 import { dagApi } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
-import type { WorkspaceBoard, WorkspaceTask } from "./dag";
+import {
+  resolveWorkspacePrefs,
+  type WorkspaceBoard,
+  type WorkspaceTask,
+} from "./dag";
 import { plusDays } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
 import { TaskRow, useListKeyboardNav } from "./TaskRow";
@@ -422,9 +426,10 @@ export function NextView({
     const chainOpen = hasChain && expanded.has(id);
 
     let scheduledTime = "";
+    const use12h = resolveWorkspacePrefs(board.prefs).time_format === "12h";
     if (isScheduled(task)) {
       if (task.scheduled_date === today) {
-        scheduledTime = formatMinuteOfDay(task.scheduled_start_min!, true);
+        scheduledTime = formatMinuteOfDay(task.scheduled_start_min!, use12h);
       } else {
         const [sy, sm, sd] = task.scheduled_date!.split("-").map(Number);
         const dt = new Date(Date.UTC(sy, sm - 1, sd));

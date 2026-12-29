@@ -6,14 +6,13 @@ import {
   type CSSProperties,
 } from "react";
 import { AlertTriangle, Lock } from "lucide-react";
-import type { WorkspaceTask } from "./dag";
+import { resolveWorkspacePrefs, type WorkspaceTask } from "./dag";
 import { workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TASK_DRAG_MIME } from "./TaskRow";
 import {
   computeDownstreamShifts,
   DEFAULT_END_HOUR,
-  DEFAULT_START_HOUR,
   detectScheduleInversions,
   formatDurationShort,
   formatHourLabel,
@@ -67,11 +66,25 @@ export function SchedulePanel({
   days,
   selectedId = "",
   onSelect,
-  startHour = DEFAULT_START_HOUR,
-  endHour = DEFAULT_END_HOUR,
+  startHour: startHourProp,
+  endHour: endHourProp,
   showColumnHeaders = days.length > 1,
 }: SchedulePanelProps) {
   const { board, view, mutate } = useWorkspace();
+  const prefs = resolveWorkspacePrefs(board.prefs);
+  const startHour = startHourProp ?? Math.floor(prefs.work_start_min / 60);
+  const endHour =
+    endHourProp ??
+    Math.max(
+      startHour + 1,
+      Math.min(
+        24,
+        Math.max(DEFAULT_END_HOUR, Math.ceil(prefs.work_end_min / 60)),
+      ),
+    );
+  const use12h = prefs.time_format === "12h";
+  const snapStep = prefs.snap_minutes;
+  const defaultDur = prefs.default_duration_min;
   const timezone = board.timezone || "UTC";
   const today = workspaceDate(timezone);
 
@@ -180,7 +193,7 @@ export function SchedulePanel({
     const cy = Number.isFinite(e.clientY) ? e.clientY : rect.top;
     const y = Math.max(0, cy - rect.top);
     const rawMin = startHour * 60 + (y / PX_PER_HOUR) * 60;
-    return snapMinutes(rawMin, e.altKey ? 5 : 15);
+    return snapMinutes(rawMin, e.altKey ? 5 : snapStep);
   }
 
   const nowTopPx = ((nowMin - startHour * 60) / 60) * PX_PER_HOUR;
@@ -229,7 +242,7 @@ export function SchedulePanel({
                 className="sched-hour-label"
                 style={{ top: i * PX_PER_HOUR }}
               >
-                {formatHourLabel(h)}
+                {formatHourLabel(h, use12h)}
               </div>
             ))}
           </div>
@@ -268,8 +281,8 @@ export function SchedulePanel({
                   const dragDur = dragTask
                     ? dragTask.scheduled_duration_min ||
                       dragTask.estimate_min ||
-                      60
-                    : 60;
+                      defaultDur
+                    : defaultDur;
                   if (
                     !ghost ||
                     ghost.day !== day ||
@@ -304,7 +317,9 @@ export function SchedulePanel({
                   e.preventDefault();
                   const startMin = pointerToStartMin(e, e.currentTarget);
                   const dur =
-                    task.scheduled_duration_min || task.estimate_min || 60;
+                    task.scheduled_duration_min ||
+                    task.estimate_min ||
+                    defaultDur;
                   void commitSchedule(task, day, startMin, dur);
                 }}
               >
@@ -343,8 +358,8 @@ export function SchedulePanel({
                         aria-hidden="true"
                       >
                         <span>
-                          {formatMinuteOfDay(p.startMin)} –{" "}
-                          {formatMinuteOfDay(p.startMin + p.durationMin)}
+                          {formatMinuteOfDay(p.startMin, use12h)} –{" "}
+                          {formatMinuteOfDay(p.startMin + p.durationMin, use12h)}
                         </span>
                       </div>
                     );
@@ -427,8 +442,8 @@ export function SchedulePanel({
                       </div>
                       {!isShort && (
                         <span className="sched-block-time">
-                          {formatMinuteOfDay(p.startMin)} –{" "}
-                          {formatMinuteOfDay(p.startMin + p.durationMin)}
+                          {formatMinuteOfDay(p.startMin, use12h)} –{" "}
+                          {formatMinuteOfDay(p.startMin + p.durationMin, use12h)}
                         </span>
                       )}
 
@@ -436,9 +451,12 @@ export function SchedulePanel({
                         <div className="sched-hover-card" role="tooltip">
                           <strong>{task.title}</strong>
                           <span>
-                            {formatMinuteOfDay(p.startMin)} –{" "}
-                            {formatMinuteOfDay(p.startMin + p.durationMin)} (
-                            {formatDurationShort(p.durationMin)})
+                            {formatMinuteOfDay(p.startMin, use12h)} –{" "}
+                            {formatMinuteOfDay(
+                              p.startMin + p.durationMin,
+                              use12h,
+                            )}{" "}
+                            ({formatDurationShort(p.durationMin)})
                           </span>
                           {invertedPreds && invertedPreds.length > 0 && (
                             <span className="sched-hover-warn">
@@ -474,7 +492,7 @@ export function SchedulePanel({
                           const onMove = (ev: PointerEvent) => {
                             const deltaMin =
                               ((ev.clientY - startY) / PX_PER_HOUR) * 60;
-                            const step = ev.altKey ? 5 : 15;
+                            const step = ev.altKey ? 5 : snapStep;
                             latestDur = Math.max(
                               15,
                               Math.min(

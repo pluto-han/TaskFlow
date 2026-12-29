@@ -3,6 +3,7 @@ import {
   Navigate,
   useLocation,
   useMatch,
+  useNavigate,
   useSearchParams,
 } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -44,6 +45,7 @@ const find = <T extends HTMLElement>(selector: string) =>
 
 function Workspace() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const folder = useMatch("/folders/:folderId");
   const folderId = folder?.params.folderId ?? "";
@@ -84,6 +86,7 @@ function Workspace() {
     undoToast,
     undo,
     update,
+    navigate,
     paletteOpen,
   });
   useEffect(() => {
@@ -93,6 +96,7 @@ function Workspace() {
       undoToast,
       undo,
       update,
+      navigate,
       paletteOpen,
     };
   });
@@ -116,6 +120,11 @@ function Workspace() {
         if (!k.undoToast || openDialog) return;
         e.preventDefault();
         void k.undo(k.undoToast.seq);
+        return;
+      }
+      if (e.key === "?" && !mod && !e.altKey && !openDialog) {
+        e.preventDefault();
+        k.navigate("/workspace/settings?tab=shortcuts");
         return;
       }
       // Single-key shortcuts never act behind an open dialog or sheet.
