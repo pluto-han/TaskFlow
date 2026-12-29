@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { NavLink, useMatch, useNavigate } from "react-router";
+import { NavLink, useMatch, useNavigate, useSearchParams } from "react-router";
 import {
   ChevronRight,
   ChevronsDownUp,
@@ -52,7 +52,13 @@ export function Sidebar({
   const deleteDialog = useRef<HTMLDialogElement>(null);
 
   const match = useMatch("/folders/:folderId");
+  const [searchParams] = useSearchParams();
   const currentFolderId = match?.params.folderId ?? "";
+  const activeView = match ? searchParams.get("view") : null;
+  const folderViewSuffix =
+    activeView === "split" || activeView === "graph"
+      ? `?view=${activeView}`
+      : "";
   const activeParent = board.folders[currentFolderId];
 
   useEffect(() => {
@@ -335,7 +341,7 @@ export function Sidebar({
             )}
             <NavLink
               className={`sb-item${isCurrent ? " on" : ""}`}
-              to={`/folders/${folder.id}`}
+              to={`/folders/${folder.id}${folderViewSuffix}`}
             >
               {folder.pinned && (
                 <Pin size={11} className="sb-pin-ic" aria-label="Pinned" />

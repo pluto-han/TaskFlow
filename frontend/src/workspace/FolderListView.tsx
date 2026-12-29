@@ -9,6 +9,7 @@ import {
 import { Link, useInRouterContext, useNavigate } from "react-router";
 import {
   ChevronRight,
+  Columns2,
   Ellipsis,
   FolderPlus,
   GitBranch,
@@ -22,14 +23,17 @@ import { RowFold } from "./Fold";
 import { FolderIcon } from "./folderIcons";
 import { plainRail, railLayout } from "./rail";
 import { useWorkspace } from "./store";
-import { TaskCheck } from "./TaskCheck";
+import { TaskRow } from "./TaskRow";
+
+export type FolderViewMode = "list" | "split" | "graph";
 
 export interface FolderProps {
   folderId: string;
   inbox?: boolean;
+  embedded?: boolean;
   selectedId?: string;
   onSelect: (id: string) => void;
-  onViewChange: (mode: "list" | "graph") => void;
+  onViewChange: (mode: FolderViewMode) => void;
   quickAdd?: ReactNode;
 }
 
@@ -293,7 +297,7 @@ export function FolderHeader({
   onViewChange,
 }: Pick<FolderProps, "folderId" | "inbox" | "onViewChange"> & {
   openCount?: number;
-  mode: "list" | "graph";
+  mode: FolderViewMode;
 }) {
   const {
     board: { folders },
@@ -303,6 +307,8 @@ export function FolderHeader({
   const parents = [];
   for (let f = folders[folder?.parent_id ?? ""]; f; f = folders[f.parent_id])
     parents.unshift(f);
+
+  const modeIndex = mode === "graph" ? 2 : mode === "split" ? 1 : 0;
 
   return (
     <header className="main-head">
@@ -329,24 +335,30 @@ export function FolderHeader({
         <div className="head-actions">
           <div
             className="seg"
-            style={
-              { "--n": 2, "--i": mode === "graph" ? 1 : 0 } as CSSProperties
-            }
+            style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
           >
             <button
               type="button"
               aria-pressed={mode === "list"}
               onClick={() => onViewChange("list")}
             >
-              <List size={15} />
+              <List size={14} />
               List
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "split"}
+              onClick={() => onViewChange("split")}
+            >
+              <Columns2 size={14} />
+              Split
             </button>
             <button
               type="button"
               aria-pressed={mode === "graph"}
               onClick={() => onViewChange("graph")}
             >
-              <GitBranch size={15} />
+              <GitBranch size={14} />
               Graph
             </button>
           </div>
@@ -357,18 +369,19 @@ export function FolderHeader({
   );
 }
 
-const height = 64;
+const height = 56;
 
 export function FolderListView({
   folderId,
   inbox = false,
+  embedded = false,
   selectedId = "",
   onSelect,
   onViewChange,
   quickAdd,
   children,
 }: FolderProps & { children?: ReactNode }) {
-  const { board, view, taskActors, mutate, unlockedIds } = useWorkspace();
+  const { board, view, mutate, unlockedIds } = useWorkspace();
   const [completed, setCompleted] = useState(false);
   const folder = inbox ? undefined : board.folders[folderId];
   const today = new Intl.DateTimeFormat("sv-SE", {
@@ -416,105 +429,51 @@ export function FolderListView({
 
   function renderTaskRow(task: WorkspaceTask, useRail: boolean) {
     const { id, title } = task;
-    const open = task.status === "open";
+    const isOpen = task.status === "open";
     const x = useRail && rail ? rail.x(task) : plainRail.x;
     const gutter = useRail && rail ? rail.gutter : plainRail.gutter;
-    const { status, waiting_on } = view.summary[id];
-    const action = open ? "Complete" : "Reopen";
-    const dueDate = task.due.slice(0, 10);
-    const dueTone =
-      open && dueDate && dueDate < today
-        ? "overdue"
-        : open && dueDate === today
-          ? "today"
-          : "";
-    const rowCls = [
-      "row",
-      "task",
-      "ws-task",
-      status,
-      selectedId === id && "selected",
-      unlockedIds.has(id) && "unlocked",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const { status, waiting_on, unlocks } = view.summary[id];
 
     return (
-      <div
+      <TaskRow
         key={id}
-        className={rowCls}
-        style={
-          {
-            "--gutter": `${gutter}px`,
-            "--sep-left": `${gutter}px`,
-          } as CSSProperties
+        task={task}
+        status={status}
+        today={today}
+        deadline={task.due}
+        waitingOn={waiting_on}
+        unlocks={unlocks}
+        selected={selectedId === id}
+        unlocked={unlockedIds.has(id)}
+        railStyle={{ x, gutter }}
+        onToggleDone={() =>
+          void mutate(
+            [
+              {
+                type: "update_task",
+                expected_version: task.version,
+                task: { ...task, status: isOpen ? "done" : "open" },
+              },
+            ],
+            (isOpen ? "Completed" : "Reopened") + ' "' + title + '"',
+          )
         }
-      >
-        <div className="row-inner">
-          <TaskCheck
-            status={status}
-            label={`${action} ${title}`}
-            style={{ left: x - 12 }}
-            onClick={() =>
-              void mutate(
-                [
-                  {
-                    type: "update_task",
-                    expected_version: task.version,
-                    task: { ...task, status: open ? "done" : "open" },
-                  },
-                ],
-                (open ? "Completed" : "Reopened") + ' "' + title + '"',
-              )
-            }
-          />
-          <button
-            type="button"
-            className="task-main"
-            onClick={() => onSelect(id)}
-          >
-            <div className="task-head">
-              <span className="task-title">{title}</span>
-            </div>
-            {(waiting_on > 0 ||
-              (status !== "ready" && status !== "done") ||
-              task.due ||
-              taskActors[id]) && (
-              <div className="task-meta">
-                {waiting_on > 0 ? (
-                  <span>
-                    {waiting_on === 1
-                      ? "1 prerequisite not done"
-                      : `${waiting_on} prerequisites not done`}
-                  </span>
-                ) : status !== "ready" && status !== "done" ? (
-                  <span style={{ textTransform: "capitalize" }}>{status}</span>
-                ) : null}
-                {task.due && (
-                  <time dateTime={dueDate} className={dueTone || undefined}>
-                    {task.due.replace("T", " ")}
-                  </time>
-                )}
-                {taskActors[id] && (
-                  <span className="m-actor">by {taskActors[id]}</span>
-                )}
-              </div>
-            )}
-          </button>
-        </div>
-      </div>
+        onSelect={() => onSelect(id)}
+      />
     );
   }
 
   return (
     <>
-      <FolderHeader
-        folderId={folderId}
-        inbox={inbox}
-        openCount={tasks.length}
-        mode="list"
-        onViewChange={onViewChange}
-      />
+      {!embedded && (
+        <FolderHeader
+          folderId={folderId}
+          inbox={inbox}
+          openCount={tasks.length}
+          mode="list"
+          onViewChange={onViewChange}
+        />
+      )}
       {folder?.description && (
         <p className="folder-desc">{folder.description}</p>
       )}

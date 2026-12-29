@@ -366,7 +366,39 @@
 }
 
 .tf-ws .rail-list .row {
-  --row-h: 64px;
+  --row-h: 56px;
+}
+
+/* Split mode (C05b): 416px list + 1px divider + live DAG canvas */
+.tf-ws .split-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.tf-ws .split-list {
+  width: 416px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+@media (min-width: 3440px) {
+  .tf-ws .split-list {
+    width: 580px;
+  }
+}
+
+.tf-ws .split-graph {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .tf-ws .rail-list .row-inner {
@@ -712,11 +744,12 @@
     border-radius 0.15s;
 }
 
-.tf-ws .quick-add-wrap.active .qa-field {
+.tf-ws .quick-add-wrap.active .qa-field,
+.tf-ws .qa-field:focus-within {
   border-radius: 10px;
   border-color: var(--accent-primary);
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-popover);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-popover);
 }
 
 .tf-ws .qa-input-row {

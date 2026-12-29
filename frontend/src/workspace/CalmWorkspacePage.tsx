@@ -12,7 +12,8 @@ import { CalendarView } from "./CalendarView";
 import { CommandPalette } from "./CommandPalette";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
-import { FolderListView } from "./FolderListView";
+import { FolderListView, type FolderViewMode } from "./FolderListView";
+import { FolderSplitView } from "./FolderSplitView";
 import { InboxView } from "./InboxView";
 import { NextView } from "./NextView";
 import { QuickAddBar } from "./QuickAddBar";
@@ -43,7 +44,9 @@ function Workspace() {
   const folder = useMatch("/folders/:folderId");
   const folderId = folder?.params.folderId ?? "";
   const inFolders = pathname === "/folders" || !!folder;
-  const mode = params.get("view") === "graph" ? "graph" : "list";
+  const rawView = params.get("view");
+  const mode: FolderViewMode =
+    rawView === "graph" ? "graph" : rawView === "split" ? "split" : "list";
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -67,8 +70,8 @@ function Workspace() {
     );
   }
   const select = (id: string) => update("task", id);
-  const setMode = (view: "list" | "graph") =>
-    update("view", view === "graph" ? "graph" : "");
+  const setMode = (view: FolderViewMode) =>
+    update("view", view === "list" ? "" : view);
 
   const keys = useRef({
     inFolders,
@@ -118,8 +121,8 @@ function Workspace() {
           e.preventDefault();
           input.focus();
         }
-      } else if ((key === "l" || key === "g") && k.inFolders) {
-        k.setMode(key === "g" ? "graph" : "list");
+      } else if ((key === "l" || key === "s" || key === "g") && k.inFolders) {
+        k.setMode(key === "g" ? "graph" : key === "s" ? "split" : "list");
       } else if (e.key === "[" && window.innerWidth >= 768) {
         (
           find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
@@ -153,18 +156,32 @@ function Workspace() {
     if (pathname === "/agent") return <AgentSettingsView />;
     if (pathname === "/workspace/settings")
       return <WorkspaceSettingsView theme={theme} />;
-    if (inFolders)
-      return mode === "graph" ? (
-        <Suspense fallback={<p className="empty" role="status">Loading graph…</p>}>
-          <GraphView
+    if (inFolders) {
+      if (mode === "graph") {
+        return (
+          <Suspense fallback={<p className="empty" role="status">Loading graph…</p>}>
+            <GraphView
+              folderId={folderId}
+              selectedId={taskId}
+              onSelect={select}
+              onViewChange={setMode}
+              quickAdd={<QuickAddBar folderId={folderId} />}
+            />
+          </Suspense>
+        );
+      }
+      if (mode === "split") {
+        return (
+          <FolderSplitView
             folderId={folderId}
             selectedId={taskId}
             onSelect={select}
             onViewChange={setMode}
             quickAdd={<QuickAddBar folderId={folderId} />}
           />
-        </Suspense>
-      ) : (
+        );
+      }
+      return (
         <FolderListView
           folderId={folderId}
           selectedId={taskId}
@@ -173,6 +190,7 @@ function Workspace() {
           quickAdd={<QuickAddBar folderId={folderId} />}
         />
       );
+    }
     return (
       <NextView
         selectedId={taskId}
@@ -225,7 +243,11 @@ function Workspace() {
       }
       onCloseDetail={() => select("")}
       syncNotice={syncNotice}
-      snackbar={<UndoSnackbar suppressCycle={inFolders && mode === "graph"} />}
+      snackbar={
+        <UndoSnackbar
+          suppressCycle={inFolders && (mode === "graph" || mode === "split")}
+        />
+      }
     >
       {(theme) => (
         <>

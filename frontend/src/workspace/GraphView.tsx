@@ -82,6 +82,7 @@ const edgeTypes = {
 
 function GraphCanvas({
   folderId,
+  embedded = false,
   selectedId = "",
   onSelect,
   onViewChange,
@@ -314,12 +315,14 @@ function GraphCanvas({
 
   return (
     <>
-      <FolderHeader
-        mode="graph"
-        folderId={folderId}
-        onViewChange={onViewChange}
-      />
-      {quickAdd}
+      {!embedded && (
+        <FolderHeader
+          mode="graph"
+          folderId={folderId}
+          onViewChange={onViewChange}
+        />
+      )}
+      {!embedded && quickAdd}
       <div className="graph-area">
         <div className="graph-tools">
           <button
