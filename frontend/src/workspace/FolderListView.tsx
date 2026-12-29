@@ -413,9 +413,27 @@ export function FolderListView({
     return { ready, open };
   }
 
-  const tasks = folderOpenTasks(board, folderId)
+  const openTasks = folderOpenTasks(board, folderId)
     .map((id) => board.tasks[id])
     .filter((t) => !t.archived);
+  const openIds = new Set(openTasks.map((t) => t.id));
+  const connectedIds = new Set<string>();
+  for (const e of board.edges) {
+    if (openIds.has(e.before_id) && openIds.has(e.after_id)) {
+      connectedIds.add(e.before_id);
+      connectedIds.add(e.after_id);
+    }
+  }
+  const standaloneTasks = openTasks
+    .filter((t) => !connectedIds.has(t.id))
+    .sort(
+      (a, b) =>
+        (b.created_at ?? 0) - (a.created_at ?? 0) ||
+        (b.number ?? 0) - (a.number ?? 0) ||
+        (a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0),
+    );
+  const dagTasks = openTasks.filter((t) => connectedIds.has(t.id));
+  const tasks = [...standaloneTasks, ...dagTasks];
   const done = Object.values(board.tasks).filter(
     (t) => t.folder_id === folderId && t.status === "done" && !t.archived,
   );

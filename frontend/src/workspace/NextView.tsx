@@ -299,6 +299,23 @@ export function NextView({
     ids: string[];
   }> = [];
 
+  const sortBucketNewestFirst = (ids: string[]) =>
+    [...ids].sort((a, b) => {
+      const da = view.summary[a].effective_deadline || "~";
+      const db = view.summary[b].effective_deadline || "~";
+      if (da !== db) return da < db ? -1 : 1;
+      const oa = board.next_order[a] || "~";
+      const ob = board.next_order[b] || "~";
+      if (oa !== ob) return oa < ob ? -1 : 1;
+      const ta = board.tasks[a];
+      const tb = board.tasks[b];
+      return (
+        (tb.created_at ?? 0) - (ta.created_at ?? 0) ||
+        (tb.number ?? 0) - (ta.number ?? 0) ||
+        (ta.sort_key < tb.sort_key ? -1 : ta.sort_key > tb.sort_key ? 1 : 0)
+      );
+    });
+
   if (byFolder) {
     const map = new Map<string, { label: string; ids: string[] }>();
     for (const id of filteredIds) {
@@ -308,7 +325,11 @@ export function NextView({
       map.get(fid)!.ids.push(id);
     }
     for (const [key, entry] of map) {
-      sections.push({ key: key || "__root", label: entry.label, ids: entry.ids });
+      sections.push({
+        key: key || "__root",
+        label: entry.label,
+        ids: sortBucketNewestFirst(entry.ids),
+      });
     }
   } else {
     const buckets: Record<string, string[]> = {
@@ -346,7 +367,7 @@ export function NextView({
             : label === "Today"
               ? "today"
               : undefined,
-        ids,
+        ids: sortBucketNewestFirst(ids),
       });
     }
   }
