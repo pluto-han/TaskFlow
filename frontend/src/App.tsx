@@ -21,6 +21,7 @@ const pageTitles: Record<string, string> = {
   "/reset-password": "Reset password",
   "/verify-email": "Verify email",
   "/next": "Next",
+  "/inbox": "Inbox",
   "/calendar": "Calendar",
   "/folders": "Folders",
   "/done": "Done",
@@ -132,6 +133,7 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
           </Route>
           <Route element={<CalmWorkspacePage />}>
             <Route path="/next" element={null} />
+            <Route path="/inbox" element={null} />
             <Route path="/calendar" element={null} />
             <Route path="/folders" element={null} />
             <Route path="/folders/:folderId" element={null} />

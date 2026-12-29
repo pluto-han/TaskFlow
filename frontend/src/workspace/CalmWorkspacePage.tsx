@@ -3,7 +3,6 @@ import {
   Navigate,
   useLocation,
   useMatch,
-  useNavigate,
   useSearchParams,
 } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
@@ -38,7 +37,6 @@ const find = <T extends HTMLElement>(selector: string) =>
 
 function Workspace() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const folder = useMatch("/folders/:folderId");
   const folderId = folder?.params.folderId ?? "";
@@ -68,10 +66,6 @@ function Workspace() {
   const select = (id: string) => update("task", id);
   const setMode = (view: "list" | "graph") =>
     update("view", view === "graph" ? "graph" : "");
-  function search(q: string) {
-    if (pathname === "/next") update("q", q);
-    else navigate(q ? `/next?q=${encodeURIComponent(q)}` : "/next");
-  }
 
   const keys = useRef({ inFolders, setMode, undoToast, undo, update });
   useEffect(() => {
@@ -132,6 +126,16 @@ function Workspace() {
   }, []);
 
   function view(theme: ReturnType<typeof useWorkspaceTheme>) {
+    if (pathname === "/inbox")
+      return (
+        <FolderListView
+          folderId=""
+          selectedId={taskId}
+          onSelect={select}
+          onViewChange={setMode}
+          quickAdd={<QuickAddBar folderId="" />}
+        />
+      );
     if (pathname === "/calendar")
       return <CalendarView selectedId={taskId} onSelect={select} />;
     if (pathname === "/done")
@@ -172,7 +176,7 @@ function Workspace() {
   return (
     <WorkspaceShell
       sidebar={(collapse) => (
-        <Sidebar onCollapse={collapse} onSearch={search} query={query} />
+        <Sidebar onCollapse={collapse} selectedTaskId={taskId} />
       )}
       detail={
         taskId ? (

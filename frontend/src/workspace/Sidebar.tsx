@@ -1,38 +1,38 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NavLink, useMatch, useNavigate } from "react-router";
 import {
-  Calendar,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  CircleCheck,
+  Command,
+  Crosshair,
   Ellipsis,
-  Folder,
   FolderPlus,
+  Inbox,
+  Palette,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
-  Search,
-  StepForward,
   Trash2,
   X,
 } from "lucide-react";
-import { useAuth } from "../auth/AuthProvider";
-import { BrandMark } from "../components/BrandMark";
 import { useWorkspace } from "./store";
 import { sortKeyAfter, type WorkspaceFolder } from "./dag";
+import { FolderIcon } from "./folderIcons";
+import { FolderStyleDialog } from "./FolderStyleDialog";
 
 interface SidebarProps {
-  onCollapse: () => void;
-  onSearch: (query: string) => void;
-  query?: string;
+  onCollapse?: () => void;
+  onOpenCommandPalette?: () => void;
+  selectedTaskId?: string;
 }
 
 export function Sidebar({
-  onSearch,
-  query = "",
+  onOpenCommandPalette,
+  selectedTaskId = "",
 }: SidebarProps) {
-  const { user } = useAuth();
-  const { board, view, syncState, mutate } = useWorkspace();
+  const { board, view, mutate } = useWorkspace();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [creatingIn, setCreatingIn] = useState<string | null>(null);
@@ -43,6 +43,7 @@ export function Sidebar({
     null,
   );
   const [renameValue, setRenameValue] = useState("");
+  const [styleTarget, setStyleTarget] = useState<WorkspaceFolder | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceFolder | null>(
     null,
   );
@@ -78,16 +79,26 @@ export function Sidebar({
     children.get(folder.parent_id)!.push(folder);
     counts.set(folder.id, { ready: 0, open: 0 });
   }
-  for (const siblings of children.values())
-    siblings.sort((a, b) =>
-      a.sort_key === b.sort_key
+  for (const [parentId, siblings] of children.entries()) {
+    siblings.sort((a, b) => {
+      if (!parentId && Boolean(a.pinned) !== Boolean(b.pinned)) {
+        return a.pinned ? -1 : 1;
+      }
+      return a.sort_key === b.sort_key
         ? a.id.localeCompare(b.id)
         : a.sort_key < b.sort_key
           ? -1
-          : 1,
-    );
+          : 1;
+    });
+  }
+
+  let inboxOpenCount = 0;
   for (const task of Object.values(board.tasks)) {
     if (task.status !== "open" || task.archived) continue;
+    if (!task.folder_id) {
+      inboxOpenCount++;
+      continue;
+    }
     const count = counts.get(task.folder_id);
     if (!count) continue;
     count.open++;
@@ -104,6 +115,49 @@ export function Sidebar({
   }
   children.get("")?.forEach((f) => total(f.id));
   const branches = [...children.keys()].filter(Boolean);
+
+  function locateActive() {
+    const targetFolderId =
+      (selectedTaskId && board.tasks[selectedTaskId]?.folder_id) ||
+      currentFolderId;
+    if (!targetFolderId) {
+      navigate("/inbox");
+      return;
+    }
+    const next = new Set(collapsed);
+    let cursor = board.folders[targetFolderId]?.parent_id ?? "";
+    while (cursor) {
+      next.delete(cursor);
+      cursor = board.folders[cursor]?.parent_id ?? "";
+    }
+    setCollapsed(next);
+    if (currentFolderId !== targetFolderId) {
+      navigate(`/folders/${targetFolderId}`);
+    }
+  }
+
+  useEffect(() => {
+    function onShortcut(e: KeyboardEvent) {
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        setCollapsed((prev) => (prev.size ? new Set() : new Set(branches)));
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ".") {
+        e.preventDefault();
+        locateActive();
+      }
+    }
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  });
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -123,23 +177,36 @@ export function Sidebar({
     );
     setSaving(false);
     if (saved) {
-      setCreatingIn(null);
       setNewName("");
+      setCreatingIn(null);
       if (parent_id) {
-        setCollapsed((prev) => {
-          const next = new Set(prev);
-          next.delete(parent_id);
-          return next;
-        });
+        const next = new Set(collapsed);
+        next.delete(parent_id);
+        setCollapsed(next);
       }
+      navigate(`/folders/${folder.id}`);
     }
+  }
+
+  async function togglePin(folder: WorkspaceFolder) {
+    const nextPinned = !folder.pinned;
+    await mutate(
+      [
+        {
+          type: "update_folder",
+          folder: { ...folder, pinned: nextPinned },
+          expected_version: folder.version,
+        },
+      ],
+      nextPinned ? `Pinned ${folder.name}` : `Unpinned ${folder.name}`,
+    );
   }
 
   async function commitRename(e: FormEvent) {
     e.preventDefault();
     if (!renameTarget || !renameValue.trim() || saving) return;
-    const trimmed = renameValue.trim();
-    if (trimmed === renameTarget.name) {
+    const name = renameValue.trim();
+    if (name === renameTarget.name) {
       renameDialog.current?.close();
       setRenameTarget(null);
       return;
@@ -149,11 +216,11 @@ export function Sidebar({
       [
         {
           type: "update_folder",
+          folder: { ...renameTarget, name },
           expected_version: renameTarget.version,
-          folder: { ...renameTarget, name: trimmed },
         },
       ],
-      `Renamed "${renameTarget.name}" to "${trimmed}"`,
+      `Renamed to ${name}`,
     );
     setSaving(false);
     if (saved) {
@@ -162,19 +229,33 @@ export function Sidebar({
     }
   }
 
+  async function commitStyle(color: string, icon: string) {
+    if (!styleTarget) return;
+    await mutate(
+      [
+        {
+          type: "update_folder",
+          folder: { ...styleTarget, color, icon },
+          expected_version: styleTarget.version,
+        },
+      ],
+      `Updated ${styleTarget.name}`,
+    );
+  }
+
   async function confirmDelete() {
     if (!deleteTarget || saving) return;
     const target = deleteTarget;
-    deleteDialog.current?.close();
-    setDeleteTarget(null);
     setSaving(true);
     const saved = await mutate(
       [{ type: "delete_folder", folder: { id: target.id } }],
-      `Deleted "${target.name}"`,
+      `Deleted ${target.name}`,
     );
     setSaving(false);
-    if (saved && currentFolderId === target.id) {
-      navigate(target.parent_id ? `/folders/${target.parent_id}` : "/folders");
+    if (saved) {
+      deleteDialog.current?.close();
+      setDeleteTarget(null);
+      if (currentFolderId === target.id) navigate("/next");
     }
   }
 
@@ -185,11 +266,12 @@ export function Sidebar({
       const expanded = !collapsed.has(folder.id);
       const isCurrent = currentFolderId === folder.id;
       const menuOpen = menuFolderId === folder.id;
+      const indent = depth === 0 ? 4 : 34 + (depth - 1) * 16;
       return (
         <div key={folder.id}>
           <div
             className={`sb-tree-row${isCurrent ? " on" : ""}`}
-            style={{ paddingLeft: 4 + Math.min(depth, 3) * 14 }}
+            style={{ paddingLeft: indent }}
             data-folder-menu
           >
             {hasChildren ? (
@@ -205,16 +287,25 @@ export function Sidebar({
                   setCollapsed(next);
                 }}
               >
-                <ChevronRight size={14} />
+                <ChevronRight size={13} />
               </button>
             ) : (
               <span className="tw" aria-hidden="true" />
             )}
             <NavLink
-              className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
+              className={`sb-item${isCurrent ? " on" : ""}`}
               to={`/folders/${folder.id}`}
             >
-              <Folder size={16} />
+              {depth === 0 && folder.pinned && (
+                <Pin size={11} className="sb-pin-ic" aria-label="Pinned" />
+              )}
+              <span
+                className="sb-folder-ic"
+                style={folder.color ? { color: folder.color } : undefined}
+                aria-hidden="true"
+              >
+                <FolderIcon name={folder.icon} size={15} />
+              </span>
               <span className="sb-name">{folder.name}</span>
               <span className="count">
                 {count.ready}/{count.open}
@@ -228,7 +319,7 @@ export function Sidebar({
               aria-expanded={menuOpen}
               onClick={() => setMenuFolderId(menuOpen ? null : folder.id)}
             >
-              <Ellipsis size={15} />
+              <Ellipsis size={14} />
             </button>
             {menuOpen && (
               <div
@@ -242,6 +333,18 @@ export function Sidebar({
                   className="menu-item"
                   onClick={() => {
                     setMenuFolderId(null);
+                    void togglePin(folder);
+                  }}
+                >
+                  {folder.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                  {folder.pinned ? "Unpin" : "Pin to top"}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuFolderId(null);
                     setRenameTarget(folder);
                     setRenameValue(folder.name);
                     requestAnimationFrame(() =>
@@ -249,8 +352,20 @@ export function Sidebar({
                     );
                   }}
                 >
-                  <Pencil size={15} />
-                  Rename
+                  <Pencil size={14} />
+                  Rename folder
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuFolderId(null);
+                    setStyleTarget(folder);
+                  }}
+                >
+                  <Palette size={14} />
+                  Color and icon
                 </button>
                 <button
                   type="button"
@@ -262,7 +377,7 @@ export function Sidebar({
                     setNewName("");
                   }}
                 >
-                  <FolderPlus size={15} />
+                  <FolderPlus size={14} />
                   New subfolder
                 </button>
                 <div className="menu-line" />
@@ -278,8 +393,8 @@ export function Sidebar({
                     );
                   }}
                 >
-                  <Trash2 size={15} />
-                  Delete
+                  <Trash2 size={14} />
+                  Delete folder…
                 </button>
               </div>
             )}
@@ -290,102 +405,88 @@ export function Sidebar({
     });
   }
 
-  const syncIssue =
-    syncState === "error"
-      ? "Sync failed"
-      : syncState === "reconnecting"
-        ? "Reconnecting…"
-        : "";
   const creatingParent = creatingIn ? board.folders[creatingIn] : undefined;
 
   return (
     <nav className="sb-inner" aria-label="Workspace">
       <div className="sb-head">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <BrandMark size={28} />
-          </span>
-          <span>TaskFlow</span>
+        <span className="sb-brand-title">TaskFlow</span>
+        <div className="sb-head-tools">
+          <button
+            type="button"
+            className="sb-tool-btn"
+            aria-label="Open command palette"
+            title="Command palette (⌘K)"
+            onClick={() => onOpenCommandPalette?.()}
+          >
+            <Command size={14} />
+          </button>
+          <button
+            type="button"
+            className="sb-tool-btn"
+            aria-label="Locate current task"
+            title="Locate current task (Ctrl+.)"
+            onClick={locateActive}
+          >
+            <Crosshair size={14} />
+          </button>
+          {branches.length > 0 && (
+            <button
+              type="button"
+              className="sb-tool-btn"
+              aria-label={collapsed.size ? "Expand all" : "Collapse all"}
+              title={
+                collapsed.size ? "Expand all (Alt+C)" : "Collapse all (Alt+C)"
+              }
+              onClick={() =>
+                setCollapsed(collapsed.size ? new Set() : new Set(branches))
+              }
+            >
+              {collapsed.size ? (
+                <ChevronsUpDown size={14} />
+              ) : (
+                <ChevronsDownUp size={14} />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      <label className="search">
-        <Search size={16} />
-        <input
-          aria-label="Search tasks"
-          type="search"
-          placeholder="Search"
-          value={query}
-          onChange={(e) => onSearch(e.target.value)}
-        />
-      </label>
-
       <div className="sb-scroll">
         <NavLink
-          className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
-          to="/next"
+          className={({ isActive }) => `sb-item sb-inbox${isActive ? " on" : ""}`}
+          to="/inbox"
         >
-          <StepForward size={16} />
-          <span className="sb-name">Next</span>
-          <span className="count">{view.next_tasks.length}</span>
-        </NavLink>
-
-        <NavLink
-          className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
-          to="/done"
-        >
-          <CircleCheck size={16} />
-          <span className="sb-name">Done</span>
-        </NavLink>
-
-        <NavLink
-          className={({ isActive }) => `sb-item${isActive ? " on" : ""}`}
-          to="/calendar"
-        >
-          <Calendar size={16} />
-          <span className="sb-name">Calendar</span>
+          <Inbox size={15} />
+          <span className="sb-name">Inbox</span>
+          {inboxOpenCount > 0 && (
+            <span className="count">{inboxOpenCount}</span>
+          )}
         </NavLink>
 
         <div className="sb-label">
           <NavLink to="/folders" end>
-            Folders
+            Projects
           </NavLink>
           <div className="sb-label-actions">
-            {branches.length > 0 && (
-              <button
-                type="button"
-                className="sb-fold"
-                aria-label={collapsed.size ? "Expand all" : "Collapse all"}
-                title={collapsed.size ? "Expand all" : "Collapse all"}
-                onClick={() =>
-                  setCollapsed(collapsed.size ? new Set() : new Set(branches))
-                }
-              >
-                {collapsed.size ? (
-                  <ChevronsUpDown size={14} />
-                ) : (
-                  <ChevronsDownUp size={14} />
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              className="sb-fold"
+              aria-label="New folder"
+              title="New folder"
+              onClick={() => {
+                setCreatingIn(activeParent?.id ?? "");
+                setNewName("");
+              }}
+            >
+              <Plus size={14} />
+            </button>
           </div>
         </div>
 
         <div>{tree("")}</div>
 
-        {creatingIn === null ? (
-          <button
-            type="button"
-            className="sb-add-btn"
-            onClick={() => {
-              setCreatingIn(activeParent?.id ?? "");
-              setNewName("");
-            }}
-          >
-            <Plus size={16} />
-            New folder
-          </button>
-        ) : (
+        {creatingIn !== null && (
           <form className="sb-new-form" onSubmit={create}>
             {creatingParent && (
               <span className="sb-new-hint">In {creatingParent.name}</span>
@@ -429,25 +530,11 @@ export function Sidebar({
         )}
       </div>
 
-      <footer className="sb-foot">
-        <NavLink
-          to="/workspace/settings"
-          className={({ isActive }) => `sb-user${isActive ? " on" : ""}`}
-        >
-          <span className="avatar" aria-hidden="true">
-            {user?.email?.[0]?.toUpperCase() ?? "?"}
-          </span>
-          <span className="folder-main">
-            <span>{user?.email ?? "Workspace"}</span>
-            <span
-              className={`folder-sub${syncIssue ? " warn" : ""}`}
-              role={syncIssue ? "status" : undefined}
-            >
-              {syncIssue || "Account & Settings"}
-            </span>
-          </span>
-        </NavLink>
-      </footer>
+      <FolderStyleDialog
+        folder={styleTarget}
+        onClose={() => setStyleTarget(null)}
+        onSave={commitStyle}
+      />
 
       <dialog
         ref={renameDialog}
