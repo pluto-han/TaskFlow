@@ -380,6 +380,27 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
           </div>
         </div>
         <div className="head-actions">
+          <div
+            className="seg"
+            style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
+          >
+            {(
+              [
+                ["month", "Month"],
+                ["week", "Week"],
+                ["year", "Year"],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="cal-tools">
             <button
               type="button"
@@ -405,27 +426,6 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
             >
               <ChevronRight size={18} />
             </button>
-          </div>
-          <div
-            className="seg"
-            style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
-          >
-            {(
-              [
-                ["month", "Month"],
-                ["week", "Week"],
-                ["year", "Year"],
-              ] as const
-            ).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {label}
-              </button>
-            ))}
           </div>
         </div>
       </header>
