@@ -66,8 +66,13 @@ func validTimeboxing(t g.Task) bool {
 	if t.ScheduledDate == "" {
 		return start == nil && duration == nil
 	}
-	_, err := time.Parse(time.DateOnly, t.ScheduledDate)
-	return err == nil && start != nil && *start >= 0 && *start < 1440 &&
+	if _, err := time.Parse(time.DateOnly, t.ScheduledDate); err != nil {
+		return false
+	}
+	if start == nil && duration == nil {
+		return true
+	}
+	return start != nil && *start >= 0 && *start < 1440 &&
 		duration != nil && *duration >= 1 && *duration <= 1440
 }
 

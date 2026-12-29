@@ -286,6 +286,8 @@ func TestTaskTimeboxing(t *testing.T) {
 	}{
 		{nil, "", nil, nil, true},
 		{new(1), "", nil, nil, true},
+		{nil, "2028-02-29", nil, nil, true},
+		{nil, "2026-02-29", nil, nil, false},
 		{nil, "2028-02-29", new(0), new(1440), true},
 		{new(1440), "2026-12-29", new(1439), new(1), true},
 		{new(0), "", nil, nil, false},

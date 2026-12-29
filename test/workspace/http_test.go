@@ -130,7 +130,8 @@ func TestHTTP(t *testing.T) {
 		return fmt.Sprintf(`{"id":"%s","ops":[{"type":"%s","expected_version":%d,"task":{"id":"%s","title":"Plan",%s}}]}`, app.NewID(), kind, version, timeID, fields)
 	}
 	for _, fields := range []string{
-		`"scheduled_date":"2026-12-29"`,
+		`"scheduled_date":"2026-12-29","scheduled_start_min":0`,
+		`"scheduled_date":"2026-12-29","scheduled_duration_min":1`,
 		`"estimate_min":1441`,
 		`"estimate_min":1.5`,
 		`"scheduled_date":null`,
@@ -161,6 +162,12 @@ func TestHTTP(t *testing.T) {
 	}
 	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 200, initial)
 	call("GET", "snapshot", read, "", 200, initial)
+	const dateOnly = `"scheduled_date":"2026-12-31"`
+	call("POST", "mutations", write, timeRequest("update_task", 5, dateOnly), 200, dateOnly)
+	snapshot = call("GET", "snapshot", read, "", 200, dateOnly)
+	if strings.Contains(snapshot, `"scheduled_start_min"`) || strings.Contains(snapshot, `"scheduled_duration_min"`) {
+		t.Fatal(snapshot)
+	}
 	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
 	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {
 		t.Fatal("token leak")
