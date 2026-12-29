@@ -2,17 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import {
   ChevronDown,
   FolderTree,
-  GitBranch,
   Sparkles,
 } from "lucide-react";
 import { dagApi } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
-import { FolderIcon } from "./folderIcons";
 import { plusDays } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
-import { TaskCheck } from "./TaskCheck";
+import { TaskRow } from "./TaskRow";
 
 const chainKey = "taskflow.workspace.chains";
 function readChains() {
@@ -158,7 +156,6 @@ export function NextView({
     view,
     seq,
     unlockedIds,
-    taskActors,
     completedAt,
     mutate,
     loadExamplePlan,
@@ -167,6 +164,7 @@ export function NextView({
   const [expanded, setExpanded] = useState(readChains);
   const [folded, setFolded] = useState(new Set<string>());
   const [byFolder, setByFolder] = useState(false);
+  const [cursorId, setCursorId] = useState("");
   const [loading, setLoading] = useState(false);
   const [doneTodayOpen, setDoneTodayOpen] = useState(false);
   const [historyCompletedAt, setHistoryCompletedAt] = useState<
@@ -377,55 +375,72 @@ export function NextView({
     );
   }
 
+  const visibleIds = sections.flatMap((s) => (folded.has(s.key) ? [] : s.ids));
+  const navRef = useRef({ visibleIds, cursorId, board, onSelect, complete });
+  useEffect(() => {
+    navRef.current = { visibleIds, cursorId, board, onSelect, complete };
+  });
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target;
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable ||
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) ||
+        document.querySelector("dialog[open]")
+      ) {
+        return;
+      }
+      const { visibleIds: ids, cursorId: cur } = navRef.current;
+      if (!ids.length) return;
+      const key = e.key.toLowerCase();
+      if (key === "j" || key === "k") {
+        e.preventDefault();
+        const idx = ids.indexOf(cur);
+        const nextIdx =
+          key === "j"
+            ? idx < 0
+              ? 0
+              : (idx + 1) % ids.length
+            : idx <= 0
+              ? ids.length - 1
+              : idx - 1;
+        setCursorId(ids[nextIdx]);
+      } else if (e.key === "Enter" && cur && ids.includes(cur)) {
+        e.preventDefault();
+        navRef.current.onSelect(cur);
+      } else if (e.key === " " && cur && ids.includes(cur)) {
+        const task = navRef.current.board.tasks[cur];
+        if (!task) return;
+        e.preventDefault();
+        navRef.current.complete(task);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function renderDoneRow(task: WorkspaceTask) {
-    const path = folderPath(board, task.folder_id);
     const folder = board.folders[task.folder_id];
-    const rowCls = [
-      "row",
-      "task",
-      "ws-task",
-      "done",
-      selectedId === task.id && "selected",
-    ]
-      .filter(Boolean)
-      .join(" ");
     return (
-      <div key={task.id} className={rowCls}>
-        <div className="row-inner">
-          <TaskCheck
-            status="done"
-            label={`Reopen ${task.title}`}
-            onClick={() => reopen(task)}
-          />
-          <button
-            type="button"
-            className="task-main"
-            onClick={() => onSelect(task.id)}
-          >
-            <div className="task-head">
-              <span className="task-title">{task.title}</span>
-            </div>
-            {(path || taskActors[task.id]) && (
-              <div className="task-meta">
-                {path && (
-                  <span className="m-path">
-                    <span
-                      style={folder?.color ? { color: folder.color } : undefined}
-                      aria-hidden="true"
-                    >
-                      <FolderIcon name={folder?.icon} size={12} />
-                    </span>
-                    <span>{path}</span>
-                  </span>
-                )}
-                {taskActors[task.id] && (
-                  <span className="m-actor">by {taskActors[task.id]}</span>
-                )}
-              </div>
-            )}
-          </button>
-        </div>
-      </div>
+      <TaskRow
+        key={task.id}
+        task={task}
+        status="done"
+        today={today}
+        folder={folder}
+        showFolder={Boolean(folder)}
+        showTimeSpine
+        selected={selectedId === task.id}
+        onToggleDone={() => reopen(task)}
+        onSelect={() => onSelect(task.id)}
+      />
     );
   }
 
@@ -434,93 +449,37 @@ export function NextView({
     const { status, effective_deadline: deadline, unlocks } = view.summary[id];
     const own = task.due_from || task.due;
     const inherited =
+      Boolean(deadline) &&
       deadline !==
-      (own.length === 10 ? own + (task.due_from ? "T00:00" : "T24:00") : own);
-    const path = folderPath(board, task.folder_id);
+        (own.length === 10 ? own + (task.due_from ? "T00:00" : "T24:00") : own);
     const folder = board.folders[task.folder_id];
-    const dueDate = deadline.slice(0, 10);
-    const dueTone =
-      dueDate && dueDate < today
-        ? "overdue"
-        : dueDate === today
-          ? "today"
-          : "";
     const hasChain = childrenById.has(id);
     const chainOpen = hasChain && expanded.has(id);
-    const rowCls = [
-      "row",
-      "task",
-      "ws-task",
-      status,
-      selectedId === id && "selected",
-      unlockedIds.has(id) && "unlocked",
-      chainOpen && "chain-open",
-    ]
-      .filter(Boolean)
-      .join(" ");
 
     return (
-      <div key={id} className={rowCls}>
-        <div className="row-inner">
-          <TaskCheck
-            status={status}
-            label={`Complete ${task.title}`}
-            onClick={() => complete(task)}
-          />
-          <button
-            type="button"
-            className="task-main"
-            onClick={() => onSelect(id)}
-          >
-            <div className="task-head">
-              <span className="task-title">{task.title}</span>
-            </div>
-            {(path || deadline || unlocks > 0 || taskActors[id]) && (
-              <div className="task-meta">
-                {deadline && (
-                  <time
-                    dateTime={dueDate}
-                    className={dueTone || undefined}
-                  >
-                    {formatDueDisplay(deadline)}
-                    {inherited && " · inherited"}
-                  </time>
-                )}
-                {!byFolder && path && (
-                  <span className="m-path">
-                    <span
-                      style={folder?.color ? { color: folder.color } : undefined}
-                      aria-hidden="true"
-                    >
-                      <FolderIcon name={folder?.icon} size={12} />
-                    </span>
-                    <span>{path}</span>
-                  </span>
-                )}
-                {unlocks > 0 && (
-                  <span className="m-unlock">
-                    <GitBranch size={12} />
-                    <span>Unlocks {unlocks}</span>
-                  </span>
-                )}
-                {taskActors[id] && (
-                  <span className="m-actor">by {taskActors[id]}</span>
-                )}
-              </div>
-            )}
-          </button>
-          {hasChain && (
-            <button
-              type="button"
-              className="icon-btn sm chain-btn"
-              aria-expanded={chainOpen}
-              aria-label={`Downstream tasks for ${task.title}`}
-              onClick={() => toggleChain(id)}
-            >
-              <ChevronDown size={16} />
-            </button>
-          )}
-        </div>
+      <TaskRow
+        key={id}
+        task={task}
+        status={status}
+        today={today}
+        deadline={deadline}
+        inherited={inherited}
+        folder={folder}
+        showFolder={!byFolder && Boolean(folder)}
+        showTimeSpine
+        unlocks={unlocks}
+        selected={selectedId === id}
+        focused={cursorId === id}
+        unlocked={unlockedIds.has(id)}
+        hasChain={hasChain}
+        chainOpen={chainOpen}
+        onToggleChain={() => toggleChain(id)}
+        onToggleDone={() => complete(task)}
+        onSelect={() => {
+          setCursorId(id);
+          onSelect(id);
+        }}
+      >
         {chainOpen && (
           <Chain
             root={id}
@@ -529,7 +488,7 @@ export function NextView({
             onSelect={onSelect}
           />
         )}
-      </div>
+      </TaskRow>
     );
   }
 
@@ -549,8 +508,8 @@ export function NextView({
             aria-pressed={byFolder}
             onClick={() => setByFolder((v) => !v)}
           >
-            <FolderTree size={15} />
-            <span>By folder</span>
+            <FolderTree size={14} />
+            <span>Group</span>
           </button>
         </div>
       </header>

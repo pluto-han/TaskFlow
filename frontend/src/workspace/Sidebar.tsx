@@ -21,6 +21,7 @@ import { useWorkspace } from "./store";
 import { sortKeyAfter, type WorkspaceFolder } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
+import { TASK_DRAG_MIME } from "./TaskRow";
 
 interface SidebarProps {
   onOpenCommandPalette?: () => void;
@@ -46,6 +47,7 @@ export function Sidebar({
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceFolder | null>(
     null,
   );
+  const [dropFolderId, setDropFolderId] = useState<string | null>(null);
   const renameDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
 
@@ -258,6 +260,24 @@ export function Sidebar({
     }
   }
 
+  async function moveTaskToFolder(taskId: string, targetFolderId: string) {
+    const task = board.tasks[taskId];
+    if (!task || task.folder_id === targetFolderId) return;
+    const targetName = targetFolderId
+      ? board.folders[targetFolderId]?.name ?? "folder"
+      : "Inbox";
+    await mutate(
+      [
+        {
+          type: "update_task",
+          expected_version: task.version,
+          task: { ...task, folder_id: targetFolderId },
+        },
+      ],
+      `Moved "${task.title}" to ${targetName}`,
+    );
+  }
+
   function tree(id: string, depth = 0): React.ReactNode {
     return children.get(id)?.map((folder) => {
       const count = counts.get(folder.id)!;
@@ -269,12 +289,30 @@ export function Sidebar({
       return (
         <div key={folder.id}>
           <div
-            className={`sb-tree-row${isCurrent ? " on" : ""}`}
+            className={`sb-tree-row${isCurrent ? " on" : ""}${dropFolderId === folder.id ? " drop-target" : ""}`}
             style={{ paddingLeft: indent }}
             data-folder-menu
             onContextMenu={(e) => {
               e.preventDefault();
               setMenuFolderId(folder.id);
+            }}
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes(TASK_DRAG_MIME)) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dropFolderId !== folder.id) setDropFolderId(folder.id);
+              }
+            }}
+            onDragLeave={() => {
+              if (dropFolderId === folder.id) setDropFolderId(null);
+            }}
+            onDrop={(e) => {
+              const draggedId = e.dataTransfer.getData(TASK_DRAG_MIME);
+              setDropFolderId(null);
+              if (draggedId) {
+                e.preventDefault();
+                void moveTaskToFolder(draggedId, folder.id);
+              }
             }}
           >
             {hasChildren ? (

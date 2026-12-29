@@ -251,3 +251,24 @@ it("hydrates done-today tasks from history on reload", async () => {
   fireEvent.click(fold);
   expect(await screen.findByText("Shipped")).toBeVisible();
 });
+
+it("supports J/K keyboard cursor navigation and Enter selection without DAG noise on plain tasks", async () => {
+  const select = setup({
+    ...empty,
+    tasks: {
+      Alpha: task("Alpha"),
+      Beta: task("Beta"),
+    },
+  });
+  await screen.findByText("Alpha");
+  expect(screen.queryByText(/Unlocks/)).toBeNull();
+  expect(screen.queryByText(/Just unlocked/i)).toBeNull();
+  expect(screen.getByRole("button", { name: "Group" })).toBeVisible();
+
+  fireEvent.keyDown(window, { key: "j" });
+  expect(screen.getByText("Alpha").closest(".ws-task")).toHaveClass("focused");
+  fireEvent.keyDown(window, { key: "j" });
+  expect(screen.getByText("Beta").closest(".ws-task")).toHaveClass("focused");
+  fireEvent.keyDown(window, { key: "Enter" });
+  expect(select).toHaveBeenCalledWith("Beta");
+});

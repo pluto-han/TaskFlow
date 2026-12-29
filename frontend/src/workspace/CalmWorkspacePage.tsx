@@ -13,6 +13,7 @@ import { CommandPalette } from "./CommandPalette";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
 import { FolderListView } from "./FolderListView";
+import { InboxView } from "./InboxView";
 import { NextView } from "./NextView";
 import { QuickAddBar } from "./QuickAddBar";
 import { Sidebar } from "./Sidebar";
@@ -139,12 +140,9 @@ function Workspace() {
   function view(theme: ReturnType<typeof useWorkspaceTheme>) {
     if (pathname === "/inbox")
       return (
-        <FolderListView
-          inbox
-          folderId=""
+        <InboxView
           selectedId={taskId}
           onSelect={select}
-          onViewChange={setMode}
           quickAdd={<QuickAddBar folderId="" />}
         />
       );
