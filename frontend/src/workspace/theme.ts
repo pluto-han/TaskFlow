@@ -6,15 +6,6 @@ import "../styles/ws-base.css";
 
 export const ACCENT_PRESETS = [
   {
-    id: "nordic",
-    label: "Nordic Paper",
-    description: "Warm paper & terracotta",
-    preview: "#B84321",
-    surfacePreview: "#FAF8F3",
-    darkPreview: "#E06D4A",
-    darkSurfacePreview: "#161513",
-  },
-  {
     id: "graphite",
     label: "Graphite Studio",
     description: "Neutral graphite & moss",
@@ -22,6 +13,15 @@ export const ACCENT_PRESETS = [
     surfacePreview: "#FFFFFF",
     darkPreview: "#3FB984",
     darkSurfacePreview: "#141517",
+  },
+  {
+    id: "nordic",
+    label: "Nordic Paper",
+    description: "Warm paper & terracotta",
+    preview: "#B84321",
+    surfacePreview: "#FAF8F3",
+    darkPreview: "#E06D4A",
+    darkSurfacePreview: "#161513",
   },
   {
     id: "cobalt",
