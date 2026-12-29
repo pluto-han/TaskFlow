@@ -5,7 +5,6 @@ import {
   Calendar,
   CircleCheck,
   FolderPlus,
-  Inbox,
   ListTodo,
   Moon,
   PanelLeft,
@@ -101,8 +100,8 @@ function CommandPaletteBody({
       to: string;
       icon: React.ReactNode;
     }> = [
+      { id: "v:today", label: "Today", to: "/today", icon: <Sun size={14} /> },
       { id: "v:next", label: "Next", to: "/next", icon: <ListTodo size={14} /> },
-      { id: "v:inbox", label: "Inbox", to: "/inbox", icon: <Inbox size={14} /> },
       {
         id: "v:calendar",
         label: "Calendar",
@@ -110,9 +109,9 @@ function CommandPaletteBody({
         icon: <Calendar size={14} />,
       },
       {
-        id: "v:done",
-        label: "Done",
-        to: "/done",
+        id: "v:history",
+        label: "History",
+        to: "/history",
         icon: <CircleCheck size={14} />,
       },
       {

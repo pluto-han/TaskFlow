@@ -17,7 +17,6 @@ import {
   Settings,
 } from "lucide-react";
 import { useColumns, useWindowWidth } from "./columns";
-import { LaunchBar } from "./LaunchBar";
 import { useWorkspaceTheme } from "./theme";
 import "../styles/ws-shell.css";
 import "../styles/ws-lists.css";
@@ -175,7 +174,7 @@ export function WorkspaceShell({
   const over = width < 1024;
   const dualRight = width >= 1920;
   const ultrawide = width >= 3440;
-  const railWidth = ultrawide ? 48 : 44;
+  const railWidth = 0;
 
   const [collapsed, setCollapsed] = useState(
     () => readShellState().treeCollapsed ?? false,
@@ -349,8 +348,7 @@ export function WorkspaceShell({
     .join(" ");
 
   const colsStyle = {
-    "--rail-w": `${railWidth}px`,
-    "--sidebar": `${shown.sidebar}px`,
+    "--sidebar": `${ultrawide && open ? Math.max(shown.sidebar, 260) : shown.sidebar}px`,
     "--pane": `${shown.pane}px`,
     "--dual-detail-w": detail ? `${detailDualW}px` : "0px",
     "--dual-schedule-w": schedule && !rightCollapsed ? `${scheduleDualW}px` : "0px",
@@ -364,15 +362,22 @@ export function WorkspaceShell({
       data-density={listDensity}
     >
       <div className={colsClass} style={colsStyle}>
-        <LaunchBar
-          treeOpen={Boolean(sidebar) && (over ? drawer : open)}
-          onToggleTree={toggleTree}
-          wide={ultrawide}
-        />
         {!over && (
           sidebar && open ? (
-            <aside className="sidebar" style={{ width: shown.sidebar }}>
-              <div className="sb-inner" style={{ width: shown.sidebar }}>
+            <aside
+              className="sidebar"
+              style={{
+                width: ultrawide ? Math.max(shown.sidebar, 260) : shown.sidebar,
+              }}
+            >
+              <div
+                className="sb-inner"
+                style={{
+                  width: ultrawide
+                    ? Math.max(shown.sidebar, 260)
+                    : shown.sidebar,
+                }}
+              >
                 {sidebar(() => {
                   setCollapsed(true);
                   writeShellState({ treeCollapsed: true });
@@ -384,7 +389,20 @@ export function WorkspaceShell({
             <div aria-hidden="true" />
           )
         )}
-        <main className="main">{content}</main>
+        <main className="main">
+          {sidebar && (over || collapsed) && (
+            <button
+              type="button"
+              className="icon-btn sm desk-open-sidebar"
+              aria-label="Open sidebar"
+              title="Open sidebar ([)"
+              onClick={toggleTree}
+            >
+              <PanelLeft size={16} />
+            </button>
+          )}
+          {content}
+        </main>
 
         {showDual ? (
           <>

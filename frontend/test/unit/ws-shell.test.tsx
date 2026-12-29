@@ -29,26 +29,23 @@ function mount(width: number, detail?: string, schedule?: string) {
   return close;
 }
 
-it("renders 44px LaunchBar, 232px sidebar, and 380px right slot at 1440px without storing defaults on mount", () => {
+it("renders unified 236px sidebar without LaunchBar and 380px right slot at 1440px without storing defaults on mount", () => {
   const write = vi.spyOn(Storage.prototype, "setItem");
   mount(1440, "Detail");
-  const nav = screen.getByRole("navigation", { name: "Primary navigation" });
   expect(
-    within(nav)
-      .getAllByRole("link")
-      .map((a) => a.getAttribute("href")),
-  ).toEqual(["/next", "/next", "/calendar", "/done", "/agent", "/workspace/settings"]);
+    screen.queryByRole("navigation", { name: "Primary navigation" }),
+  ).toBeNull();
   expect(screen.getByLabelText("Task details")).toHaveStyle({ width: "380px" });
   expect(write).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByLabelText("Collapse sidebar"));
+  fireEvent.click(screen.getByText("Tree collapse"));
   expect(screen.queryByText("Tree collapse")).toBeNull();
   expect(JSON.parse(localStorage.getItem("tf-shell-state") ?? "{}")).toMatchObject({
     treeCollapsed: true,
   });
   fireEvent.click(screen.getByLabelText("Open sidebar"));
   expect(screen.getByText("Tree collapse").parentElement).toHaveStyle({
-    width: "232px",
+    width: "236px",
   });
 });
 
@@ -110,13 +107,13 @@ it("switches back to Details when detailKey changes while viewing Schedule", () 
   expect(screen.getByText("Task B")).toBeVisible();
 });
 
-it("clamps saved widths and resets to 232px on double-click", () => {
+it("clamps saved widths and resets to 236px on double-click", () => {
   localStorage.setItem("taskflow.workspace.width.sidebar", "999");
   mount(1440);
   const side = screen.getByRole("complementary");
   expect(side).toHaveStyle({ width: "360px" });
   fireEvent.doubleClick(side.querySelector(".ws-edge")!);
-  expect(side).toHaveStyle({ width: "232px" });
+  expect(side).toHaveStyle({ width: "236px" });
   expect(localStorage.length).toBe(0);
 });
 

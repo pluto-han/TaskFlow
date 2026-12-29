@@ -12,13 +12,12 @@
 }
 
 .tf-ws .desk-cols {
-  --rail-w: 44px;
-  --side-w: var(--sidebar, 232px);
+  --side-w: var(--sidebar, 236px);
   --pane-w: var(--pane, 380px);
   --clear: 60px;
   position: relative;
   display: grid;
-  grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr) var(--pane-w);
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--pane-w);
   height: 100%;
   transition: grid-template-columns 0.2s var(--ease);
 }
@@ -33,12 +32,24 @@
 
 .tf-ws .desk-cols.dual-right {
   grid-template-columns:
-    var(--rail-w) var(--side-w) minmax(0, 1fr) var(--dual-detail-w, 380px)
+    var(--side-w) minmax(0, 1fr) var(--dual-detail-w, 380px)
     var(--dual-schedule-w, 380px);
 }
 
 .tf-ws .desk-cols.over {
-  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tf-ws .desk-open-sidebar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+}
+
+.tf-ws .desk-cols.side-closed .main-head,
+.tf-ws .desk-cols.over .main-head {
+  padding-left: 46px;
 }
 
 /* 44px / 48px Unified Workspace Launch Bar */

@@ -34,11 +34,13 @@ import { workspaceDate } from "./shortSyntax";
 
 interface SidebarProps {
   onOpenCommandPalette?: () => void;
+  onCollapse?: () => void;
   selectedTaskId?: string;
 }
 
 export function Sidebar({
   onOpenCommandPalette,
+  onCollapse,
   selectedTaskId = "",
 }: SidebarProps) {
   const { board, view, mutate } = useWorkspace();
@@ -511,6 +513,17 @@ export function Sidebar({
               ) : (
                 <ChevronsDownUp size={14} />
               )}
+            </button>
+          )}
+          {onCollapse && (
+            <button
+              type="button"
+              className="sb-tool-btn"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar ([)"
+              onClick={onCollapse}
+            >
+              <X size={13} />
             </button>
           )}
         </div>

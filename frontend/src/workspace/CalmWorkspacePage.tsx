@@ -56,6 +56,7 @@ function Workspace() {
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const gChordAt = useRef(0);
   const { board, undoToast, undo, syncState } = useWorkspace();
   const today = workspaceDate(board.timezone);
   const syncNotice =
@@ -129,6 +130,17 @@ function Workspace() {
       }
       // Single-key shortcuts never act behind an open dialog or sheet.
       if (mod || e.shiftKey || openDialog) return;
+      if (key === "g" && !k.inFolders) {
+        gChordAt.current = Date.now();
+        return;
+      }
+      if (key === "h" && Date.now() - gChordAt.current < 800) {
+        gChordAt.current = 0;
+        e.preventDefault();
+        k.navigate("/history");
+        return;
+      }
+      gChordAt.current = 0;
       if (key === "n") {
         const input = find<HTMLInputElement>('input[aria-label="Quick add"]');
         if (input) {
@@ -217,9 +229,7 @@ function Workspace() {
   }
 
   const showSidebar =
-    pathname !== "/workspace/settings" &&
-    pathname !== "/agent" &&
-    pathname !== "/calendar";
+    pathname !== "/workspace/settings" && pathname !== "/agent";
   const showScheduleSlot =
     pathname === "/today" ||
     pathname === "/next" ||
@@ -231,9 +241,10 @@ function Workspace() {
     <WorkspaceShell
       sidebar={
         showSidebar
-          ? () => (
+          ? (collapse) => (
               <Sidebar
                 onOpenCommandPalette={() => setPaletteOpen(true)}
+                onCollapse={collapse}
                 selectedTaskId={taskId}
               />
             )

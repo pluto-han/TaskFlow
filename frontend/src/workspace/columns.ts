@@ -6,7 +6,7 @@ const WIDTHS: Record<
   Column,
   { least: number; standard: number; most: number }
 > = {
-  sidebar: { least: 200, standard: 232, most: 360 },
+  sidebar: { least: 200, standard: 236, most: 360 },
   pane: { least: 320, standard: 380, most: 560 },
 };
 /** What the list in the middle keeps at least. */
