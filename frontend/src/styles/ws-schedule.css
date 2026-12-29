@@ -122,12 +122,11 @@
 .tf-ws .sched-block {
   position: absolute;
   z-index: 2;
-  border-radius: 7px;
+  border-radius: 6px;
   padding: 5px 8px;
   background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--block-accent, var(--accent-primary)) 35%, transparent);
-  border-left: 3px solid var(--block-accent, var(--accent-primary));
-  color: var(--text-primary);
+  border: 1px solid var(--block-accent, var(--accent-primary));
+  color: var(--accent-ink);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -142,14 +141,15 @@
 }
 
 .tf-ws .sched-block.waiting {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
-  border-left-color: var(--text-muted);
-  color: var(--text-secondary);
+  background: var(--status-warn-bg);
+  border: 1px dashed var(--status-warn);
+  color: var(--status-warn);
 }
 
 .tf-ws .sched-block.done {
-  opacity: 0.6;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
 }
 
 .tf-ws .sched-block.selected {
@@ -158,8 +158,9 @@
 }
 
 .tf-ws .sched-block.inverted {
-  border-color: var(--warn);
-  border-left-color: var(--warn);
+  background: var(--status-warn-bg);
+  border: 1px solid var(--warn);
+  color: var(--warn);
 }
 
 .tf-ws .sched-block-head {
