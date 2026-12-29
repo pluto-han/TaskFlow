@@ -8,6 +8,7 @@ import (
 
 var (
 	ErrInvalid             = errors.New("invalid workspace operation")
+	ErrInvalidTimeboxing   = errors.New("invalid task estimate or schedule")
 	ErrInvalidPriority     = errors.New("invalid task priority")
 	ErrConflict            = errors.New("workspace entity conflict")
 	ErrIdempotencyConflict = errors.New("mutation ID already used for a different request")

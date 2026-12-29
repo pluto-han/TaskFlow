@@ -24,22 +24,26 @@ type folder struct {
 }
 
 type task struct {
-	ID          string `json:"id"`
-	FolderID    string `json:"folder_id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	SortKey     string `json:"sort_key"`
-	Status      string `json:"status"`
-	StartDate   string `json:"start_date"`
-	DueFrom     string `json:"due_from"`
-	Due         string `json:"due"`
-	Paused      bool   `json:"paused"`
-	Archived    bool   `json:"archived"`
-	Number      int64  `json:"number"`
-	CreatedAt   int64  `json:"created_at"`
-	CompletedAt int64  `json:"completed_at"`
-	Version     int64  `json:"version"`
-	Priority    string `json:"priority"`
+	ID                   string `json:"id"`
+	FolderID             string `json:"folder_id"`
+	Title                string `json:"title"`
+	Description          string `json:"description"`
+	SortKey              string `json:"sort_key"`
+	Status               string `json:"status"`
+	StartDate            string `json:"start_date"`
+	DueFrom              string `json:"due_from"`
+	Due                  string `json:"due"`
+	Paused               bool   `json:"paused"`
+	Archived             bool   `json:"archived"`
+	Number               int64  `json:"number"`
+	CreatedAt            int64  `json:"created_at"`
+	CompletedAt          int64  `json:"completed_at"`
+	Version              int64  `json:"version"`
+	Priority             string `json:"priority"`
+	EstimateMin          *int   `json:"estimate_min,omitempty"`
+	ScheduledDate        string `json:"scheduled_date,omitempty"`
+	ScheduledStartMin    *int   `json:"scheduled_start_min,omitempty"`
+	ScheduledDurationMin *int   `json:"scheduled_duration_min,omitempty"`
 }
 
 // A missing priority defaults to empty, but an explicit null is not a string.
@@ -52,9 +56,19 @@ func (p *priorityInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type scheduledDateInput string
+
+func (d *scheduledDateInput) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" || json.Unmarshal(data, (*string)(d)) != nil {
+		return w.ErrInvalidTimeboxing
+	}
+	return nil
+}
+
 type taskInput struct {
 	task
-	Priority priorityInput `json:"priority"`
+	Priority      priorityInput      `json:"priority"`
+	ScheduledDate scheduledDateInput `json:"scheduled_date"`
 }
 
 type edge struct {
@@ -82,6 +96,7 @@ func (r request) operations() []w.Operation {
 	for i, o := range r.Ops {
 		t := g.Task(o.Task.task)
 		t.Priority = string(o.Task.Priority)
+		t.ScheduledDate = string(o.Task.ScheduledDate)
 		ops[i] = w.Operation{Type: o.Type, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
 	}
 	return ops

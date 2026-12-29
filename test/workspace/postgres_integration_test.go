@@ -418,3 +418,20 @@ func TestTaskPrioritySyncAndUndo(t *testing.T) {
 		t.Fatal("database accepted invalid priority")
 	}
 }
+
+func TestTimeboxingConstraints(t *testing.T) {
+	p, s := database(t)
+	u := user(t, p)
+	op := task("Plan")
+	mustApply(t, s, u, op)
+	for _, assignment := range []string{
+		"estimate_min=0", "estimate_min=1441",
+		"scheduled_start_min=-1", "scheduled_start_min=1440",
+		"scheduled_duration_min=0", "scheduled_duration_min=1441",
+		"scheduled_date=NULL",
+	} {
+		if _, err := p.Exec(t.Context(), "UPDATE workspace_tasks SET "+assignment+" WHERE id=$1", op.Task.ID); err == nil {
+			t.Errorf("database accepted %s", assignment)
+		}
+	}
+}

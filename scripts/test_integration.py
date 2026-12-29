@@ -26,11 +26,11 @@ SUITES = [
     ("TASKFLOW_DISCORD_TEST_DATABASE_URL", 33, 17),
     ("TASKFLOW_NOTIFICATION_TEST_DATABASE_URL", 34, 17),
     ("TASKFLOW_FLOW_TEST_DATABASE_URL", 35, 17),
-    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 23),
+    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 24),
     ("TASKFLOW_CACHE_INVALIDATION_TEST_DATABASE_URL", 40, 17),
     ("TASKFLOW_BROWSER_SESSION_TEST_DATABASE_URL", 45, 17),
     ("TASKFLOW_ACCOUNT_TEST_DATABASE_URL", 47, 17),
-    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 23),
+    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 24),
 ]
 
 
@@ -78,8 +78,14 @@ def round_tests(number, output, browser=False):
                 return run(["docker", "exec", "-i", name, "psql", "-X", "-U", "taskflow", "-d", db,
                             "-At", "-v", "ON_ERROR_STOP=1"], capture=True, input=query)
             if lesson == 48:
-                for target in (17, 18, 19, 20, 19, 20, 22, 20, 22, 23, 22, 23):
+                for target in (17, 18, 19, 20, 19, 20, 22, 20, 22, 23, 22, 23, 24, 23, 24):
                     run(["migrate", "-path", "migrations", "-database", url, "goto", str(target)], capture=True, env=env)
+                    if target in (23, 24):
+                        present = sql("SELECT count(*) FROM information_schema.columns "
+                                      "WHERE table_schema='public' AND table_name='workspace_tasks' "
+                                      "AND column_name IN ('estimate_min','scheduled_date','scheduled_start_min','scheduled_duration_min');")
+                        if present != ("4" if target == 24 else "0"):
+                            raise RuntimeError(f"unexpected timeboxing columns at migration {target}")
                     if target in (22, 23):
                         present = sql("SELECT count(*) FROM information_schema.columns "
                                       "WHERE table_schema='public' AND table_name='workspace_tasks' AND column_name='priority';")

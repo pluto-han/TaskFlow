@@ -858,6 +858,11 @@ export interface components {
             priority?: "" | "low" | "medium" | "high";
             sort_key?: string;
             status?: string;
+            estimate_min?: number | null;
+            /** @description Local date in the workspace timezone. Set all three schedule fields together or clear them with an empty date and null minutes. Omitted fields default to cleared. */
+            scheduled_date?: string;
+            scheduled_start_min?: number | null;
+            scheduled_duration_min?: number | null;
             start_date?: string;
             due_from?: string;
             due?: string;

@@ -46,6 +46,8 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.As(err, &cycle):
 		detail = errorDetail{Code: "CYCLE_DETECTED", Message: cycle.Error(), CyclePath: cycle.Path}
+	case errors.Is(err, w.ErrInvalidTimeboxing):
+		detail = errorDetail{Code: "INVALID_INPUT", Message: w.ErrInvalidTimeboxing.Error()}
 	case errors.Is(err, w.ErrInvalidPriority):
 		detail = errorDetail{Code: "INVALID_INPUT", Message: w.ErrInvalidPriority.Error()}
 	case errors.Is(err, w.ErrInvalid):
@@ -124,7 +126,15 @@ func decode(c *gin.Context, v any, optional bool) bool {
 	if optional && err == io.EOF {
 		return true
 	}
-	if errors.Is(err, w.ErrInvalidPriority) {
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		field := typeErr.Field
+		switch field[strings.LastIndexByte(field, '.')+1:] {
+		case "estimate_min", "scheduled_start_min", "scheduled_duration_min":
+			err = w.ErrInvalidTimeboxing
+		}
+	}
+	if errors.Is(err, w.ErrInvalidPriority) || errors.Is(err, w.ErrInvalidTimeboxing) {
 		fail(c, err)
 		return false
 	}

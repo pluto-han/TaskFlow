@@ -3,6 +3,7 @@ package domainworkspace
 import (
 	"cmp"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -227,7 +228,8 @@ func difference(a, b g.Board) g.Board {
 
 func restore[T comparable](current, after, before map[string]T) bool {
 	for id, v := range after {
-		if current[id] != v {
+		// Stored effects and live tasks decode optional minutes into distinct pointers.
+		if !reflect.DeepEqual(current[id], v) {
 			return false
 		}
 		delete(current, id)

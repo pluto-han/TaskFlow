@@ -58,6 +58,19 @@ func normalizeActor(actor string) string {
 	return string(runes[:min(len(runes), 64)])
 }
 
+func validTimeboxing(t g.Task) bool {
+	if t.EstimateMin != nil && (*t.EstimateMin < 1 || *t.EstimateMin > 1440) {
+		return false
+	}
+	start, duration := t.ScheduledStartMin, t.ScheduledDurationMin
+	if t.ScheduledDate == "" {
+		return start == nil && duration == nil
+	}
+	_, err := time.Parse(time.DateOnly, t.ScheduledDate)
+	return err == nil && start != nil && *start >= 0 && *start < 1440 &&
+		duration != nil && *duration >= 1 && *duration <= 1440
+}
+
 func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch, error) {
 	if !w.ValidID(r.ID) {
 		return w.Batch{}, w.ErrInvalid
@@ -71,7 +84,11 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	type hashTask struct {
 		g.Task
-		Priority string `json:",omitempty"`
+		Priority             string `json:",omitempty"`
+		EstimateMin          *int   `json:",omitempty"`
+		ScheduledDate        string `json:",omitempty"`
+		ScheduledStartMin    *int   `json:",omitempty"`
+		ScheduledDurationMin *int   `json:",omitempty"`
 	}
 	type hashOperation struct {
 		Type              string
@@ -83,6 +100,9 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	var ops []hashOperation
 	for _, op := range r.Ops {
+		if !validTimeboxing(op.Task) {
+			return w.Batch{}, w.ErrInvalidTimeboxing
+		}
 		switch op.Task.Priority {
 		case "", "low", "medium", "high":
 		default:
@@ -90,7 +110,12 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 		}
 		ops = append(ops, hashOperation{
 			Type: op.Type, Folder: hashFolder{op.Folder, op.Folder.Pinned},
-			Task: hashTask{op.Task, op.Task.Priority}, Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
+			Task: hashTask{
+				Task: op.Task, Priority: op.Task.Priority, EstimateMin: op.Task.EstimateMin,
+				ScheduledDate: op.Task.ScheduledDate, ScheduledStartMin: op.Task.ScheduledStartMin,
+				ScheduledDurationMin: op.Task.ScheduledDurationMin,
+			},
+			Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
 			ExpectedVersion: op.ExpectedVersion,
 		})
 	}

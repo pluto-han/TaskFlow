@@ -99,6 +99,42 @@ func TestHTTP(t *testing.T) {
 	call("GET", fmt.Sprintf("changes?since=%d", changed.Seq-1), read, "", 200, `"priority":"high"`)
 	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 200, `"priority":""`)
 	call("GET", "snapshot", read, "", 200, `"priority":""`)
+	timeID := app.NewID()
+	timeRequest := func(kind string, version int, fields string) string {
+		return fmt.Sprintf(`{"id":"%s","ops":[{"type":"%s","expected_version":%d,"task":{"id":"%s","title":"Plan",%s}}]}`, app.NewID(), kind, version, timeID, fields)
+	}
+	for _, fields := range []string{
+		`"scheduled_date":"2026-12-29"`,
+		`"estimate_min":1441`,
+		`"estimate_min":1.5`,
+		`"scheduled_date":null`,
+		`"scheduled_start_min":"0"`,
+		`"scheduled_date":"2026-12-29","scheduled_start_min":1440,"scheduled_duration_min":1`,
+		`"scheduled_date":"2026-12-29","scheduled_start_min":0,"scheduled_duration_min":0`,
+	} {
+		call("POST", "mutations", write, timeRequest("create_task", 0, fields), 400, `"code":"INVALID_INPUT"`)
+	}
+	const initial = `"estimate_min":90,"scheduled_date":"2026-12-29","scheduled_start_min":630,"scheduled_duration_min":90`
+	const moved = `"estimate_min":30,"scheduled_date":"2026-12-30","scheduled_start_min":0,"scheduled_duration_min":15`
+	call("POST", "mutations", write, timeRequest("create_task", 0, initial), 200, initial)
+	response = call("POST", "mutations", write, timeRequest("update_task", 1, moved), 200, moved)
+	if err := json.Unmarshal([]byte(response), &changed); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", fmt.Sprintf("changes?since=%d", changed.Seq-1), read, "", 200, moved)
+	call("GET", "snapshot", read, "", 200, moved)
+	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 200, initial)
+	call("GET", "snapshot", read, "", 200, initial)
+	response = call("POST", "mutations", write, timeRequest("update_task", 3, `"estimate_min":null,"scheduled_date":"","scheduled_start_min":null,"scheduled_duration_min":null`), 200, timeID)
+	if err := json.Unmarshal([]byte(response), &changed); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := call("GET", "snapshot", read, "", 200, timeID)
+	if strings.Contains(snapshot, `"estimate_min"`) || strings.Contains(snapshot, `"scheduled_`) {
+		t.Fatal(snapshot)
+	}
+	call("POST", fmt.Sprintf("undo/%d", changed.Seq), write, "", 200, initial)
+	call("GET", "snapshot", read, "", 200, initial)
 	call("POST", "tokens", write, `{"name":"new","scope":"read"}`, 201, `"secret":"tf_`)
 	if strings.Contains(call("GET", "tokens", read, "", 200, "viewer"), "tf_") {
 		t.Fatal("token leak")

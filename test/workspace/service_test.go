@@ -271,3 +271,47 @@ func TestTaskPriorityRequestIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskTimeboxing(t *testing.T) {
+	repo := new(stub)
+	s := app.New(repo)
+	op := task("Plan")
+	id := app.NewID()
+	seen := map[string]bool{}
+	for _, tc := range []struct {
+		estimate        *int
+		date            string
+		start, duration *int
+		valid           bool
+	}{
+		{nil, "", nil, nil, true},
+		{new(1), "", nil, nil, true},
+		{nil, "2028-02-29", new(0), new(1440), true},
+		{new(1440), "2026-12-29", new(1439), new(1), true},
+		{new(0), "", nil, nil, false},
+		{new(1441), "", nil, nil, false},
+		{nil, "", new(0), new(1), false},
+		{nil, "2026-12-29", nil, new(1), false},
+		{nil, "2026-12-29", new(0), nil, false},
+		{nil, "2026-02-29", new(0), new(1), false},
+		{nil, "2026-1-01", new(0), new(1), false},
+		{nil, "2026-12-29", new(-1), new(1), false},
+		{nil, "2026-12-29", new(1440), new(1), false},
+		{nil, "2026-12-29", new(0), new(0), false},
+		{nil, "2026-12-29", new(0), new(1441), false},
+	} {
+		op.Task.EstimateMin, op.Task.ScheduledDate = tc.estimate, tc.date
+		op.Task.ScheduledStartMin, op.Task.ScheduledDurationMin = tc.start, tc.duration
+		_, err := s.Mutate(t.Context(), "user", id, []w.Operation{op})
+		if !tc.valid {
+			if !errors.Is(err, w.ErrInvalidTimeboxing) {
+				t.Errorf("expected invalid timeboxing for %+v, got %v", tc, err)
+			}
+			continue
+		}
+		if err != nil || seen[string(repo.hash)] {
+			t.Fatalf("unexpected result for %+v: hash=%x err=%v", tc, repo.hash, err)
+		}
+		seen[string(repo.hash)] = true
+	}
+}
