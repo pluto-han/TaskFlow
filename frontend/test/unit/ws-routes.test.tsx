@@ -361,21 +361,16 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   fireEvent.keyDown(document.body, { key: "[" });
   expect(screen.getByLabelText("Collapse sidebar")).toBeVisible();
 
-  // Cmd/Ctrl+K focuses search; Escape in search clears q without closing detail pane
+  // Cmd/Ctrl+K opens the global Command Palette; Enter runs selected command
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
-  const search = screen.getByLabelText("Search tasks");
-  expect(search).toHaveFocus();
-  fireEvent.change(search, { target: { value: "release" } });
-  await waitFor(() =>
-    expect(screen.getByLabelText("Current route")).toHaveTextContent(
-      "/next?q=release",
-    ),
-  );
-  fireEvent.keyDown(search, { key: "Escape" });
+  const paletteInput = screen.getByLabelText("Search commands");
+  expect(paletteInput).toHaveFocus();
+  fireEvent.change(paletteInput, { target: { value: "Next" } });
+  fireEvent.keyDown(paletteInput, { key: "Enter" });
   await waitFor(() =>
     expect(screen.getByLabelText("Current route")).toHaveTextContent("/next"),
   );
-  expect(search).not.toHaveFocus();
+  expect(screen.queryByLabelText("Search commands")).toBeNull();
 
   // Re-open detail and dismiss with Escape
   fireEvent.click(await screen.findByText("Cut release candidate"));

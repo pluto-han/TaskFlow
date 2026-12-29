@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Navigate,
   useLocation,
@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { loginTarget } from "../auth/navigation";
 import { AgentSettingsView } from "./AgentSettingsView";
 import { CalendarView } from "./CalendarView";
+import { CommandPalette } from "./CommandPalette";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
 import { FolderListView } from "./FolderListView";
@@ -44,6 +45,7 @@ function Workspace() {
   const mode = params.get("view") === "graph" ? "graph" : "list";
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { undoToast, undo, syncState } = useWorkspace();
   const syncNotice =
     syncState === "error"
@@ -78,22 +80,10 @@ function Workspace() {
       const key = e.key.toLowerCase();
       if (mod && !e.altKey && key === "k") {
         e.preventDefault();
-        const input = find<HTMLInputElement>('input[type="search"]');
-        if (input) return input.focus();
-        find<HTMLButtonElement>(".ws-open")?.click();
-        requestAnimationFrame(() =>
-          find<HTMLInputElement>('input[type="search"]')?.focus(),
-        );
+        setPaletteOpen((open) => !open);
         return;
       }
       if (e.key === "Escape") {
-        const target = e.target as HTMLElement | null;
-        if (target?.matches?.('.tf-ws input[type="search"]')) {
-          // Clear search before the shell closes the detail pane.
-          e.preventDefault();
-          k.update("q", "");
-          target.blur();
-        }
         return;
       }
       if (typing(e.target) || e.altKey || e.defaultPrevented) return;
@@ -176,7 +166,11 @@ function Workspace() {
   return (
     <WorkspaceShell
       sidebar={(collapse) => (
-        <Sidebar onCollapse={collapse} selectedTaskId={taskId} />
+        <Sidebar
+          onCollapse={collapse}
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+          selectedTaskId={taskId}
+        />
       )}
       detail={
         taskId ? (
@@ -191,7 +185,23 @@ function Workspace() {
       syncNotice={syncNotice}
       snackbar={<UndoSnackbar suppressCycle={inFolders && mode === "graph"} />}
     >
-      {view}
+      {(theme) => (
+        <>
+          {view(theme)}
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onSelectTask={select}
+            onToggleSidebar={() => {
+              (
+                find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
+                find<HTMLButtonElement>(".ws-open")
+              )?.click();
+            }}
+            theme={theme}
+          />
+        </>
+      )}
     </WorkspaceShell>
   );
 }
