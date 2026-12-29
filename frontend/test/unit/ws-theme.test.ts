@@ -63,8 +63,8 @@ it("works in memory with blocked storage", () => {
 
 it("offers the four workspace tone presets", () => {
   expect(ACCENT_PRESETS.map((p) => p.id)).toEqual([
-    "nordic",
     "graphite",
+    "nordic",
     "cobalt",
     "swiss",
   ]);
