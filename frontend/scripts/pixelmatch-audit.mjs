@@ -395,6 +395,8 @@ try {
       deviceScaleFactor: 1,
       timezoneId: "Europe/Amsterdam",
       locale: "en-US",
+      reducedMotion: "reduce",
+      bypassCSP: true,
     });
     const page = await context.newPage();
     await attachMocks(page, Boolean(frame.unauthenticated));
