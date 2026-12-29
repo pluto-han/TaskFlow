@@ -270,7 +270,7 @@ it("renders /calendar, /done, and /agent routes", async () => {
   cal.unmount();
 
   const first = mount("/done");
-  await screen.findByRole("heading", { name: "Done" });
+  await screen.findByRole("heading", { name: "Done Logbook" });
   first.unmount();
 
   const second = mount("/agent");

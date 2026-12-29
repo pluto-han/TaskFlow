@@ -67,7 +67,7 @@ it("lists completed tasks and attributed history with undo references", async ()
   fireEvent.click(screen.getByText("Launch"));
   expect(select).toHaveBeenCalledWith("a");
   expect(fetch.mock.calls[1][0]).toBe("/api/v1/history?limit=100");
-  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  fireEvent.click(screen.getByRole("button", { name: "Activity & Undo" }));
   const activity = within(
     await screen.findByRole("region", { name: "Recent activity" }),
   );
