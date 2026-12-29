@@ -12,6 +12,11 @@ import type { WorkspaceBoard, WorkspaceTask } from "./dag";
 import { plusDays } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
 import { TaskRow, useListKeyboardNav } from "./TaskRow";
+import {
+  formatDurationClock,
+  formatMinuteOfDay,
+  isScheduled,
+} from "./timeGrid";
 
 const chainKey = "taskflow.workspace.chains";
 function readChains() {
@@ -416,6 +421,16 @@ export function NextView({
     const hasChain = childrenById.has(id);
     const chainOpen = hasChain && expanded.has(id);
 
+    const scheduledTime =
+      isScheduled(task) && task.scheduled_date === today
+        ? formatMinuteOfDay(task.scheduled_start_min!, true)
+        : "";
+    const estimateLabel = task.estimate_min
+      ? formatDurationClock(task.estimate_min)
+      : isScheduled(task)
+        ? formatDurationClock(task.scheduled_duration_min!)
+        : "";
+
     return (
       <TaskRow
         key={id}
@@ -427,6 +442,8 @@ export function NextView({
         folder={folder}
         showFolder={!byFolder && Boolean(folder)}
         showTimeSpine
+        scheduledTime={scheduledTime}
+        estimateLabel={estimateLabel}
         unlocks={unlocks}
         selected={selectedId === id}
         focused={cursorId === id}

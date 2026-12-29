@@ -29,6 +29,11 @@ import { FolderIcon } from "./folderIcons";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
+import {
+  formatDurationShort,
+  formatMinuteOfDay,
+  isScheduled,
+} from "./timeGrid";
 
 const Preview = lazy(async () => {
   const [{ default: Markdown }, { default: gfm }] = await Promise.all([
@@ -414,6 +419,42 @@ function Editor({
                   <span>Starts {task.start_date}</span>
                 </button>
               )}
+
+              {isScheduled(task) && (
+                <button
+                  type="button"
+                  className="set-chip"
+                  title="Click to unschedule"
+                  onClick={() =>
+                    void update(
+                      {
+                        scheduled_date: "",
+                        scheduled_start_min: null,
+                        scheduled_duration_min: null,
+                      },
+                      "Unscheduled",
+                    )
+                  }
+                >
+                  <Clock size={13} />
+                  <span>
+                    {task.scheduled_date === today
+                      ? "Today"
+                      : task.scheduled_date}{" "}
+                    {formatMinuteOfDay(task.scheduled_start_min!)}–
+                    {formatMinuteOfDay(
+                      task.scheduled_start_min! + task.scheduled_duration_min!,
+                    )}
+                  </span>
+                </button>
+              )}
+
+              {task.estimate_min ? (
+                <span className="set-chip">
+                  <Hourglass size={13} />
+                  <span>{formatDurationShort(task.estimate_min)}</span>
+                </span>
+              ) : null}
 
               {task.priority && (
                 <div style={{ position: "relative" }} data-detail-menu>

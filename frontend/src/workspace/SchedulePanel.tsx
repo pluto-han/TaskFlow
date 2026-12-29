@@ -175,7 +175,8 @@ export function SchedulePanel({
     colEl: HTMLElement,
   ) {
     const rect = colEl.getBoundingClientRect();
-    const y = Math.max(0, e.clientY - rect.top);
+    const cy = Number.isFinite(e.clientY) ? e.clientY : rect.top;
+    const y = Math.max(0, cy - rect.top);
     const rawMin = startHour * 60 + (y / PX_PER_HOUR) * 60;
     return snapMinutes(rawMin, e.altKey ? 5 : 15);
   }

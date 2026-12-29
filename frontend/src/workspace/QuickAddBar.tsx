@@ -30,6 +30,7 @@ export function QuickAddBar({
     tokens,
     title,
     due,
+    estimateMin,
     folderId: parsed,
   } = shortSyntax(text, folders, workspaceDate(board.timezone), dismissed);
   const prefix = text.slice(0, Math.min(caret, text.length));
@@ -83,6 +84,7 @@ export function QuickAddBar({
                 id: crypto.randomUUID(),
                 title,
                 due: effectiveDue,
+                ...(estimateMin !== null ? { estimate_min: estimateMin } : {}),
                 folder_id,
                 sort_key: sortKeyAfter(last),
               },
