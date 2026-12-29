@@ -216,7 +216,9 @@ function Workspace() {
   }
 
   const showSidebar =
-    pathname !== "/workspace/settings" && pathname !== "/agent";
+    pathname !== "/workspace/settings" &&
+    pathname !== "/agent" &&
+    pathname !== "/calendar";
   const showScheduleSlot =
     pathname === "/next" ||
     pathname === "/inbox" ||
