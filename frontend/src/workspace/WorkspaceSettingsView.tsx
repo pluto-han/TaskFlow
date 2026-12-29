@@ -341,9 +341,11 @@ export function WorkspaceSettingsView({
             className="ws-settings-body"
             aria-labelledby="ws-settings-panel-title"
           >
+          {activeTab !== "appearance" && (
             <header className="ws-settings-panel-head">
               <p className="ws-settings-panel-desc">{activeMeta.description}</p>
             </header>
+          )}
 
           {activeTab === "appearance" && (
             <div className="group settings">
@@ -352,7 +354,12 @@ export function WorkspaceSettingsView({
                   className="row-inner"
                   style={{ flexWrap: "wrap", gap: 12 }}
                 >
-                  <span className="row-name">Theme</span>
+                  <span className="folder-main">
+                    <span className="row-name">Color Mode</span>
+                    <span className="folder-sub">
+                      Follow system appearance or lock to Light / Dark mode
+                    </span>
+                  </span>
                   <div
                     role="radiogroup"
                     aria-label="Color scheme"
@@ -385,11 +392,12 @@ export function WorkspaceSettingsView({
                   <div
                     style={{
                       padding: "4px 12px 2px",
-                      fontSize: 13,
-                      color: "var(--on-surface-variant)",
+                      fontSize: 13.5,
+                      fontWeight: 500,
+                      color: "var(--text-primary)",
                     }}
                   >
-                    Workspace tone
+                    Workspace Tone
                   </div>
                   <div
                     role="radiogroup"
@@ -440,9 +448,9 @@ export function WorkspaceSettingsView({
                   style={{ flexWrap: "wrap", gap: 12 }}
                 >
                   <span className="folder-main">
-                    <span className="row-name">List density</span>
+                    <span className="row-name">List Information Density</span>
                     <span className="folder-sub">
-                      Adjusts task row height across Next and Folders
+                      Adjust desktop row height for Next &amp; Folder views
                     </span>
                   </span>
                   <div
@@ -484,9 +492,9 @@ export function WorkspaceSettingsView({
                   style={{ flexWrap: "wrap", gap: 12 }}
                 >
                   <span className="folder-main">
-                    <span className="row-name">Default right panel (1440px)</span>
+                    <span className="row-name">Right Panel Default (1440px)</span>
                     <span className="folder-sub">
-                      Initial state of the right Schedule slot on desktop
+                      Show daily Schedule automatically when opening Next
                     </span>
                   </span>
                   <div
