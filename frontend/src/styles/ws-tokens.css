@@ -47,7 +47,7 @@
   --graph-bg: #f9fafb;
   --graph-group-bg: #ffffffc8;
 
-  --brand-mark-bg: #1b7a52;
+  --brand-mark-bg: var(--accent-primary);
 
   /* Compatibility aliases referenced by workspace stylesheets */
   --surface: var(--bg-canvas);
@@ -270,7 +270,7 @@
   --graph-bg: #0e0f11;
   --graph-group-bg: #16181ce0;
 
-  --brand-mark-bg: #3fb984;
+  --brand-mark-bg: var(--accent-primary);
 
   --surface-highest: #2c2c30;
   --on-surface-faint: #8d93a1;
