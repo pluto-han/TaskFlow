@@ -121,6 +121,11 @@
   min-height: 52px;
 }
 
+.tf-ws .group.settings .row-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .tf-ws .row-name {
   font-size: 15px;
   color: var(--on-surface);
