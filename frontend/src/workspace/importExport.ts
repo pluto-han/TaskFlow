@@ -337,6 +337,10 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
         status:
           (["open", "done", "dropped"] as const).find((s) => s === t.status) ??
           "open",
+        priority:
+          (["", "low", "medium", "high"] as const).find(
+            (p) => p === t.priority,
+          ) ?? "",
         start_date: isoDate(t.start_date).slice(0, 10),
         due_from: isoDate(t.due_from),
         due: isoDate(t.due),

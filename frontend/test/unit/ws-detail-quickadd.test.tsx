@@ -173,20 +173,22 @@ it("autocompletes and submits after escaping a due chip", async () => {
   });
   expect(input).toHaveValue("");
 });
-it("renders GFM, edits with the current version and displays attribution", async () => {
+it("renders GFM, edits with the current version, omits legacy #N/actor noise, and sets priority", async () => {
   const { op } = await setup();
-  expect(screen.getByText("#8")).toBeVisible();
+  expect(screen.queryByText("#8")).toBeNull();
   expect(screen.queryByText(/v3/)).toBeNull();
   expect((await screen.findByText("done")).tagName).toBe("DEL");
   const input = screen.getByLabelText("Title");
   fireEvent.change(input, { target: { value: "Release" } });
   fireEvent.blur(input);
-  expect(await screen.findByText("by Claude Code")).toBeVisible();
-  expect(op()).toMatchObject({
-    type: "update_task",
-    expected_version: 3,
-    task: { title: "Release" },
-  });
+  await waitFor(() =>
+    expect(op()).toMatchObject({
+      type: "update_task",
+      expected_version: 3,
+      task: { title: "Release" },
+    }),
+  );
+  expect(screen.queryByText("by Claude Code")).toBeNull();
   fireEvent.click(screen.getByLabelText("Edit description"));
   const area = screen.getByLabelText("Description");
   fireEvent.change(area, { target: { value: "**Approved**" } });
@@ -194,6 +196,23 @@ it("renders GFM, edits with the current version and displays attribution", async
   fireEvent.click(screen.getByText("Done"));
   expect((await screen.findByText("Approved")).tagName).toBe("STRONG");
   expect(op().expected_version).toBe(4);
+
+  // Set priority via Add property menu
+  fireEvent.click(screen.getByLabelText("Add property"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Priority: High" }));
+  await waitFor(() =>
+    expect(op()).toMatchObject({
+      type: "update_task",
+      task: { priority: "high" },
+    }),
+  );
+  expect(screen.getByLabelText("Priority: high")).toBeVisible();
+
+  // More menu must not duplicate Pause
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  expect(screen.queryByRole("menuitem", { name: /Pause/i })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Drop" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Delete" })).toBeVisible();
 });
 it("defers on the workspace calendar and only deletes on confirmation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -201,11 +220,12 @@ it("defers on the workspace calendar and only deletes on confirmation", async ()
   const { fetch, op, close } = await setup();
   fireEvent.click(screen.getByRole("button", { name: "Defer" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Tomorrow" }));
-  await screen.findByText("by Claude Code");
-  expect(op()).toMatchObject({
-    expected_version: 3,
-    task: { start_date: "2026-12-29" },
-  });
+  await waitFor(() =>
+    expect(op()).toMatchObject({
+      expected_version: 3,
+      task: { start_date: "2026-12-29" },
+    }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(screen.getByRole("dialog")).toBeVisible();

@@ -15,6 +15,8 @@ export interface WorkspaceFolder {
   version: number;
 }
 
+export type TaskPriority = "" | "low" | "medium" | "high";
+
 export interface WorkspaceTask {
   id: string;
   folder_id: string;
@@ -22,6 +24,7 @@ export interface WorkspaceTask {
   description: string;
   sort_key: string;
   status: "open" | "done" | "dropped";
+  priority?: TaskPriority;
   start_date: string;
   due_from: string;
   due: string;

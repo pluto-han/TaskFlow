@@ -12,6 +12,7 @@ import {
   CalendarArrowRight,
   Clock,
   Ellipsis,
+  Flag,
   Folder,
   FolderInput,
   Hourglass,
@@ -23,7 +24,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import type { WorkspaceTask } from "./dag";
+import type { TaskPriority, WorkspaceTask } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
@@ -99,12 +100,12 @@ function Editor({
   motion: "" | "from-pred" | "from-succ";
   onJump: (id: string, dir: "from-pred" | "from-succ") => void;
 }) {
-  const { board, view, taskActors, mutate } = useWorkspace();
+  const { board, view, mutate } = useWorkspace();
   const inRouter = useInRouterContext();
   const [editing, setEditing] = useState(false);
-  const [openMenu, setOpenMenu] = useState<"addChip" | "defer" | "more" | null>(
-    null,
-  );
+  const [openMenu, setOpenMenu] = useState<
+    "addChip" | "priority" | "defer" | "more" | null
+  >(null);
   const [dateModal, setDateModal] = useState<"due" | "start" | null>(null);
   const [dateInput, setDateInput] = useState("");
   const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
@@ -279,7 +280,6 @@ function Editor({
               <RevealFolderButton folderId={task.folder_id} taskId={id} />
             )}
           </div>
-          <span className="d-number">#{task.number}</span>
           <button
             type="button"
             className="icon-btn sm"
@@ -373,9 +373,6 @@ function Editor({
                   Inherited
                 </span>
               )}
-              {taskActors[id] && (
-                <span className="m-actor">by {taskActors[id]}</span>
-              )}
             </div>
 
             <div className="d-chips">
@@ -410,6 +407,60 @@ function Editor({
                   <Hourglass size={14} />
                   <span>Starts {task.start_date}</span>
                 </button>
+              )}
+
+              {task.priority && (
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className={`set-chip priority-${task.priority}`}
+                    aria-label={`Priority: ${task.priority}`}
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === "priority"}
+                    onClick={() =>
+                      setOpenMenu(openMenu === "priority" ? null : "priority")
+                    }
+                  >
+                    <Flag size={13} />
+                    <span>
+                      {task.priority === "high"
+                        ? "High"
+                        : task.priority === "medium"
+                          ? "Medium"
+                          : "Low"}
+                    </span>
+                  </button>
+                  {openMenu === "priority" && (
+                    <div
+                      className="menu"
+                      role="menu"
+                      style={{ top: "100%", left: 0, marginTop: 4 }}
+                    >
+                      {(
+                        [
+                          ["high", "High"],
+                          ["medium", "Medium"],
+                          ["low", "Low"],
+                          ["", "Clear priority"],
+                        ] as Array<[TaskPriority, string]>
+                      ).map(([val, label]) => (
+                        <button
+                          key={val || "clear"}
+                          type="button"
+                          role="menuitem"
+                          className={`menu-item${!val ? " danger-text" : ""}`}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            void update({ priority: val });
+                          }}
+                        >
+                          <Flag size={14} />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
 
               <div style={{ position: "relative" }} data-detail-menu>
@@ -449,6 +500,28 @@ function Editor({
                       <Hourglass size={15} />
                       {task.start_date ? "Change start date" : "Start date"}
                     </button>
+                    <div className="menu-line" />
+                    {(
+                      [
+                        ["high", "Priority: High"],
+                        ["medium", "Priority: Medium"],
+                        ["low", "Priority: Low"],
+                      ] as Array<[TaskPriority, string]>
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        role="menuitem"
+                        className="menu-item"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          void update({ priority: val });
+                        }}
+                      >
+                        <Flag size={14} />
+                        {label}
+                      </button>
+                    ))}
                     <div className="menu-line" />
                     <button
                       type="button"
@@ -615,9 +688,9 @@ function Editor({
             </button>
             {openMenu === "defer" && (
               <div
-                className="menu"
+                className="menu defer-menu"
                 role="menu"
-                style={{ bottom: "100%", left: 0, marginBottom: 6 }}
+                style={{ bottom: "calc(100% + 6px)", left: 0 }}
               >
                 <button
                   type="button"
@@ -641,20 +714,6 @@ function Editor({
                 >
                   Next week
                 </button>
-                {task.start_date && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      void update({ start_date: "" });
-                    }}
-                  >
-                    Clear start date
-                  </button>
-                )}
-                <div className="menu-line" />
                 <button
                   type="button"
                   role="menuitem"
@@ -668,8 +727,24 @@ function Editor({
                   }}
                 >
                   {task.paused ? <Play size={15} /> : <Pause size={15} />}
-                  {task.paused ? "Resume" : "Pause"}
+                  {task.paused ? "Resume task" : "Pause task"}
                 </button>
+                {task.start_date && (
+                  <>
+                    <div className="menu-line" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void update({ start_date: "" });
+                      }}
+                    >
+                      Clear start date
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -695,25 +770,10 @@ function Editor({
             <div
               className="menu"
               role="menu"
-              style={{ bottom: "100%", left: 0, marginBottom: 6 }}
+              style={{ bottom: "calc(100% + 6px)", left: 0 }}
             >
               {open && (
                 <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      void update(
-                        { paused: !task.paused },
-                        task.paused ? "Resumed" : "Paused",
-                      );
-                    }}
-                  >
-                    {task.paused ? <Play size={15} /> : <Pause size={15} />}
-                    {task.paused ? "Resume" : "Pause"}
-                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -954,7 +1014,7 @@ function Editor({
       </dialog>
 
       <dialog
-        className="ws-dialog"
+        className="ws-dialog delete-dialog"
         aria-label="Delete task"
         ref={deleteDialog}
         onKeyDown={(e) => e.stopPropagation()}
