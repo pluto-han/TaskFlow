@@ -7,7 +7,7 @@ import "../styles/ws-base.css";
 export const ACCENT_PRESETS = [
   {
     id: "graphite",
-    label: "Graphite Studio",
+    label: "Graphite Studio (Default)",
     description: "Neutral graphite & moss",
     preview: "#1B7A52",
     surfacePreview: "#FFFFFF",
