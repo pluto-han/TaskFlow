@@ -550,20 +550,26 @@ export function SchedulePanel({
 
       {shiftPrompt && shiftPrompt.length > 0 && (
         <div className="sched-shift-banner" role="status">
-          <span>Moved past follow-up · Shift downstream?</span>
+          <span>
+            {shiftPrompt.length === 1
+              ? `Now ends after follow-up "${shiftPrompt[0].task.title}" — move it to ${shiftPrompt[0].nextDate} ${formatMinuteOfDay(shiftPrompt[0].nextStartMin)}?`
+              : `Now ends after ${shiftPrompt.length} follow-up tasks (starting with "${shiftPrompt[0].task.title}") — move them later?`}
+          </span>
           <button
             type="button"
             className="text-btn"
             onClick={() => void applyDownstreamShifts()}
           >
-            Shift
+            {shiftPrompt.length === 1
+              ? "Move follow-up"
+              : `Move ${shiftPrompt.length} follow-ups`}
           </button>
           <button
             type="button"
             className="text-btn"
             onClick={() => setShiftPrompt(null)}
           >
-            Dismiss
+            Keep as is
           </button>
         </div>
       )}
