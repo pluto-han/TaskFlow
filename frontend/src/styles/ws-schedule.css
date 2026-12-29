@@ -208,6 +208,64 @@
   text-overflow: ellipsis;
 }
 
+.tf-ws .sched-block.clipped {
+  border-bottom-style: dashed;
+  border-bottom-width: 2px;
+}
+
+.tf-ws .sched-clipped-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+/* DetailPane inline schedule / estimate popovers */
+.tf-ws .detail-inline-pop {
+  min-width: 210px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tf-ws .dip-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tf-ws .dip-field input,
+.tf-ws .dip-field select {
+  width: 126px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.tf-ws .dip-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tf-ws .dip-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+
 .tf-ws .sched-resize-handle {
   position: absolute;
   left: 4px;

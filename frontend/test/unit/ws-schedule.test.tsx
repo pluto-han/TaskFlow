@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DailyStatsPopover } from "../../src/workspace/DailyStatsPopover";
+import { DetailPane } from "../../src/workspace/DetailPane";
 import { SchedulePanel } from "../../src/workspace/SchedulePanel";
 import { WorkspaceProvider } from "../../src/workspace/store";
 import { TASK_DRAG_MIME } from "../../src/workspace/TaskRow";
+import { setActiveDraggedTaskId } from "../../src/workspace/timeGrid";
 
 vi.mock("../../src/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -179,5 +181,112 @@ it("schedules a dragged task on drop with 15m snap", async () => {
       scheduled_start_min: 600,
       scheduled_duration_min: 30,
     },
+  });
+});
+
+it("sizes drag-over ghost to match the dragged task duration", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(Response.json(snapshot)),
+  );
+  const { container } = render(
+    <WorkspaceProvider>
+      <SchedulePanel days={[today]} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  await screen.findByText("Design spec");
+  const col = container.querySelector(`.sched-day-col[data-day="${today}"]`)!;
+  vi.spyOn(col, "getBoundingClientRect").mockReturnValue({
+    top: 0,
+    left: 0,
+    right: 300,
+    bottom: 888,
+    width: 300,
+    height: 888,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+
+  setActiveDraggedTaskId("t3"); // 30m estimate
+  const overEvent = new Event("dragover", { bubbles: true, cancelable: true });
+  Object.defineProperties(overEvent, {
+    clientY: { value: 74 },
+    altKey: { value: false },
+    dataTransfer: { value: { types: [TASK_DRAG_MIME], dropEffect: "none" } },
+  });
+  fireEvent(col, overEvent);
+  const ghost = container.querySelector(".sched-ghost") as HTMLElement;
+  expect(ghost).not.toBeNull();
+  expect(ghost.textContent).toContain("10:00 – 10:30");
+  expect(ghost.style.height).toBe("37px");
+  setActiveDraggedTaskId(null);
+});
+
+it("allows adding, editing, and clearing schedule and estimate from DetailPane", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(snapshot))
+    .mockImplementation((_url, init) => {
+      const op = JSON.parse(init.body).ops[0];
+      const base = snapshot.tasks[op.task.id as keyof typeof snapshot.tasks];
+      return Promise.resolve(
+        Response.json({
+          seq: fetchMock.mock.calls.length,
+          actor: "You",
+          effects: {
+            before: { folders: {}, tasks: {}, edges: [], next_order: {}, timezone: "" },
+            after: {
+              folders: {},
+              tasks: { [op.task.id]: { ...base, ...op.task, version: 2 } },
+              edges: [],
+              next_order: {},
+              timezone: "",
+            },
+          },
+        }),
+      );
+    });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(
+    <WorkspaceProvider>
+      <DetailPane taskId="t3" onClose={vi.fn()} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+
+  expect(await screen.findByDisplayValue("Unscheduled task")).toBeVisible();
+
+  // Add schedule via '+' menu
+  fireEvent.click(screen.getByLabelText("Add property"));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Schedule time/i }));
+  fireEvent.change(screen.getByLabelText("Schedule start time"), {
+    target: { value: "11:00" },
+  });
+  fireEvent.change(screen.getByLabelText("Schedule duration"), {
+    target: { value: "45" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).ops[0]).toMatchObject({
+    type: "update_task",
+    task: {
+      id: "t3",
+      scheduled_date: today,
+      scheduled_start_min: 660,
+      scheduled_duration_min: 45,
+    },
+  });
+
+  // Edit estimate chip
+  fireEvent.click(screen.getByLabelText("Edit estimate"));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body).ops[0]).toMatchObject({
+    type: "update_task",
+    task: { id: "t3", estimate_min: null },
   });
 });

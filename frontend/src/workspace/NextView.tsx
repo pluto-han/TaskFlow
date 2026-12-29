@@ -421,10 +421,19 @@ export function NextView({
     const hasChain = childrenById.has(id);
     const chainOpen = hasChain && expanded.has(id);
 
-    const scheduledTime =
-      isScheduled(task) && task.scheduled_date === today
-        ? formatMinuteOfDay(task.scheduled_start_min!, true)
-        : "";
+    let scheduledTime = "";
+    if (isScheduled(task)) {
+      if (task.scheduled_date === today) {
+        scheduledTime = formatMinuteOfDay(task.scheduled_start_min!, true);
+      } else {
+        const [sy, sm, sd] = task.scheduled_date!.split("-").map(Number);
+        const dt = new Date(Date.UTC(sy, sm - 1, sd));
+        scheduledTime = new Intl.DateTimeFormat("en-US", {
+          timeZone: "UTC",
+          weekday: "short",
+        }).format(dt);
+      }
+    }
     const estimateLabel = task.estimate_min
       ? formatDurationClock(task.estimate_min)
       : isScheduled(task)

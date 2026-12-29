@@ -18,9 +18,11 @@ import {
   formatDurationShort,
   formatHourLabel,
   formatMinuteOfDay,
+  getActiveDraggedTaskId,
   isScheduled,
   layoutDayEvents,
   PX_PER_HOUR,
+  setActiveDraggedTaskId,
   snapMinutes,
   type DownstreamShift,
 } from "./timeGrid";
@@ -261,16 +263,24 @@ export function SchedulePanel({
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "move";
                   const startMin = pointerToStartMin(e, e.currentTarget);
+                  const dragId = getActiveDraggedTaskId();
+                  const dragTask = dragId ? board.tasks[dragId] : undefined;
+                  const dragDur = dragTask
+                    ? dragTask.scheduled_duration_min ||
+                      dragTask.estimate_min ||
+                      60
+                    : 60;
                   if (
                     !ghost ||
                     ghost.day !== day ||
-                    ghost.startMin !== startMin
+                    ghost.startMin !== startMin ||
+                    ghost.durationMin !== dragDur
                   ) {
                     setGhost({
                       day,
                       startMin,
-                      durationMin: 60,
-                      title: "Drop to schedule",
+                      durationMin: dragDur,
+                      title: dragTask?.title || "Drop to schedule",
                     });
                   }
                 }}
@@ -282,7 +292,11 @@ export function SchedulePanel({
                   }
                 }}
                 onDrop={(e) => {
-                  const taskId = e.dataTransfer.getData(TASK_DRAG_MIME);
+                  const taskId =
+                    e.dataTransfer.getData(TASK_DRAG_MIME) ||
+                    getActiveDraggedTaskId() ||
+                    "";
+                  setActiveDraggedTaskId(null);
                   setGhost(null);
                   if (!taskId) return;
                   const task = board.tasks[taskId];
@@ -354,9 +368,11 @@ export function SchedulePanel({
                         isShort && "short",
                         selectedId === p.id && "selected",
                         invertedPreds?.length && "inverted",
+                        p.clipped && "clipped",
                       ]
                         .filter(Boolean)
                         .join(" ")}
+                      data-clipped={p.clipped ? "true" : undefined}
                       style={{
                         ...blockStyle,
                         ...(folderColor
@@ -365,9 +381,13 @@ export function SchedulePanel({
                       }}
                       draggable
                       onDragStart={(e) => {
+                        setActiveDraggedTaskId(task.id);
                         e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
                         e.dataTransfer.setData("text/plain", task.title);
                         e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => {
+                        setActiveDraggedTaskId(null);
                       }}
                       onClick={() => onSelect(p.id)}
                       onKeyDown={(e) => {
@@ -426,6 +446,16 @@ export function SchedulePanel({
                             </span>
                           )}
                         </div>
+                      )}
+
+                      {p.clipped && (
+                        <span
+                          className="sched-clipped-badge"
+                          title="Extends past midnight"
+                          aria-label="Extends past midnight"
+                        >
+                          ↓
+                        </span>
                       )}
 
                       <div

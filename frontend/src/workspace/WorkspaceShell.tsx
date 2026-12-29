@@ -221,8 +221,10 @@ export function WorkspaceShell({
     writeShellState({ rightTab: next });
   }
 
+  const scheduleNode =
+    typeof schedule === "function" ? schedule(ultrawide ? 3 : 1) : schedule;
   const open = Boolean(sidebar) && !mobile && !over && !collapsed;
-  const hasRightSlot = Boolean(detail || schedule) && !rightCollapsed;
+  const hasRightSlot = Boolean(detail || scheduleNode) && !rightCollapsed;
   const { shown, edge, dragging } = useColumns(
     { sidebar: open, pane: hasRightSlot && !dualRight },
     width,
@@ -317,8 +319,6 @@ export function WorkspaceShell({
     );
   }
 
-  const scheduleNode =
-    typeof schedule === "function" ? schedule(ultrawide ? 3 : 1) : schedule;
   const activeMode: RightSlotMode =
     detail && (!scheduleNode || rightTab === "details") ? "details" : "schedule";
   const showDual =

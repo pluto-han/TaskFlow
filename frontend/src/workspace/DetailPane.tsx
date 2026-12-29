@@ -109,8 +109,12 @@ function Editor({
   const inRouter = useInRouterContext();
   const [editing, setEditing] = useState(false);
   const [openMenu, setOpenMenu] = useState<
-    "addChip" | "priority" | "defer" | "more" | null
+    "addChip" | "priority" | "schedule" | "estimate" | "defer" | "more" | null
   >(null);
+  const [schedDateInput, setSchedDateInput] = useState("");
+  const [schedTimeInput, setSchedTimeInput] = useState("10:00");
+  const [schedDurInput, setSchedDurInput] = useState(60);
+  const [estInput, setEstInput] = useState("");
   const [dateModal, setDateModal] = useState<"due" | "start" | null>(null);
   const [dateInput, setDateInput] = useState("");
   const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
@@ -144,6 +148,156 @@ function Editor({
       document.removeEventListener("keydown", onKey, true);
     };
   }, [openMenu]);
+
+  const schedulePopover = (
+    <div
+      className="menu detail-inline-pop"
+      role="dialog"
+      aria-label="Edit schedule"
+      style={{ top: "100%", left: 0, marginTop: 4 }}
+    >
+      <label className="dip-field">
+        <span>Date</span>
+        <input
+          type="date"
+          aria-label="Schedule date"
+          value={schedDateInput}
+          onChange={(e) => setSchedDateInput(e.target.value)}
+        />
+      </label>
+      <label className="dip-field">
+        <span>Start</span>
+        <input
+          type="time"
+          aria-label="Schedule start time"
+          value={schedTimeInput}
+          onChange={(e) => setSchedTimeInput(e.target.value)}
+        />
+      </label>
+      <label className="dip-field">
+        <span>Duration</span>
+        <select
+          aria-label="Schedule duration"
+          value={schedDurInput}
+          onChange={(e) => setSchedDurInput(Number(e.target.value))}
+        >
+          {[15, 30, 45, 60, 90, 120, 180].map((m) => (
+            <option key={m} value={m}>
+              {formatDurationShort(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="dip-actions">
+        {isScheduled(task) && (
+          <button
+            type="button"
+            className="text-btn danger-text"
+            onClick={() => {
+              setOpenMenu(null);
+              void update(
+                {
+                  scheduled_date: "",
+                  scheduled_start_min: null,
+                  scheduled_duration_min: null,
+                },
+                "Unscheduled",
+              );
+            }}
+          >
+            Clear
+          </button>
+        )}
+        <button
+          type="button"
+          className="filled-btn sm"
+          onClick={() => {
+            const [hh, mm] = schedTimeInput.split(":").map(Number);
+            const startMin =
+              (Number.isFinite(hh) ? hh : 10) * 60 +
+              (Number.isFinite(mm) ? mm : 0);
+            setOpenMenu(null);
+            void update(
+              {
+                scheduled_date: schedDateInput || today,
+                scheduled_start_min: startMin,
+                scheduled_duration_min: Math.max(15, schedDurInput),
+              },
+              "Scheduled",
+            );
+          }}
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  );
+
+  const estimatePopover = (
+    <div
+      className="menu detail-inline-pop"
+      role="dialog"
+      aria-label="Edit estimate"
+      style={{ top: "100%", left: 0, marginTop: 4 }}
+    >
+      <div className="dip-presets">
+        {[15, 30, 45, 60, 90, 120].map((m) => (
+          <button
+            key={m}
+            type="button"
+            className="chip"
+            onClick={() => {
+              setOpenMenu(null);
+              void update({ estimate_min: m }, "Updated estimate");
+            }}
+          >
+            {formatDurationShort(m)}
+          </button>
+        ))}
+      </div>
+      <label className="dip-field">
+        <span>Minutes</span>
+        <input
+          type="number"
+          min={1}
+          max={1440}
+          aria-label="Estimate minutes"
+          value={estInput}
+          onChange={(e) => setEstInput(e.target.value)}
+        />
+      </label>
+      <div className="dip-actions">
+        {Boolean(task.estimate_min) && (
+          <button
+            type="button"
+            className="text-btn danger-text"
+            onClick={() => {
+              setOpenMenu(null);
+              void update({ estimate_min: null }, "Cleared estimate");
+            }}
+          >
+            Clear
+          </button>
+        )}
+        <button
+          type="button"
+          className="filled-btn sm"
+          onClick={() => {
+            const parsed = Number(estInput);
+            if (Number.isFinite(parsed) && parsed > 0) {
+              setOpenMenu(null);
+              void update(
+                { estimate_min: Math.min(1440, Math.round(parsed)) },
+                "Updated estimate",
+              );
+            }
+          }}
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  );
 
   const { id, title, version, status } = task;
   const summary = view.summary[id];
@@ -421,39 +575,65 @@ function Editor({
               )}
 
               {isScheduled(task) && (
-                <button
-                  type="button"
-                  className="set-chip"
-                  title="Click to unschedule"
-                  onClick={() =>
-                    void update(
-                      {
-                        scheduled_date: "",
-                        scheduled_start_min: null,
-                        scheduled_duration_min: null,
-                      },
-                      "Unscheduled",
-                    )
-                  }
-                >
-                  <Clock size={13} />
-                  <span>
-                    {task.scheduled_date === today
-                      ? "Today"
-                      : task.scheduled_date}{" "}
-                    {formatMinuteOfDay(task.scheduled_start_min!)}–
-                    {formatMinuteOfDay(
-                      task.scheduled_start_min! + task.scheduled_duration_min!,
-                    )}
-                  </span>
-                </button>
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className="set-chip"
+                    aria-label="Edit schedule"
+                    aria-haspopup="dialog"
+                    aria-expanded={openMenu === "schedule"}
+                    onClick={() => {
+                      if (openMenu === "schedule") {
+                        setOpenMenu(null);
+                        return;
+                      }
+                      const start = task.scheduled_start_min ?? 600;
+                      const hh = String(Math.floor(start / 60)).padStart(2, "0");
+                      const mm = String(start % 60).padStart(2, "0");
+                      setSchedDateInput(task.scheduled_date || today);
+                      setSchedTimeInput(`${hh}:${mm}`);
+                      setSchedDurInput(task.scheduled_duration_min ?? 60);
+                      setOpenMenu("schedule");
+                    }}
+                  >
+                    <Clock size={13} />
+                    <span>
+                      {task.scheduled_date === today
+                        ? "Today"
+                        : task.scheduled_date}{" "}
+                      {formatMinuteOfDay(task.scheduled_start_min!)}–
+                      {formatMinuteOfDay(
+                        task.scheduled_start_min! +
+                          task.scheduled_duration_min!,
+                      )}
+                    </span>
+                  </button>
+                  {openMenu === "schedule" && schedulePopover}
+                </div>
               )}
 
               {task.estimate_min ? (
-                <span className="set-chip">
-                  <Hourglass size={13} />
-                  <span>{formatDurationShort(task.estimate_min)}</span>
-                </span>
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className="set-chip"
+                    aria-label="Edit estimate"
+                    aria-haspopup="dialog"
+                    aria-expanded={openMenu === "estimate"}
+                    onClick={() => {
+                      if (openMenu === "estimate") {
+                        setOpenMenu(null);
+                        return;
+                      }
+                      setEstInput(String(task.estimate_min ?? ""));
+                      setOpenMenu("estimate");
+                    }}
+                  >
+                    <Hourglass size={13} />
+                    <span>{formatDurationShort(task.estimate_min)}</span>
+                  </button>
+                  {openMenu === "estimate" && estimatePopover}
+                </div>
               ) : null}
 
               {task.priority && (
@@ -547,6 +727,42 @@ function Editor({
                       <Hourglass size={15} />
                       {task.start_date ? "Change start date" : "Start date"}
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        const start = task.scheduled_start_min ?? 600;
+                        const hh = String(Math.floor(start / 60)).padStart(
+                          2,
+                          "0",
+                        );
+                        const mm = String(start % 60).padStart(2, "0");
+                        setSchedDateInput(task.scheduled_date || today);
+                        setSchedTimeInput(`${hh}:${mm}`);
+                        setSchedDurInput(
+                          task.scheduled_duration_min ??
+                            task.estimate_min ??
+                            60,
+                        );
+                        setOpenMenu("schedule");
+                      }}
+                    >
+                      <Clock size={15} />
+                      {isScheduled(task) ? "Change schedule" : "Schedule time"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setEstInput(String(task.estimate_min ?? 30));
+                        setOpenMenu("estimate");
+                      }}
+                    >
+                      <Hourglass size={15} />
+                      {task.estimate_min ? "Change estimate" : "Estimate"}
+                    </button>
                     <div className="menu-line" />
                     {(
                       [
@@ -596,6 +812,8 @@ function Editor({
                     </button>
                   </div>
                 )}
+                {!isScheduled(task) && openMenu === "schedule" && schedulePopover}
+                {!task.estimate_min && openMenu === "estimate" && estimatePopover}
               </div>
             </div>
           </div>

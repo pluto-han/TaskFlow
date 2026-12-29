@@ -101,7 +101,7 @@ function formatWeekRange(days: string[]): string {
     day: "numeric",
   });
   const first = utcDate(days[0]);
-  const last = utcDate(days[6]);
+  const last = utcDate(days[days.length - 1]);
   return `${fmt.format(first)} – ${fmt.format(last)}, ${last.getUTCFullYear()}`;
 }
 
@@ -206,7 +206,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
     mode === "month"
       ? formatMonthTitle(cursor.year, cursor.month)
       : mode === "week"
-        ? formatWeekRange(currentWeek)
+        ? formatWeekRange(currentWeek.slice(0, 5))
         : String(cursor.year);
 
   const isOnTodayPeriod =

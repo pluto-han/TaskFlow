@@ -4,6 +4,7 @@ import type { TaskSummary, WorkspaceTask } from "./dag";
 import { formatSmartDate } from "./dateFormat";
 import { FolderIcon } from "./folderIcons";
 import { TaskCheck } from "./TaskCheck";
+import { setActiveDraggedTaskId } from "./timeGrid";
 
 export const TASK_DRAG_MIME = "application/x-taskflow-task-id";
 
@@ -181,9 +182,17 @@ export function TaskRow({
       onDragStart={
         draggable
           ? (e) => {
+              setActiveDraggedTaskId(task.id);
               e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
               e.dataTransfer.setData("text/plain", task.title);
               e.dataTransfer.effectAllowed = "move";
+            }
+          : undefined
+      }
+      onDragEnd={
+        draggable
+          ? () => {
+              setActiveDraggedTaskId(null);
             }
           : undefined
       }

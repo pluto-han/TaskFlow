@@ -210,7 +210,7 @@ function Workspace() {
   const showScheduleSlot =
     pathname === "/next" ||
     pathname === "/inbox" ||
-    (inFolders && mode === "list");
+    (inFolders && (mode === "list" || mode === "split"));
 
   return (
     <WorkspaceShell
@@ -236,18 +236,19 @@ function Workspace() {
       }
       schedule={
         showScheduleSlot
-          ? (dayCount) => (
-              <SchedulePanel
-                days={
-                  dayCount === 3
-                    ? [today, plusDays(today, 1), plusDays(today, 2)]
-                    : [today]
-                }
-                selectedId={taskId}
-                onSelect={select}
-                showColumnHeaders={dayCount === 3}
-              />
-            )
+          ? (dayCount) =>
+              inFolders && mode === "split" && dayCount < 3 ? null : (
+                <SchedulePanel
+                  days={
+                    dayCount === 3
+                      ? [today, plusDays(today, 1), plusDays(today, 2)]
+                      : [today]
+                  }
+                  selectedId={taskId}
+                  onSelect={select}
+                  showColumnHeaders={dayCount === 3}
+                />
+              )
           : undefined
       }
       scheduleHeaderActions={
