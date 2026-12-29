@@ -24,22 +24,34 @@ export function PublicLayout({
         Skip to main content
       </a>
       <div className="shell public-shell">
-        <header className="topbar">
-          <Link className="brand" to="/next" aria-label="TaskFlow home">
-            <span className="brand-mark" aria-hidden="true">
-              <BrandMark size={28} />
-            </span>
-            <span>TaskFlow</span>
-          </Link>
-          {navigation ??
-            (user && (
-              <nav className="app-nav" aria-label="Main navigation">
-                <NavLink to="/next">Workspace</NavLink>
-                <NavLink to="/workspace/settings">Settings</NavLink>
-              </nav>
-            ))}
-        </header>
+        {(navigation || user) && (
+          <header className="topbar">
+            <Link className="brand" to="/next" aria-label="TaskFlow home">
+              <span className="brand-mark" aria-hidden="true">
+                <BrandMark size={28} />
+              </span>
+              <span>TaskFlow</span>
+            </Link>
+            {navigation ??
+              (user && (
+                <nav className="app-nav" aria-label="Main navigation">
+                  <NavLink to="/next">Workspace</NavLink>
+                  <NavLink to="/workspace/settings">Settings</NavLink>
+                </nav>
+              ))}
+          </header>
+        )}
         <main id="main" className="main" ref={main} tabIndex={-1}>
+          {!navigation && !user && (
+            <div className="auth-brand-head">
+              <Link className="brand" to="/next" aria-label="TaskFlow home">
+                <span className="brand-mark" aria-hidden="true">
+                  <BrandMark size={28} />
+                </span>
+                <span>TaskFlow</span>
+              </Link>
+            </div>
+          )}
           {children ?? <Outlet />}
         </main>
       </div>
