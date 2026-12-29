@@ -246,3 +246,35 @@ it("rejects cycles, dangling endpoints and disconnected folder trees", () => {
   board.folders.F.parent_id = "F";
   expect(() => deriveView(board)).toThrow();
 });
+
+it("ranks Inbox tasks (empty folder_id) ahead of folders and unlocks cross-project follow-ups", () => {
+  const { folders, tasks, edges } = fixture.inbox.board;
+  const board: WorkspaceBoard = {
+    timezone: "UTC",
+    folders: {},
+    tasks: {},
+    edges: edges.map((e) => edge(e.beforeID, e.afterID)),
+    next_order: {},
+  };
+  for (const f of Object.values(folders)) {
+    board.folders[f.id] = folder(f.id, {
+      pinned: "pinned" in f && f.pinned === true,
+    });
+  }
+  for (const t of Object.values(tasks)) {
+    board.tasks[t.id] = task(t.id, {
+      folder_id: t.folderID,
+      sort_key: "sortKey" in t ? t.sortKey : "",
+      due: "due" in t ? t.due : "",
+    });
+  }
+  const before = deriveView(board, new Date("2026-12-29T00:00Z"));
+  expect(before.summary.A.effective_deadline).toBe(fixture.inbox.deadline);
+  expect(before.summary.A.unlocks).toBe(1);
+  expect(before.next_tasks).toEqual(fixture.inbox.next);
+
+  board.tasks.A.status = "done";
+  const after = deriveView(board, new Date("2026-12-29T00:00Z"));
+  expect(after.summary.B.status).toBe("ready");
+  expect(after.next_tasks).toEqual(fixture.inbox.afterDone);
+});

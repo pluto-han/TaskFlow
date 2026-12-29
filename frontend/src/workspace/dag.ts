@@ -11,6 +11,7 @@ export interface WorkspaceFolder {
   sort_key: string;
   archived: boolean;
   hidden_from_next: boolean;
+  pinned?: boolean;
   version: number;
 }
 

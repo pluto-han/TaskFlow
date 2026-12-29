@@ -53,6 +53,7 @@ function optimistic(board: WorkspaceBoard, ops: Operation[]) {
           icon: "",
           archived: false,
           hidden_from_next: false,
+          pinned: false,
           sort_mode: "manual",
           sort_key: "a0",
           ...f,

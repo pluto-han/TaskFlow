@@ -317,6 +317,7 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
           ) ?? "manual",
         archived: f.archived === true,
         hidden_from_next: f.hidden_from_next === true,
+        pinned: f.pinned === true,
       },
     });
   }
