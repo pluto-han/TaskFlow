@@ -57,6 +57,7 @@ it("respects explicit priority and leaves dismissed tokens verbatim", () => {
     title: input,
     due: "",
     folderId: "",
+    priority: "",
     estimateMin: null,
     tokens: [],
   });
@@ -404,4 +405,83 @@ it("recalculates sort_key when moving an unfiled task into a folder so it append
     },
   });
   expect(op.task.sort_key > "a2").toBe(true);
+});
+
+it("suggests @folder, @due, and @priority on @ and parses them into task fields", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+  vi.stubGlobal("EventSource", undefined);
+  const initialBoard = {
+    ...empty,
+    timezone: "UTC",
+    folders: {
+      ship: { id: "ship", name: "Ship", parent_id: "", sort_key: "a0" },
+    },
+    tasks: {},
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...initialBoard, seq: 0 }))
+    .mockImplementation((_url, init) => {
+      const op = JSON.parse(init.body).ops[0];
+      return Promise.resolve(
+        Response.json({
+          seq: 1,
+          actor: "You",
+          effects: {
+            before: initialBoard,
+            after: { ...initialBoard, tasks: { [op.task.id]: op.task } },
+          },
+        }),
+      );
+    });
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <WorkspaceProvider>
+      <QuickAddBar />
+    </WorkspaceProvider>,
+  );
+  const input = await screen.findByLabelText("Quick add");
+
+  // Typing "@" shows @folder, @due, @priority commands
+  fireEvent.change(input, { target: { value: "Release @", selectionStart: 9 } });
+  expect(screen.getByRole("option", { name: /@folder/ })).toBeVisible();
+  expect(screen.getByRole("option", { name: /@due/ })).toBeVisible();
+  expect(screen.getByRole("option", { name: /@priority/ })).toBeVisible();
+
+  // Pick @folder -> opens folder list -> pick Ship
+  fireEvent.click(screen.getByRole("option", { name: /@folder/ }));
+  expect(input).toHaveValue("Release @folder:");
+  fireEvent.click(screen.getByRole("option", { name: "Ship" }));
+  expect(input).toHaveValue("Release @folder:Ship ");
+
+  // Type @due: -> pick Tomorrow
+  const withDue = "Release @folder:Ship @due:";
+  fireEvent.change(input, {
+    target: { value: withDue, selectionStart: withDue.length },
+  });
+  fireEvent.click(screen.getByRole("option", { name: /Tomorrow/ }));
+  expect(input).toHaveValue("Release @folder:Ship @due:tomorrow ");
+
+  // Type @priority: -> pick High
+  const withPrio = "Release @folder:Ship @due:tomorrow @priority:";
+  fireEvent.change(input, {
+    target: { value: withPrio, selectionStart: withPrio.length },
+  });
+  fireEvent.click(screen.getByRole("option", { name: "High" }));
+  expect(input).toHaveValue(
+    "Release @folder:Ship @due:tomorrow @priority:high ",
+  );
+
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetch.mock.calls[1][1].body).ops[0]).toMatchObject({
+    type: "create_task",
+    task: {
+      title: "Release",
+      folder_id: "ship",
+      due: "2026-12-30",
+      priority: "high",
+    },
+  });
 });

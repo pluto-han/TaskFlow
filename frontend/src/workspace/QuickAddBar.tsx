@@ -1,16 +1,41 @@
-import { Fragment, useRef, useState } from "react";
-import { ArrowUp, Calendar, Clock, Hash, Plus, X } from "lucide-react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, Clock, Flag, Folder, Hash, Plus, Timer, X } from "lucide-react";
 import { nextTaskSortKey } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { useWorkspace } from "./store";
-import { folderOptions, shortSyntax, workspaceDate } from "./shortSyntax";
+import {
+  folderOptions,
+  plusDays,
+  shortSyntax,
+  workspaceDate,
+} from "./shortSyntax";
+
+interface SuggestionItem {
+  key: string;
+  label: string;
+  hint?: string;
+  icon: ReactNode;
+  insert: string;
+}
+
+const DUE_PRESETS = [
+  { key: "today", label: "Today", offset: 0 },
+  { key: "tomorrow", label: "Tomorrow", offset: 1 },
+  { key: "nextweek", label: "Next week", offset: 7 },
+] as const;
+
+const PRIORITY_PRESETS = [
+  { key: "high", label: "High" },
+  { key: "medium", label: "Medium" },
+  { key: "low", label: "Low" },
+] as const;
 
 export function QuickAddBar({
   folderId = "",
   defaultDue = "",
   defaultScheduledDate = "",
   narrow = false,
-  placeholder = "Add a task… @folder due:tomorrow 30m",
+  placeholder = "Add a task… @folder @due @priority",
 }: {
   folderId?: string;
   defaultDue?: string;
@@ -27,38 +52,124 @@ export function QuickAddBar({
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const marks = useRef<HTMLDivElement>(null);
+  const today = workspaceDate(board.timezone);
   const folders = folderOptions(board.folders);
   const {
     tokens,
     title,
     due,
+    priority,
     estimateMin,
     folderId: parsed,
-  } = shortSyntax(text, folders, workspaceDate(board.timezone), dismissed);
+  } = shortSyntax(text, folders, today, dismissed);
   const prefix = text.slice(0, Math.min(caret, text.length));
-  const query = /(?<!\S)@("[^"]*|[^"\s]*)$/.exec(prefix);
-  const suggestions =
-    query && !dismissed.has(query.index + ":" + query[0])
-      ? folders
-          .filter((f) =>
-            f.path
-              .toLowerCase()
-              .includes(query[1].replace(/^"/, "").toLowerCase()),
-          )
-          .slice(0, 6)
-      : [];
+  const query = /(?<!\S)@(folder:|due:|priority:)?("[^"]*|[^"\s]*)$/i.exec(
+    prefix,
+  );
+  const suggestions: SuggestionItem[] = (() => {
+    if (!query || dismissed.has(query.index + ":" + query[0])) return [];
+    const cmd = (query[1] ?? "").toLowerCase();
+    const arg = (query[2] ?? "").replace(/^"/, "").toLowerCase();
+
+    const folderItems = (prefixStr: string) =>
+      folders
+        .filter((f) => f.path.toLowerCase().includes(arg))
+        .slice(0, 6)
+        .map((f): SuggestionItem => {
+          const meta = board.folders[f.id];
+          const quoted = /\s/.test(f.path) ? `"${f.path}"` : f.path;
+          return {
+            key: `folder:${f.id}`,
+            label: f.path,
+            icon: (
+              <span
+                style={meta?.color ? { color: meta.color } : undefined}
+                aria-hidden="true"
+              >
+                <FolderIcon name={meta?.icon} size={14} />
+              </span>
+            ),
+            insert: `${prefixStr}${quoted} `,
+          };
+        });
+
+    if (cmd === "folder:") {
+      return folderItems("@folder:");
+    }
+    if (cmd === "due:") {
+      return DUE_PRESETS.filter(
+        (p) =>
+          p.key.includes(arg) ||
+          p.label.toLowerCase().includes(arg) ||
+          plusDays(today, p.offset).includes(arg),
+      ).map((p): SuggestionItem => {
+        const iso = plusDays(today, p.offset);
+        return {
+          key: `due:${p.key}`,
+          label: p.label,
+          hint: iso,
+          icon: <Timer size={14} />,
+          insert: `@due:${p.key} `,
+        };
+      });
+    }
+    if (cmd === "priority:") {
+      return PRIORITY_PRESETS.filter(
+        (p) => p.key.includes(arg) || p.label.toLowerCase().includes(arg),
+      ).map(
+        (p): SuggestionItem => ({
+          key: `priority:${p.key}`,
+          label: p.label,
+          icon: <Flag size={14} />,
+          insert: `@priority:${p.key} `,
+        }),
+      );
+    }
+
+    const commandItems: SuggestionItem[] = (
+      [
+        {
+          key: "cmd:folder",
+          name: "folder",
+          label: "@folder",
+          hint: "Project",
+          icon: <Folder size={14} />,
+          insert: "@folder:",
+        },
+        {
+          key: "cmd:due",
+          name: "due",
+          label: "@due",
+          hint: "Due date",
+          icon: <Timer size={14} />,
+          insert: "@due:",
+        },
+        {
+          key: "cmd:priority",
+          name: "priority",
+          label: "@priority",
+          hint: "Priority",
+          icon: <Flag size={14} />,
+          insert: "@priority:",
+        },
+      ] as const
+    ).filter((c) => !arg || c.name.includes(arg));
+
+    return arg ? [...commandItems, ...folderItems("@")] : commandItems;
+  })();
   const activeSuggest = suggestions.length
     ? Math.min(suggestIdx, suggestions.length - 1)
     : 0;
 
-  function applySuggestion(f: (typeof folders)[number]) {
+  function applySuggestion(item: SuggestionItem) {
     if (!query) return;
-    const inserted =
-      "@" + (/\s/.test(f.path) ? '"' + f.path + '"' : f.path) + " ";
     const after = text.slice(Math.min(caret, text.length));
+    const trailingSpace = item.insert.endsWith(" ");
     const nextText =
-      text.slice(0, query.index) + inserted + after.replace(/^\s+/, "");
-    const nextCaret = query.index + inserted.length;
+      text.slice(0, query.index) +
+      item.insert +
+      (trailingSpace ? after.replace(/^\s+/, "") : after);
+    const nextCaret = query.index + item.insert.length;
     setText(nextText);
     setCaret(nextCaret);
     setSuggestIdx(0);
@@ -87,6 +198,7 @@ export function QuickAddBar({
                 id: crypto.randomUUID(),
                 title,
                 due: effectiveDue,
+                ...(priority ? { priority } : {}),
                 ...(scheduledDate ? { scheduled_date: scheduledDate } : {}),
                 ...(estimateMin !== null ? { estimate_min: estimateMin } : {}),
                 folder_id,
@@ -173,7 +285,9 @@ export function QuickAddBar({
                           <FolderIcon name={folderMeta?.icon} size={12} />
                         </span>
                       ) : t.kind === "due" ? (
-                        <Calendar size={12} />
+                        <Timer size={12} />
+                      ) : t.kind === "priority" ? (
+                        <Flag size={12} />
                       ) : t.kind === "duration" ? (
                         <Clock size={12} />
                       ) : (
@@ -274,30 +388,27 @@ export function QuickAddBar({
         </div>
       </form>
       {query && suggestions.length > 0 && (
-        <div className="qa-suggestions" role="listbox" aria-label="Folders">
-          {suggestions.map((f, idx) => {
-            const meta = board.folders[f.id];
-            return (
-              <button
-                key={f.id}
-                type="button"
-                role="option"
-                aria-selected={idx === activeSuggest}
-                className={`menu-item${idx === activeSuggest ? " active" : ""}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setSuggestIdx(idx)}
-                onClick={() => applySuggestion(f)}
-              >
-                <span
-                  style={meta?.color ? { color: meta.color } : undefined}
-                  aria-hidden="true"
-                >
-                  <FolderIcon name={meta?.icon} size={14} />
-                </span>
-                <span>{f.path}</span>
-              </button>
-            );
-          })}
+        <div
+          className="qa-suggestions"
+          role="listbox"
+          aria-label="Quick add suggestions"
+        >
+          {suggestions.map((item, idx) => (
+            <button
+              key={item.key}
+              type="button"
+              role="option"
+              aria-selected={idx === activeSuggest}
+              className={`menu-item${idx === activeSuggest ? " active" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setSuggestIdx(idx)}
+              onClick={() => applySuggestion(item)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.hint && <span className="qa-suggest-hint">{item.hint}</span>}
+            </button>
+          ))}
         </div>
       )}
     </div>
