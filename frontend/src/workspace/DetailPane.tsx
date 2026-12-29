@@ -547,8 +547,8 @@ function Editor({
               )}
               {inherited && deadline && (
                 <span>
-                  Deadline {deadline.replace(/T24:00$/, "").replace("T", " ")} ·
-                  Inherited
+                  Follow-up{" "}
+                  {deadline.replace(/T24:00$/, "").replace("T", " ")}
                 </span>
               )}
             </div>

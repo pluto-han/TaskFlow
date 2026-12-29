@@ -231,11 +231,18 @@ export function TaskRow({
                 </span>
               )}
               {smartDue && (
-                <time dateTime={dueDate} className={smartDue.tone || undefined}>
+                <time
+                  dateTime={dueDate}
+                  className={smartDue.tone || undefined}
+                  title={
+                    inherited
+                      ? `Needed by ${smartDue.label} for a downstream follow-up task`
+                      : undefined
+                  }
+                >
                   {smartDue.clock && <Clock size={11} aria-hidden="true" />}
                   <span>
-                    {smartDue.label}
-                    {inherited ? " · inherited" : ""}
+                    {inherited ? `Follow-up ${smartDue.label}` : smartDue.label}
                   </span>
                 </time>
               )}

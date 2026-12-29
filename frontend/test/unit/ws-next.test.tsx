@@ -80,7 +80,7 @@ it("groups effective deadlines by the workspace calendar date", async () => {
       within(screen.getByRole("region", { name })).getByText(title),
     ).toBeVisible();
   }
-  expect(screen.getByText(/inherited/)).toBeVisible();
+  expect(screen.getByText(/Follow-up/)).toBeVisible();
 });
 it("reveals downstream tasks on demand and selects one", async () => {
   const select = setup(plan);
