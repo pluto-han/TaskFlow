@@ -128,7 +128,7 @@ function FolderActionsMenu({ folderId }: { folderId: string }) {
     );
     setBusy(false);
     if (ok) {
-      navigate(folder.parent_id ? `/folders/${folder.parent_id}` : "/folders");
+      navigate(folder.parent_id ? `/folders/${folder.parent_id}` : "/today");
     }
   }
 
@@ -313,12 +313,11 @@ export function FolderHeader({
   return (
     <header className="main-head">
       <div className="head-left">
-        {folder && inRouter && (
+        {folder && inRouter && parents.length > 0 && (
           <nav className="crumbs" aria-label="Breadcrumb">
-            <Link to="/folders">Folders</Link>
-            {parents.map((f) => (
+            {parents.map((f, i) => (
               <span key={f.id} className="crumb">
-                {" / "}
+                {i > 0 ? " / " : ""}
                 <Link to={"/folders/" + f.id}>{f.name}</Link>
               </span>
             ))}

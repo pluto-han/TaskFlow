@@ -270,7 +270,7 @@ export function Sidebar({
     if (saved) {
       deleteDialog.current?.close();
       setDeleteTarget(null);
-      if (currentFolderId === target.id) navigate("/next");
+      if (currentFolderId === target.id) navigate("/today");
     }
   }
 
@@ -590,9 +590,7 @@ export function Sidebar({
         </div>
 
         <div className="sb-label">
-          <NavLink to="/folders" end>
-            Projects
-          </NavLink>
+          <span>Projects</span>
           <div className="sb-label-actions">
             <button
               type="button"
