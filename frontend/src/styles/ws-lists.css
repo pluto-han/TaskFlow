@@ -1053,6 +1053,24 @@
   pointer-events: none;
 }
 
+.tf-ws .graph-band-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.tf-ws .graph-band-ic {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+}
+
 .tf-ws .graph-wrap .react-flow {
   color-scheme: inherit;
   --xy-background-color: transparent;

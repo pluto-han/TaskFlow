@@ -23,6 +23,7 @@ import {
 import { useWindowWidth } from "./columns";
 import type { WorkspaceEdge } from "./dag";
 import { formatSmartDate } from "./dateFormat";
+import { FolderIcon } from "./folderIcons";
 import { FolderHeader, type FolderProps } from "./FolderListView";
 import {
   edgeKey,
@@ -446,17 +447,46 @@ function GraphCanvas({
                 }}
               >
                 <ViewportPortal>
-                  {layout.bands.map(({ x, y, width, height }, i) => (
-                    <div
-                      key={i}
-                      className="graph-band"
-                      style={{
-                        transform: `translate(${x}px, ${y}px)`,
-                        width,
-                        height,
-                      }}
-                    />
-                  ))}
+                  {layout.bands.map(({ x, y, width, height, tasks }, i) => {
+                    const bandFolderIds = new Set(
+                      tasks.map((id) => board.tasks[id]?.folder_id ?? ""),
+                    );
+                    const bandFolderId =
+                      bandFolderIds.size === 1
+                        ? [...bandFolderIds][0]
+                        : folderId;
+                    const bandFolder = board.folders[bandFolderId];
+                    const bandLabel =
+                      bandFolder?.name ?? board.folders[folderId]?.name ?? "";
+                    return (
+                      <div
+                        key={i}
+                        className="graph-band"
+                        style={{
+                          transform: `translate(${x}px, ${y}px)`,
+                          width,
+                          height,
+                        }}
+                      >
+                        {bandLabel && (
+                          <div className="graph-band-label">
+                            <span
+                              className="graph-band-ic"
+                              style={
+                                bandFolder?.color
+                                  ? { color: bandFolder.color }
+                                  : undefined
+                              }
+                              aria-hidden="true"
+                            >
+                              <FolderIcon name={bandFolder?.icon} size={13} />
+                            </span>
+                            <span>{bandLabel}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </ViewportPortal>
               </ReactFlow>
             )

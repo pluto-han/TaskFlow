@@ -172,8 +172,8 @@ export interface Layout extends Size {
   at: Map<string, Place & Size>;
   /** SVG paths of the dependencies, by `before>after`. */
   paths: Map<string, string>;
-  /** What is drawn under each chain, to tell it from the next; nothing with but one and nothing else. */
-  bands: (Size & Place)[];
+  /** What is drawn under each chain, to tell it from the next. */
+  bands: (Size & Place & { tasks: string[] })[];
 }
 
 export const edgeKey = ([a, b]: Dependency) => `${a}>${b}`;
@@ -210,27 +210,31 @@ export async function graphLayout(
   const at: Layout["at"] = new Map();
   const paths: Layout["paths"] = new Map();
   const bands: Layout["bands"] = [];
+  const bandHeader = 28;
   const start = between + band;
   let [x, y, right, bottom] = [start, start, 0, 0];
-  for (const chain of await Promise.all(
+  const laidOut = await Promise.all(
     chains.map((c) =>
       layoutChain(c, sized(widest(c.tasks, c.edges)), across, beside, layers),
     ),
-  )) {
+  );
+  for (const [idx, chain] of laidOut.entries()) {
     if (bands.length && (across || x + chain.width! + start > room))
       [x, y] = [start, bottom + band + between + band];
+    const bodyY = y + bandHeader;
     for (const n of chain.children!)
-      at.set(n.id, { x: x + n.x!, y: y + n.y!, width: n.width!, height });
+      at.set(n.id, { x: x + n.x!, y: bodyY + n.y!, width: n.width!, height });
     for (const e of chain.edges!)
-      paths.set(e.id, path(e.sections![0], { x, y }));
+      paths.set(e.id, path(e.sections![0], { x, y: bodyY }));
     bands.push({
       x: x - band,
       y: y - band,
       width: chain.width! + 2 * band,
-      height: chain.height! + 2 * band,
+      height: chain.height! + 2 * band + bandHeader,
+      tasks: chains[idx].tasks,
     });
     right = Math.max(right, x + chain.width! + band);
-    bottom = Math.max(bottom, y + chain.height!);
+    bottom = Math.max(bottom, bodyY + chain.height!);
     x += chain.width! + band + between + band;
   }
   if (loose.length) {
@@ -256,7 +260,7 @@ export async function graphLayout(
     height: bottom + start,
     at,
     paths,
-    bands: bands.length + loose.length > 1 ? bands : [],
+    bands,
   };
 }
 
