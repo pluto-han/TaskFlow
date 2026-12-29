@@ -978,13 +978,14 @@
 
 .tf-ws .tab.active,
 .tf-ws .tab.on {
-  color: var(--on-surface);
+  color: var(--accent-primary);
+  font-weight: 600;
 }
 
 .tf-ws .tab.active .tab-ic,
 .tf-ws .tab.on .tab-ic {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+  background: transparent;
+  color: var(--accent-primary);
 }
 
 .tf-ws .tab-label {
