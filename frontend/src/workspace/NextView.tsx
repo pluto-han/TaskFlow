@@ -45,7 +45,7 @@ function formatTodayHeader(timezone: string) {
   try {
     return new Intl.DateTimeFormat(undefined, {
       timeZone: timezone || "UTC",
-      weekday: "long",
+      weekday: "short",
       month: "short",
       day: "numeric",
     }).format(new Date());
@@ -487,10 +487,10 @@ export function NextView({
     <>
       <header className="main-head">
         <div className="head-left">
+          <h1 className="main-title">Next</h1>
           <div className="crumbs">
             <span>{formatTodayHeader(board.timezone)}</span>
           </div>
-          <h1 className="main-title">Next</h1>
         </div>
         <div className="head-actions">
           <button
