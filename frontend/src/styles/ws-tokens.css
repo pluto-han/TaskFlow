@@ -12,7 +12,6 @@
 
 :is(.tf-ws, .public-shell) {
   color-scheme: light;
-  --text-scale: 1;
   --text-weight: 400;
   --leading: 1.4;
 
@@ -50,7 +49,7 @@
 
   --brand-mark-bg: #1b7a52;
 
-  /* Legacy compatibility aliases (preserved until ui-07 cleanup) */
+  /* Compatibility aliases referenced by workspace stylesheets */
   --surface: var(--bg-canvas);
   --surface-low: var(--bg-sidebar);
   --group-bg: var(--bg-elevated);
@@ -79,7 +78,6 @@
   --error: var(--status-danger);
   --error-container: var(--status-danger-bg);
   --warn: var(--status-warn);
-  --on-warn: #ffffff;
   --inverse-surface: #141517;
   --inverse-on-surface: #ffffff;
   --inverse-primary: #3fb984;
@@ -91,9 +89,6 @@
   --shadow-drawer: 8px 0 28px rgba(0, 0, 0, 0.16);
   --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.16);
 
-  --graph-ready: var(--accent-soft);
-  --graph-waiting: var(--bg-elevated);
-  --graph-done: var(--bg-subtle);
   --graph-edge: var(--rail-line);
 
   --font:
@@ -119,7 +114,6 @@
   --r-card: var(--r-lg);
   --r-btn: var(--r-md);
   --r-field: var(--r-md);
-  --r-capsule: var(--r-xl);
   --r-modal: var(--r-xl);
 
   --safe-top: env(safe-area-inset-top, 0px);
@@ -127,15 +121,11 @@
   --tabbar-h: calc(62px + var(--safe-bottom));
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-exit: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
   --pace: 1;
   --in-panel: calc(0.28s * var(--pace));
   --in-card: calc(0.2s * var(--pace));
   --in-menu: calc(0.14s * var(--pace));
-  --out-panel: calc(0.16s * var(--pace));
-  --out-card: calc(0.12s * var(--pace));
-  --out-menu: calc(0.1s * var(--pace));
 
   background: var(--bg-canvas);
   color: var(--text-primary);
@@ -287,7 +277,6 @@
   --on-primary: #0d1612;
   --top-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --press: rgba(236, 238, 242, 0.06);
-  --on-warn: #141517;
   --inverse-surface: #eceef2;
   --inverse-on-surface: #141517;
   --inverse-primary: #1b7a52;
