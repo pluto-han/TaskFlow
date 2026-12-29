@@ -2,9 +2,12 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Folder } from "lucide-react";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
 import { QuickAddBar } from "./QuickAddBar";
+import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
+import { TaskRow } from "./TaskRow";
+import { formatDurationClock, isScheduled } from "./timeGrid";
 
 type CalendarMode = "month" | "week" | "year";
 
@@ -344,11 +347,21 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   }
 
   const selectedTasks = tasksByDay.get(selectedDate) ?? [];
+  const unscheduledTasks = useMemo(
+    () =>
+      Object.values(board.tasks)
+        .filter((t) => !t.archived && t.status === "open" && !isScheduled(t))
+        .sort((a, b) =>
+          a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0,
+        ),
+    [board.tasks],
+  );
+  const workweekDays = currentWeek.slice(0, 5);
   const modeIndex = mode === "month" ? 0 : mode === "week" ? 1 : 2;
 
   return (
     <>
-      <header className="main-head cal-narrow">
+      <header className={`main-head${mode === "week" ? "" : " cal-narrow"}`}>
         <div className="head-left">
           <div className="cal-bar">
             <h1 className="main-title">{title}</h1>
@@ -405,115 +418,155 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
         </div>
       </header>
 
-      <div className="main-scroll">
-        <div className="cal-page">
-          {mode === "month" && (
-            <>
-              <div className="cal-week" aria-hidden="true">
-                {WEEKDAYS.map((day) => (
-                  <span key={day}>{day}</span>
-                ))}
-              </div>
-              <div className="cal-grid" role="grid" aria-label={title}>
-                {rows.map((week) => (
-                  <div className="cal-row" role="row" key={week[0]}>
-                    {week.map((iso) =>
-                      renderDayCell(iso, iso.startsWith(monthPrefix)),
-                    )}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {mode === "week" && (
-            <>
-              <div className="cal-week" aria-hidden="true">
-                {WEEKDAYS.map((day) => (
-                  <span key={day}>{day}</span>
-                ))}
-              </div>
-              <div className="cal-grid" role="grid" aria-label={title}>
-                <div className="cal-row" role="row">
-                  {currentWeek.map((iso) => renderDayCell(iso, true))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {mode === "year" && (
-            <div className="cal-year">
-              {Array.from({ length: 12 }, (_, idx) => {
-                const m = idx + 1;
-                const totalDays = daysInMonth(cursor.year, m);
-                const skip = mondayIndex(new Date(Date.UTC(cursor.year, idx, 1)));
-                return (
-                  <button
-                    type="button"
-                    key={m}
-                    className="cal-mini"
-                    onClick={() => {
-                      setCursor({ year: cursor.year, month: m });
-                      setMode("month");
-                    }}
-                  >
-                    <h3>{MONTHS_SHORT[idx]}</h3>
-                    <div className="cal-mini-grid" aria-hidden="true">
-                      {Array.from({ length: totalDays }, (_, dIdx) => {
-                        const iso = toIso(cursor.year, m, dIdx + 1);
-                        const heat = heatClass(doneByDay.get(iso) ?? 0);
-                        const hasDue = (dueByDay.get(iso)?.open ?? 0) > 0;
-                        return (
-                          <span
-                            key={iso}
-                            className={[
-                              "cal-mini-cell",
-                              heat || (hasDue ? "heat-1" : ""),
-                              iso === today && "today",
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                            style={
-                              dIdx === 0
-                                ? { gridColumnStart: skip + 1 }
-                                : undefined
-                            }
-                          />
-                        );
-                      })}
-                    </div>
-                  </button>
-                );
-              })}
+      {mode === "week" ? (
+        <div className="cal-workweek-shell">
+          <div className="cal-workweek-grid">
+            <SchedulePanel
+              days={workweekDays}
+              selectedId={selectedId}
+              onSelect={onSelect}
+              showColumnHeaders
+            />
+          </div>
+          <aside className="cal-backlog" aria-label="Unscheduled backlog">
+            <div className="cal-backlog-head">
+              <span>Unscheduled</span>
+              <span className="fold-count">{unscheduledTasks.length}</span>
             </div>
-          )}
-
-          {mode !== "year" && (
-            <section
-              className="cal-day"
-              aria-label={`Tasks for ${formatDayHeading(selectedDate)}`}
-            >
-              <div className="cal-day-head">
-                <h2 className="cal-date">{formatDayHeading(selectedDate)}</h2>
-                <span className="fold-count" style={{ fontSize: 13, color: "var(--on-surface-variant)" }}>
-                  {selectedTasks.length}{" "}
-                  {selectedTasks.length === 1 ? "task" : "tasks"}
-                </span>
-              </div>
-              <QuickAddBar
-                defaultDue={selectedDate}
-                narrow
-                placeholder={`Add a task for ${formatDayHeading(selectedDate)}…`}
-              />
-              {selectedTasks.length > 0 ? (
-                renderTaskList(selectedTasks)
+            <div className="cal-backlog-list">
+              {unscheduledTasks.length > 0 ? (
+                <div className="group">
+                  {unscheduledTasks.map((task) => {
+                    const summary = view.summary[task.id];
+                    const folder = board.folders[task.folder_id];
+                    return (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        status={summary?.status ?? "ready"}
+                        today={today}
+                        deadline={task.due}
+                        folder={folder}
+                        showFolder={Boolean(folder)}
+                        estimateLabel={
+                          task.estimate_min
+                            ? formatDurationClock(task.estimate_min)
+                            : ""
+                        }
+                        selected={selectedId === task.id}
+                        onToggleDone={() => toggleTask(task)}
+                        onSelect={() => onSelect(task.id)}
+                      />
+                    );
+                  })}
+                </div>
               ) : (
-                <p className="empty">No tasks scheduled for this day.</p>
+                <p className="empty">All open tasks are scheduled.</p>
               )}
-            </section>
-          )}
+            </div>
+          </aside>
         </div>
-      </div>
+      ) : (
+        <div className="main-scroll">
+          <div className="cal-page">
+            {mode === "month" && (
+              <>
+                <div className="cal-week" aria-hidden="true">
+                  {WEEKDAYS.map((day) => (
+                    <span key={day}>{day}</span>
+                  ))}
+                </div>
+                <div className="cal-grid" role="grid" aria-label={title}>
+                  {rows.map((week) => (
+                    <div className="cal-row" role="row" key={week[0]}>
+                      {week.map((iso) =>
+                        renderDayCell(iso, iso.startsWith(monthPrefix)),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {mode === "year" && (
+              <div className="cal-year">
+                {Array.from({ length: 12 }, (_, idx) => {
+                  const m = idx + 1;
+                  const totalDays = daysInMonth(cursor.year, m);
+                  const skip = mondayIndex(
+                    new Date(Date.UTC(cursor.year, idx, 1)),
+                  );
+                  return (
+                    <button
+                      type="button"
+                      key={m}
+                      className="cal-mini"
+                      onClick={() => {
+                        setCursor({ year: cursor.year, month: m });
+                        setMode("month");
+                      }}
+                    >
+                      <h3>{MONTHS_SHORT[idx]}</h3>
+                      <div className="cal-mini-grid" aria-hidden="true">
+                        {Array.from({ length: totalDays }, (_, dIdx) => {
+                          const iso = toIso(cursor.year, m, dIdx + 1);
+                          const heat = heatClass(doneByDay.get(iso) ?? 0);
+                          const hasDue = (dueByDay.get(iso)?.open ?? 0) > 0;
+                          return (
+                            <span
+                              key={iso}
+                              className={[
+                                "cal-mini-cell",
+                                heat || (hasDue ? "heat-1" : ""),
+                                iso === today && "today",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                              style={
+                                dIdx === 0
+                                  ? { gridColumnStart: skip + 1 }
+                                  : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {mode !== "year" && (
+              <section
+                className="cal-day"
+                aria-label={`Tasks for ${formatDayHeading(selectedDate)}`}
+              >
+                <div className="cal-day-head">
+                  <h2 className="cal-date">{formatDayHeading(selectedDate)}</h2>
+                  <span
+                    className="fold-count"
+                    style={{ fontSize: 13, color: "var(--on-surface-variant)" }}
+                  >
+                    {selectedTasks.length}{" "}
+                    {selectedTasks.length === 1 ? "task" : "tasks"}
+                  </span>
+                </div>
+                <QuickAddBar
+                  defaultDue={selectedDate}
+                  narrow
+                  placeholder={`Add a task for ${formatDayHeading(selectedDate)}…`}
+                />
+                {selectedTasks.length > 0 ? (
+                  renderTaskList(selectedTasks)
+                ) : (
+                  <p className="empty">No tasks scheduled for this day.</p>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

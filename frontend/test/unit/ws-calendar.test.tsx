@@ -166,6 +166,8 @@ it("switches between Month, Week, and Year modes and navigates periods", async (
 
   fireEvent.click(screen.getByRole("button", { name: "Week" }));
   expect(screen.getByRole("heading", { name: /Dec 21 – Dec 27, 2026/ })).toBeVisible();
+  expect(screen.getByLabelText("Unscheduled backlog")).toBeVisible();
+  expect(screen.getByText("Release build")).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Year" }));
   expect(screen.getByRole("heading", { name: "2026" })).toBeVisible();
