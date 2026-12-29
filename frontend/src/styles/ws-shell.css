@@ -12,12 +12,13 @@
 }
 
 .tf-ws .desk-cols {
-  --side-w: var(--sidebar, 272px);
-  --pane-w: var(--pane, 400px);
+  --rail-w: 44px;
+  --side-w: var(--sidebar, 232px);
+  --pane-w: var(--pane, 380px);
   --clear: 60px;
   position: relative;
   display: grid;
-  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--pane-w);
+  grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr) var(--pane-w);
   height: 100%;
   transition: grid-template-columns 0.2s var(--ease);
 }
@@ -30,8 +31,164 @@
   --pane-w: 0px;
 }
 
+.tf-ws .desk-cols.dual-right {
+  grid-template-columns:
+    var(--rail-w) var(--side-w) minmax(0, 1fr) var(--dual-detail-w, 380px)
+    var(--dual-schedule-w, 380px);
+}
+
 .tf-ws .desk-cols.over {
-  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr);
+}
+
+/* 44px / 48px Unified Workspace Launch Bar */
+.tf-ws .launch-bar {
+  width: var(--rail-w, 44px);
+  height: 100%;
+  background: var(--bg-rail);
+  border-right: 1px solid var(--border-hairline);
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  z-index: 3;
+}
+
+.tf-ws .launch-top,
+.tf-ws .launch-bot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tf-ws .launch-top {
+  gap: 8px;
+}
+
+.tf-ws .launch-bot {
+  gap: 6px;
+}
+
+.tf-ws .launch-brand {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+
+.tf-ws .launch-div {
+  width: 20px;
+  height: 1px;
+  background: var(--border-hairline);
+  margin: 1px 0;
+}
+
+.tf-ws .launch-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .launch-btn.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+@media (hover: hover) {
+  .tf-ws .launch-btn:hover {
+    background: var(--bg-selected);
+    color: var(--text-primary);
+  }
+}
+
+.tf-ws .launch-btn.active {
+  background: var(--bg-elevated);
+  color: var(--accent-primary);
+  box-shadow: var(--shadow-1);
+}
+
+/* Right dynamic slot header & dual panes */
+.tf-ws .right-slot,
+.tf-ws .dual-pane {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  border-left: 1px solid var(--border-hairline);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tf-ws .right-slot-bar {
+  height: 52px;
+  flex: none;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.tf-ws .right-slot-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+
+.tf-ws .right-slot-seg button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.tf-ws .right-slot-seg button.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-1);
+}
+
+.tf-ws .right-slot-seg button:disabled {
+  opacity: 0.45;
+}
+
+.tf-ws .right-reopen-btn {
+  position: fixed;
+  top: 8px;
+  right: 10px;
+  z-index: 6;
+}
+
+.tf-ws .ws-sync-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-popover);
 }
 
 .tf-ws .desk-cols.resizing,
@@ -100,7 +257,7 @@
 }
 
 .tf-ws .sb-inner {
-  width: var(--sidebar, 272px);
+  width: var(--sidebar, 232px);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -108,10 +265,12 @@
 }
 
 .tf-ws .sb-head {
-  padding: 18px 16px 12px 18px;
+  height: 52px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  border-bottom: 1px solid var(--border-hairline);
   flex: none;
 }
 

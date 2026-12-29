@@ -8,13 +8,16 @@ import {
 import { NavLink } from "react-router";
 import {
   Calendar,
+  ChevronsLeft,
+  ChevronsRight,
   CircleCheck,
   Folder,
+  ListTodo,
   PanelLeft,
   Settings,
-  StepForward,
 } from "lucide-react";
 import { useColumns, useWindowWidth } from "./columns";
+import { LaunchBar } from "./LaunchBar";
 import { useWorkspaceTheme } from "./theme";
 import "../styles/ws-shell.css";
 import "../styles/ws-lists.css";
@@ -24,12 +27,14 @@ import "../styles/ws-dates.css";
 import "../styles/ws-controls.css";
 
 const tabs = [
-  ["Next", "/next", StepForward],
+  ["Next", "/next", ListTodo],
   ["Calendar", "/calendar", Calendar],
   ["Folders", "/folders", Folder],
   ["Done", "/done", CircleCheck],
   ["Settings", "/workspace/settings", Settings],
 ] as const;
+
+export type RightSlotMode = "schedule" | "details";
 
 interface ShellProps {
   sidebar: (collapse: () => void) => ReactNode;
@@ -37,8 +42,10 @@ interface ShellProps {
     | ReactNode
     | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
   detail?: ReactNode;
+  schedule?: ReactNode;
   onCloseDetail?: () => void;
   snackbar?: ReactNode;
+  syncNotice?: string;
 }
 
 function Overlay({
@@ -106,25 +113,52 @@ export function WorkspaceShell({
   sidebar,
   children,
   detail,
+  schedule,
   onCloseDetail,
   snackbar,
+  syncNotice,
 }: ShellProps) {
   const theme = useWorkspaceTheme();
   const width = useWindowWidth();
   const mobile = width < 768;
   const over = width < 1024;
+  const dualRight = width >= 1920;
+  const ultrawide = width >= 3440;
+  const railWidth = ultrawide ? 48 : 44;
+
   const [collapsed, setCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightTab, setRightTab] = useState<RightSlotMode>(() =>
+    detail ? "details" : "schedule",
+  );
   const [drawer, setDrawer] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const prevDetail = useRef(Boolean(detail));
+  useEffect(() => {
+    const hasDetail = Boolean(detail);
+    if (hasDetail && !prevDetail.current) {
+      setRightTab("details");
+      setRightCollapsed(false);
+    } else if (!hasDetail && prevDetail.current) {
+      setRightTab("schedule");
+    }
+    prevDetail.current = hasDetail;
+  }, [detail]);
+
   const open = !mobile && !collapsed;
+  const hasRightSlot = Boolean(detail || schedule) && !rightCollapsed;
   const { shown, edge, dragging } = useColumns(
-    { sidebar: open, pane: !!detail },
+    { sidebar: open, pane: hasRightSlot && !dualRight },
     width,
     over,
+    railWidth,
   );
+
   function closeDrawer() {
     setDrawer(false);
   }
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Tab" || e.key.startsWith("Arrow")) {
@@ -141,6 +175,7 @@ export function WorkspaceShell({
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, []);
+
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -194,15 +229,27 @@ export function WorkspaceShell({
         {detail && (
           <Overlay close={() => onCloseDetail?.()}>{detail}</Overlay>
         )}
+        {syncNotice && (
+          <div className="ws-sync-toast" role="status" aria-live="polite">
+            {syncNotice}
+          </div>
+        )}
         {snackbar && <div className="snackbar-host ws-snackbar">{snackbar}</div>}
       </div>
     );
   }
 
+  const activeMode: RightSlotMode =
+    detail && (!schedule || rightTab === "details") ? "details" : "schedule";
+  const showDual = dualRight && !over && (Boolean(detail) || Boolean(schedule));
+  const detailDualW = width >= 2560 ? 440 : 380;
+  const scheduleDualW = ultrawide ? 860 : width >= 2560 ? 440 : 380;
+
   const colsClass = [
     "desk-cols",
     !open && "side-closed",
-    (!detail || over) && "pane-closed",
+    (!hasRightSlot || over || showDual) && "pane-closed",
+    showDual && "dual-right",
     over && "over",
     dragging && "resizing",
   ]
@@ -210,13 +257,21 @@ export function WorkspaceShell({
     .join(" ");
 
   const colsStyle = {
+    "--rail-w": `${railWidth}px`,
     "--sidebar": `${shown.sidebar}px`,
     "--pane": `${shown.pane}px`,
+    "--dual-detail-w": detail ? `${detailDualW}px` : "0px",
+    "--dual-schedule-w": schedule && !rightCollapsed ? `${scheduleDualW}px` : "0px",
   } as CSSProperties;
 
   return (
     <div ref={rootRef} className="tf-ws desk" data-dragging={dragging}>
       <div className={colsClass} style={colsStyle}>
+        <LaunchBar
+          treeOpen={open}
+          onToggleTree={() => setCollapsed((c) => !c)}
+          wide={ultrawide}
+        />
         {open ? (
           <aside className="sidebar" style={{ width: shown.sidebar }}>
             <div className="sb-inner" style={{ width: shown.sidebar }}>
@@ -225,36 +280,108 @@ export function WorkspaceShell({
             <div className="col-edge sidebar-edge ws-edge" {...edge("sidebar")} />
           </aside>
         ) : (
-          <>
-            <div aria-hidden="true" />
-            <button
-              type="button"
-              className="icon-btn side-toggle ws-open"
-              aria-label="Open sidebar"
-              onClick={() => setCollapsed(false)}
-            >
-              <PanelLeft size={20} />
-            </button>
-          </>
+          <div aria-hidden="true" />
         )}
         <main className="main">{content}</main>
-        {detail && !over ? (
+
+        {showDual ? (
+          <>
+            {detail ? (
+              <aside
+                aria-label="Task details"
+                className="detail-pane dual-pane"
+                style={{ width: detailDualW }}
+              >
+                <div className="pane-inner">{detail}</div>
+              </aside>
+            ) : (
+              <div aria-hidden="true" />
+            )}
+            {schedule && !rightCollapsed ? (
+              <aside
+                aria-label="Today schedule"
+                className="schedule-pane dual-pane"
+                style={{ width: scheduleDualW }}
+              >
+                <div className="pane-inner">{schedule}</div>
+              </aside>
+            ) : (
+              <div aria-hidden="true" />
+            )}
+          </>
+        ) : hasRightSlot && !over ? (
           <aside
-            aria-label="Task details"
-            className="detail-pane"
+            aria-label={
+              activeMode === "details" ? "Task details" : "Today schedule"
+            }
+            className="detail-pane right-slot"
             style={{ width: shown.pane }}
           >
             <div className="col-edge pane-edge ws-edge" {...edge("pane")} />
-            <div className="pane-inner">{detail}</div>
+            {schedule && (
+              <div className="right-slot-bar">
+                <div className="right-slot-seg" role="tablist" aria-label="Right panel mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMode === "schedule"}
+                    className={activeMode === "schedule" ? "active" : ""}
+                    onClick={() => setRightTab("schedule")}
+                  >
+                    Schedule
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMode === "details"}
+                    className={activeMode === "details" ? "active" : ""}
+                    disabled={!detail}
+                    onClick={() => setRightTab("details")}
+                  >
+                    Details
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn sm right-collapse-btn"
+                  aria-label="Collapse right panel"
+                  title="Collapse right panel (])"
+                  onClick={() => setRightCollapsed(true)}
+                >
+                  <ChevronsRight size={15} />
+                </button>
+              </div>
+            )}
+            <div className="pane-inner">
+              {activeMode === "details" ? detail : schedule}
+            </div>
           </aside>
         ) : (
           !over && <div aria-hidden="true" />
         )}
       </div>
+
+      {!over && rightCollapsed && Boolean(detail || schedule) && (
+        <button
+          type="button"
+          className="icon-btn right-reopen-btn"
+          aria-label="Open right panel"
+          title="Open right panel (])"
+          onClick={() => setRightCollapsed(false)}
+        >
+          <ChevronsLeft size={16} />
+        </button>
+      )}
+
       {detail && over && (
         <Overlay close={() => onCloseDetail?.()} width={shown.pane}>
           {detail}
         </Overlay>
+      )}
+      {syncNotice && (
+        <div className="ws-sync-toast" role="status" aria-live="polite">
+          {syncNotice}
+        </div>
       )}
       {snackbar && <div className="snackbar-host ws-snackbar">{snackbar}</div>}
     </div>

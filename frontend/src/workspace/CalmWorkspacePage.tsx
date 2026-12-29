@@ -46,7 +46,13 @@ function Workspace() {
   const mode = params.get("view") === "graph" ? "graph" : "list";
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
-  const { undoToast, undo } = useWorkspace();
+  const { undoToast, undo, syncState } = useWorkspace();
+  const syncNotice =
+    syncState === "error"
+      ? "Sync failed — retrying…"
+      : syncState === "reconnecting"
+        ? "Reconnecting to sync…"
+        : "";
 
   function update(key: string, value: string) {
     setParams(
@@ -178,6 +184,7 @@ function Workspace() {
         ) : undefined
       }
       onCloseDetail={() => select("")}
+      syncNotice={syncNotice}
       snackbar={<UndoSnackbar suppressCycle={inFolders && mode === "graph"} />}
     >
       {view}

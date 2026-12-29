@@ -9,7 +9,6 @@ import {
   Ellipsis,
   Folder,
   FolderPlus,
-  PanelLeftClose,
   Pencil,
   Plus,
   Search,
@@ -28,7 +27,10 @@ interface SidebarProps {
   query?: string;
 }
 
-export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
+export function Sidebar({
+  onSearch,
+  query = "",
+}: SidebarProps) {
   const { user } = useAuth();
   const { board, view, syncState, mutate } = useWorkspace();
   const navigate = useNavigate();
@@ -305,14 +307,6 @@ export function Sidebar({ onCollapse, onSearch, query = "" }: SidebarProps) {
           </span>
           <span>TaskFlow</span>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Collapse sidebar"
-          onClick={onCollapse}
-        >
-          <PanelLeftClose size={18} />
-        </button>
       </div>
 
       <label className="search">
