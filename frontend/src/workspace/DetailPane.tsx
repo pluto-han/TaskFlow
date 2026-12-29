@@ -9,6 +9,7 @@ import {
 import { useInRouterContext, useNavigate } from "react-router";
 import {
   ArrowUpRight,
+  Calendar,
   CalendarArrowRight,
   Clock,
   Ellipsis,
@@ -560,7 +561,7 @@ function Editor({
                   className={`set-chip${dueChipClass ? ` ${dueChipClass}` : ""}`}
                   onClick={() => openDatePicker("due")}
                 >
-                  <Clock size={14} />
+                  <Calendar size={14} />
                   <span>{task.due.replace("T", " ")}</span>
                 </button>
               ) : (
@@ -570,7 +571,7 @@ function Editor({
                     className="set-chip ghost"
                     onClick={() => openDatePicker("due")}
                   >
-                    <Clock size={14} />
+                    <Calendar size={14} />
                     <span>Due date</span>
                   </button>
                 )
