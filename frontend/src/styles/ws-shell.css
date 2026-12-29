@@ -924,7 +924,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  min-height: var(--tabbar-h);
+  height: calc(var(--tabbar-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   display: grid;
   grid-auto-flow: column;

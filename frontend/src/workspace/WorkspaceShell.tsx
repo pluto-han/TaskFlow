@@ -78,7 +78,7 @@ function writeShellState(patch: StoredShellState) {
 }
 
 interface ShellProps {
-  sidebar: (collapse: () => void) => ReactNode;
+  sidebar?: (collapse: () => void) => ReactNode;
   children:
     | ReactNode
     | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
@@ -176,8 +176,9 @@ export function WorkspaceShell({
     () => readShellState().rightCollapsed ?? false,
   );
   const [rightTab, setRightTab] = useState<RightSlotMode>(() => {
-    if (detail) return "details";
-    return readShellState().rightTab ?? "schedule";
+    const saved = readShellState().rightTab;
+    if (saved) return saved;
+    return detail ? "details" : "schedule";
   });
   const [drawer, setDrawer] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -216,7 +217,7 @@ export function WorkspaceShell({
     writeShellState({ rightTab: next });
   }
 
-  const open = !mobile && !over && !collapsed;
+  const open = Boolean(sidebar) && !mobile && !over && !collapsed;
   const hasRightSlot = Boolean(detail || schedule) && !rightCollapsed;
   const { shown, edge, dragging } = useColumns(
     { sidebar: open, pane: hasRightSlot && !dualRight },
@@ -262,14 +263,16 @@ export function WorkspaceShell({
   if (mobile) {
     return (
       <div ref={rootRef} className="tf-ws phone" data-dragging={dragging}>
-        <button
-          type="button"
-          className="icon-btn mobile-open ws-open"
-          aria-label="Open sidebar"
-          onClick={() => setDrawer(true)}
-        >
-          <PanelLeft size={20} />
-        </button>
+        {sidebar && (
+          <button
+            type="button"
+            className="icon-btn mobile-open ws-open"
+            aria-label="Open sidebar"
+            onClick={() => setDrawer(true)}
+          >
+            <PanelLeft size={20} />
+          </button>
+        )}
         <main className="main">{content}</main>
         <nav aria-label="Workspace tabs" className="tabbar">
           {tabs.map(([label, to, Icon]) => (
@@ -285,7 +288,7 @@ export function WorkspaceShell({
             </NavLink>
           ))}
         </nav>
-        {drawer && (
+        {sidebar && drawer && (
           <Overlay drawer close={closeDrawer}>
             <div
               className="sb-inner"
@@ -339,12 +342,12 @@ export function WorkspaceShell({
     <div ref={rootRef} className="tf-ws desk" data-dragging={dragging}>
       <div className={colsClass} style={colsStyle}>
         <LaunchBar
-          treeOpen={over ? drawer : open}
+          treeOpen={Boolean(sidebar) && (over ? drawer : open)}
           onToggleTree={toggleTree}
           wide={ultrawide}
         />
         {!over && (
-          open ? (
+          sidebar && open ? (
             <aside className="sidebar" style={{ width: shown.sidebar }}>
               <div className="sb-inner" style={{ width: shown.sidebar }}>
                 {sidebar(() => {
@@ -379,6 +382,18 @@ export function WorkspaceShell({
                 className="schedule-pane dual-pane"
                 style={{ width: scheduleDualW }}
               >
+                <div className="right-slot-bar">
+                  <span className="schedule-slot-title">Schedule</span>
+                  <button
+                    type="button"
+                    className="icon-btn sm right-collapse-btn"
+                    aria-label="Collapse right panel"
+                    title="Collapse right panel (])"
+                    onClick={() => setRightCollapsedPref(true)}
+                  >
+                    <ChevronsRight size={15} />
+                  </button>
+                </div>
                 <div className="pane-inner">{schedule}</div>
               </aside>
             ) : (
@@ -449,7 +464,7 @@ export function WorkspaceShell({
         </button>
       )}
 
-      {over && drawer && (
+      {sidebar && over && drawer && (
         <Overlay drawer close={closeDrawer}>
           <div
             className="sb-inner"

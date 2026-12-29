@@ -185,6 +185,8 @@ function Workspace() {
     );
   }
 
+  const showSidebar =
+    pathname !== "/workspace/settings" && pathname !== "/agent";
   const showScheduleSlot =
     pathname === "/next" ||
     pathname === "/inbox" ||
@@ -192,12 +194,16 @@ function Workspace() {
 
   return (
     <WorkspaceShell
-      sidebar={() => (
-        <Sidebar
-          onOpenCommandPalette={() => setPaletteOpen(true)}
-          selectedTaskId={taskId}
-        />
-      )}
+      sidebar={
+        showSidebar
+          ? () => (
+              <Sidebar
+                onOpenCommandPalette={() => setPaletteOpen(true)}
+                selectedTaskId={taskId}
+              />
+            )
+          : undefined
+      }
       detailKey={taskId}
       detail={
         taskId ? (
@@ -244,7 +250,19 @@ function Workspace() {
               )?.click();
             }}
             onNewFolder={() => {
-              find<HTMLButtonElement>('button[aria-label="New folder"]')?.click();
+              const btn = find<HTMLButtonElement>(
+                'button[aria-label="New folder"]',
+              );
+              if (btn) {
+                btn.click();
+                return;
+              }
+              find<HTMLButtonElement>('button[aria-label="Open sidebar"]')?.click();
+              requestAnimationFrame(() => {
+                find<HTMLButtonElement>(
+                  'button[aria-label="New folder"]',
+                )?.click();
+              });
             }}
             theme={theme}
           />
