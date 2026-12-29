@@ -4,10 +4,12 @@ import {
   Bot,
   Calendar,
   CircleCheck,
+  FolderPlus,
   Inbox,
   ListTodo,
   Moon,
   PanelLeft,
+  PanelRight,
   RotateCcw,
   Search,
   Settings,
@@ -16,6 +18,22 @@ import {
 import { FolderIcon } from "./folderIcons";
 import { useWorkspace } from "./store";
 import type { useWorkspaceTheme } from "./theme";
+
+function fuzzyMatch(query: string, text: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = text.toLowerCase();
+  const tokens = q.split(/\s+/).filter(Boolean);
+  for (const token of tokens) {
+    if (hay.includes(token)) continue;
+    let ti = 0;
+    for (let hi = 0; hi < hay.length && ti < token.length; hi++) {
+      if (hay[hi] === token[ti]) ti++;
+    }
+    if (ti < token.length) return false;
+  }
+  return true;
+}
 
 interface CommandItem {
   id: string;
@@ -32,6 +50,8 @@ interface CommandPaletteProps {
   onClose: () => void;
   onSelectTask: (id: string) => void;
   onToggleSidebar: () => void;
+  onToggleRightPanel?: () => void;
+  onNewFolder?: () => void;
   theme?: ReturnType<typeof useWorkspaceTheme>;
 }
 
@@ -39,6 +59,8 @@ function CommandPaletteBody({
   onClose,
   onSelectTask,
   onToggleSidebar,
+  onToggleRightPanel,
+  onNewFolder,
   theme,
 }: Omit<CommandPaletteProps, "open">) {
   const { board, undoToast, undo } = useWorkspace();
@@ -52,8 +74,7 @@ function CommandPaletteBody({
   }, []);
 
   const items = useMemo<CommandItem[]>(() => {
-    const q = query.trim().toLowerCase();
-    const match = (text: string) => !q || text.toLowerCase().includes(q);
+    const match = (text: string) => fuzzyMatch(query, text);
     const out: CommandItem[] = [];
 
     const tasks = Object.values(board.tasks)
@@ -150,6 +171,31 @@ function CommandPaletteBody({
         },
       },
     ];
+    if (onToggleRightPanel) {
+      actions.push({
+        id: "a:right-panel",
+        group: "Actions",
+        label: "Toggle right panel",
+        shortcut: "]",
+        icon: <PanelRight size={14} />,
+        run: () => {
+          onToggleRightPanel();
+          onClose();
+        },
+      });
+    }
+    if (onNewFolder) {
+      actions.push({
+        id: "a:new-folder",
+        group: "Actions",
+        label: "New folder",
+        icon: <FolderPlus size={14} />,
+        run: () => {
+          onClose();
+          onNewFolder();
+        },
+      });
+    }
     if (theme) {
       actions.push(
         {
@@ -196,7 +242,9 @@ function CommandPaletteBody({
     board.tasks,
     navigate,
     onClose,
+    onNewFolder,
     onSelectTask,
+    onToggleRightPanel,
     onToggleSidebar,
     query,
     theme,
@@ -205,9 +253,19 @@ function CommandPaletteBody({
   ]);
 
   const activeIndex = items.length ? Math.min(cursor, items.length - 1) : 0;
+  const activeOptionId = items[activeIndex]
+    ? `cp-opt-${activeIndex}`
+    : undefined;
   const groups = (["Tasks", "Folders & Views", "Actions"] as const).filter(
     (g) => items.some((item) => item.group === g),
   );
+
+  useEffect(() => {
+    if (!activeOptionId) return;
+    document
+      .getElementById(activeOptionId)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [activeOptionId]);
 
   return (
     <div
@@ -232,6 +290,10 @@ function CommandPaletteBody({
           ref={inputRef}
           autoFocus
           type="search"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="cp-results-list"
+          aria-activedescendant={activeOptionId}
           aria-label="Search commands"
           placeholder="Search tasks, jump to a project, or run a command…"
           value={query}
@@ -243,7 +305,12 @@ function CommandPaletteBody({
         <kbd className="cp-kbd">Esc</kbd>
       </div>
 
-      <div className="cp-results" role="listbox" aria-label="Command results">
+      <div
+        id="cp-results-list"
+        className="cp-results"
+        role="listbox"
+        aria-label="Command results"
+      >
         {items.length === 0 ? (
           <p className="cp-empty">No matching tasks, folders, or commands.</p>
         ) : (
@@ -256,6 +323,7 @@ function CommandPaletteBody({
                 .map(({ item, idx }) => (
                   <button
                     key={item.id}
+                    id={`cp-opt-${idx}`}
                     type="button"
                     role="option"
                     aria-selected={idx === activeIndex}

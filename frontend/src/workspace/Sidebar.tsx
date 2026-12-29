@@ -23,7 +23,6 @@ import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
 
 interface SidebarProps {
-  onCollapse?: () => void;
   onOpenCommandPalette?: () => void;
   selectedTaskId?: string;
 }
@@ -79,9 +78,9 @@ export function Sidebar({
     children.get(folder.parent_id)!.push(folder);
     counts.set(folder.id, { ready: 0, open: 0 });
   }
-  for (const [parentId, siblings] of children.entries()) {
+  for (const [, siblings] of children.entries()) {
     siblings.sort((a, b) => {
-      if (!parentId && Boolean(a.pinned) !== Boolean(b.pinned)) {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) {
         return a.pinned ? -1 : 1;
       }
       return a.sort_key === b.sort_key
@@ -229,9 +228,9 @@ export function Sidebar({
     }
   }
 
-  async function commitStyle(color: string, icon: string) {
-    if (!styleTarget) return;
-    await mutate(
+  async function commitStyle(color: string, icon: string): Promise<boolean> {
+    if (!styleTarget) return false;
+    return mutate(
       [
         {
           type: "update_folder",
@@ -273,6 +272,10 @@ export function Sidebar({
             className={`sb-tree-row${isCurrent ? " on" : ""}`}
             style={{ paddingLeft: indent }}
             data-folder-menu
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenuFolderId(folder.id);
+            }}
           >
             {hasChildren ? (
               <button
@@ -296,7 +299,7 @@ export function Sidebar({
               className={`sb-item${isCurrent ? " on" : ""}`}
               to={`/folders/${folder.id}`}
             >
-              {depth === 0 && folder.pinned && (
+              {folder.pinned && (
                 <Pin size={11} className="sb-pin-ic" aria-label="Pinned" />
               )}
               <span

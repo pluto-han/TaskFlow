@@ -91,9 +91,9 @@ it("renders Inbox count, pinned folders first, 34px child indent, and omits lega
   expect(screen.getByText("Ops")).toBeVisible();
 });
 
-it("offers 5-item folder context menu with Pin to top and creates a subfolder", async () => {
+it("offers 5-item folder context menu via right-click or button with Pin to top and creates a subfolder", async () => {
   setup("/folders/f");
-  fireEvent.click(screen.getByLabelText("Folder actions for Ship"));
+  fireEvent.contextMenu(screen.getByRole("link", { name: /Ship/ }));
   expect(
     screen.getAllByRole("menuitem").map((m) => m.textContent),
   ).toEqual([

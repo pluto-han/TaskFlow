@@ -10,7 +10,7 @@ import {
 interface FolderStyleDialogProps {
   folder: WorkspaceFolder | null;
   onClose: () => void;
-  onSave: (color: string, icon: string) => void | Promise<void>;
+  onSave: (color: string, icon: string) => boolean | void | Promise<boolean | void>;
 }
 
 function FolderStyleContent({
@@ -20,18 +20,26 @@ function FolderStyleContent({
 }: {
   folder: WorkspaceFolder;
   onClose: () => void;
-  onSave: (color: string, icon: string) => void | Promise<void>;
+  onSave: (color: string, icon: string) => boolean | void | Promise<boolean | void>;
 }) {
   const [color, setColor] = useState(folder.color ?? "");
   const [icon, setIcon] = useState(folder.icon || "folder");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function submit() {
     if (saving) return;
     setSaving(true);
+    setError("");
     try {
-      await onSave(color, icon === "folder" ? "" : icon);
+      const ok = await onSave(color, icon === "folder" ? "" : icon);
+      if (ok === false) {
+        setError("Could not save folder style. Please try again.");
+        return;
+      }
       onClose();
+    } catch {
+      setError("Could not save folder style. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -114,6 +122,12 @@ function FolderStyleContent({
           })}
         </div>
       </div>
+
+      {error && (
+        <p className="fs-error" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="dialog-actions">
         <button type="button" className="text-btn" onClick={onClose}>

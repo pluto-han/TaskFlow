@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ChevronDown,
-  Folder,
   FolderTree,
   GitBranch,
   Sparkles,
@@ -10,6 +9,7 @@ import { dagApi } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
 import type { WorkspaceBoard, WorkspaceTask } from "./dag";
+import { FolderIcon } from "./folderIcons";
 import { plusDays } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
 import { TaskCheck } from "./TaskCheck";
@@ -379,6 +379,7 @@ export function NextView({
 
   function renderDoneRow(task: WorkspaceTask) {
     const path = folderPath(board, task.folder_id);
+    const folder = board.folders[task.folder_id];
     const rowCls = [
       "row",
       "task",
@@ -408,7 +409,12 @@ export function NextView({
               <div className="task-meta">
                 {path && (
                   <span className="m-path">
-                    <Folder size={12} />
+                    <span
+                      style={folder?.color ? { color: folder.color } : undefined}
+                      aria-hidden="true"
+                    >
+                      <FolderIcon name={folder?.icon} size={12} />
+                    </span>
                     <span>{path}</span>
                   </span>
                 )}
@@ -431,6 +437,7 @@ export function NextView({
       deadline !==
       (own.length === 10 ? own + (task.due_from ? "T00:00" : "T24:00") : own);
     const path = folderPath(board, task.folder_id);
+    const folder = board.folders[task.folder_id];
     const dueDate = deadline.slice(0, 10);
     const dueTone =
       dueDate && dueDate < today
@@ -481,7 +488,12 @@ export function NextView({
                 )}
                 {!byFolder && path && (
                   <span className="m-path">
-                    <Folder size={12} />
+                    <span
+                      style={folder?.color ? { color: folder.color } : undefined}
+                      aria-hidden="true"
+                    >
+                      <FolderIcon name={folder?.icon} size={12} />
+                    </span>
                     <span>{path}</span>
                   </span>
                 )}

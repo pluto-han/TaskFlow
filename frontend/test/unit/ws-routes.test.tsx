@@ -361,16 +361,23 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   fireEvent.keyDown(document.body, { key: "[" });
   expect(screen.getByLabelText("Collapse sidebar")).toBeVisible();
 
-  // Cmd/Ctrl+K opens the global Command Palette; Enter runs selected command
+  // Cmd/Ctrl+K opens the global Command Palette; fuzzy matching and Enter run selected command
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
   const paletteInput = screen.getByLabelText("Search commands");
   expect(paletteInput).toHaveFocus();
-  fireEvent.change(paletteInput, { target: { value: "Next" } });
+  fireEvent.change(paletteInput, { target: { value: "nxt" } });
   fireEvent.keyDown(paletteInput, { key: "Enter" });
   await waitFor(() =>
     expect(screen.getByLabelText("Current route")).toHaveTextContent("/next"),
   );
   expect(screen.queryByLabelText("Search commands")).toBeNull();
+
+  // ] toggles right panel collapse and reopen in the real workspace
+  expect(screen.getByRole("tablist", { name: "Right panel mode" })).toBeVisible();
+  fireEvent.keyDown(document.body, { key: "]" });
+  expect(screen.queryByRole("tablist", { name: "Right panel mode" })).toBeNull();
+  fireEvent.keyDown(document.body, { key: "]" });
+  expect(screen.getByRole("tablist", { name: "Right panel mode" })).toBeVisible();
 
   // Re-open detail and dismiss with Escape
   fireEvent.click(await screen.findByText("Cut release candidate"));
@@ -395,4 +402,11 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   quick.blur();
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
   await waitFor(() => expect(undoSpy).toHaveBeenCalledWith(expect.anything(), 2));
+});
+
+it("renders dedicated /inbox view without root folders or Graph toggle", async () => {
+  mount("/inbox");
+  await screen.findByRole("heading", { name: "Inbox" });
+  expect(screen.queryByRole("button", { name: "Graph" })).toBeNull();
+  expect(screen.getByText(/Inbox is clear/i)).toBeVisible();
 });

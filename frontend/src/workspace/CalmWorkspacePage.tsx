@@ -69,16 +69,32 @@ function Workspace() {
   const setMode = (view: "list" | "graph") =>
     update("view", view === "graph" ? "graph" : "");
 
-  const keys = useRef({ inFolders, setMode, undoToast, undo, update });
+  const keys = useRef({
+    inFolders,
+    setMode,
+    undoToast,
+    undo,
+    update,
+    paletteOpen,
+  });
   useEffect(() => {
-    keys.current = { inFolders, setMode, undoToast, undo, update };
+    keys.current = {
+      inFolders,
+      setMode,
+      undoToast,
+      undo,
+      update,
+      paletteOpen,
+    };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const k = keys.current;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
+      const openDialog = document.querySelector("dialog[open]");
       if (mod && !e.altKey && key === "k") {
+        if (openDialog && !k.paletteOpen) return;
         e.preventDefault();
         setPaletteOpen((open) => !open);
         return;
@@ -88,13 +104,13 @@ function Workspace() {
       }
       if (typing(e.target) || e.altKey || e.defaultPrevented) return;
       if (mod && key === "z" && !e.shiftKey) {
-        if (!k.undoToast) return;
+        if (!k.undoToast || openDialog) return;
         e.preventDefault();
         void k.undo(k.undoToast.seq);
         return;
       }
       // Single-key shortcuts never act behind an open dialog or sheet.
-      if (mod || e.shiftKey || document.querySelector("dialog[open]")) return;
+      if (mod || e.shiftKey || openDialog) return;
       if (key === "n") {
         const input = find<HTMLInputElement>('input[aria-label="Quick add"]');
         if (input) {
@@ -106,11 +122,16 @@ function Workspace() {
       } else if (e.key === "[" && window.innerWidth >= 768) {
         (
           find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
+          find<HTMLButtonElement>('button[aria-label="Open sidebar"]') ??
           find<HTMLButtonElement>(".ws-open")
+        )?.click();
+      } else if (e.key === "]" && window.innerWidth >= 1024) {
+        (
+          find<HTMLButtonElement>('button[aria-label="Collapse right panel"]') ??
+          find<HTMLButtonElement>('button[aria-label="Open right panel"]')
         )?.click();
       }
     }
-    // Capture so Escape in search is handled before the shell's listener.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
@@ -119,6 +140,7 @@ function Workspace() {
     if (pathname === "/inbox")
       return (
         <FolderListView
+          inbox
           folderId=""
           selectedId={taskId}
           onSelect={select}
@@ -163,15 +185,20 @@ function Workspace() {
     );
   }
 
+  const showScheduleSlot =
+    pathname === "/next" ||
+    pathname === "/inbox" ||
+    (inFolders && mode === "list");
+
   return (
     <WorkspaceShell
-      sidebar={(collapse) => (
+      sidebar={() => (
         <Sidebar
-          onCollapse={collapse}
           onOpenCommandPalette={() => setPaletteOpen(true)}
           selectedTaskId={taskId}
         />
       )}
+      detailKey={taskId}
       detail={
         taskId ? (
           <DetailPane
@@ -179,6 +206,17 @@ function Workspace() {
             onClose={() => select("")}
             onSelect={select}
           />
+        ) : undefined
+      }
+      schedule={
+        showScheduleSlot ? (
+          <div className="schedule-slot-placeholder">
+            <h2 className="schedule-slot-title">Today&apos;s Schedule</h2>
+            <p className="schedule-slot-copy">
+              Timeblocking and Today timeline will appear here. Select a task to
+              inspect its details.
+            </p>
+          </div>
         ) : undefined
       }
       onCloseDetail={() => select("")}
@@ -195,8 +233,18 @@ function Workspace() {
             onToggleSidebar={() => {
               (
                 find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
+                find<HTMLButtonElement>('button[aria-label="Open sidebar"]') ??
                 find<HTMLButtonElement>(".ws-open")
               )?.click();
+            }}
+            onToggleRightPanel={() => {
+              (
+                find<HTMLButtonElement>('button[aria-label="Collapse right panel"]') ??
+                find<HTMLButtonElement>('button[aria-label="Open right panel"]')
+              )?.click();
+            }}
+            onNewFolder={() => {
+              find<HTMLButtonElement>('button[aria-label="New folder"]')?.click();
             }}
             theme={theme}
           />

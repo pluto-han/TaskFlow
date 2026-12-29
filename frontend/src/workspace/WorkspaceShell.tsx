@@ -36,12 +36,54 @@ const tabs = [
 
 export type RightSlotMode = "schedule" | "details";
 
+const SHELL_STATE_KEY = "tf-shell-state";
+
+interface StoredShellState {
+  treeCollapsed?: boolean;
+  rightCollapsed?: boolean;
+  rightTab?: RightSlotMode;
+}
+
+function readShellState(): StoredShellState {
+  try {
+    const raw = localStorage.getItem(SHELL_STATE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as StoredShellState;
+    return {
+      treeCollapsed:
+        typeof parsed.treeCollapsed === "boolean"
+          ? parsed.treeCollapsed
+          : undefined,
+      rightCollapsed:
+        typeof parsed.rightCollapsed === "boolean"
+          ? parsed.rightCollapsed
+          : undefined,
+      rightTab:
+        parsed.rightTab === "schedule" || parsed.rightTab === "details"
+          ? parsed.rightTab
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function writeShellState(patch: StoredShellState) {
+  try {
+    const prev = readShellState();
+    localStorage.setItem(SHELL_STATE_KEY, JSON.stringify({ ...prev, ...patch }));
+  } catch {
+    /* Ignore storage failures. */
+  }
+}
+
 interface ShellProps {
   sidebar: (collapse: () => void) => ReactNode;
   children:
     | ReactNode
     | ((theme: ReturnType<typeof useWorkspaceTheme>) => ReactNode);
   detail?: ReactNode;
+  detailKey?: string;
   schedule?: ReactNode;
   onCloseDetail?: () => void;
   snackbar?: ReactNode;
@@ -113,6 +155,7 @@ export function WorkspaceShell({
   sidebar,
   children,
   detail,
+  detailKey,
   schedule,
   onCloseDetail,
   snackbar,
@@ -126,27 +169,54 @@ export function WorkspaceShell({
   const ultrawide = width >= 3440;
   const railWidth = ultrawide ? 48 : 44;
 
-  const [collapsed, setCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [rightTab, setRightTab] = useState<RightSlotMode>(() =>
-    detail ? "details" : "schedule",
+  const [collapsed, setCollapsed] = useState(
+    () => readShellState().treeCollapsed ?? false,
   );
+  const [rightCollapsed, setRightCollapsed] = useState(
+    () => readShellState().rightCollapsed ?? false,
+  );
+  const [rightTab, setRightTab] = useState<RightSlotMode>(() => {
+    if (detail) return "details";
+    return readShellState().rightTab ?? "schedule";
+  });
   const [drawer, setDrawer] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const prevDetail = useRef(Boolean(detail));
+  const currentDetailKey = detailKey ?? (detail ? "__detail__" : "");
+  const prevDetailKey = useRef(currentDetailKey);
   useEffect(() => {
-    const hasDetail = Boolean(detail);
-    if (hasDetail && !prevDetail.current) {
+    if (currentDetailKey && currentDetailKey !== prevDetailKey.current) {
       setRightTab("details");
       setRightCollapsed(false);
-    } else if (!hasDetail && prevDetail.current) {
+    } else if (!currentDetailKey && prevDetailKey.current) {
       setRightTab("schedule");
     }
-    prevDetail.current = hasDetail;
-  }, [detail]);
+    prevDetailKey.current = currentDetailKey;
+  }, [currentDetailKey]);
 
-  const open = !mobile && !collapsed;
+  function toggleTree() {
+    if (over) {
+      setDrawer((d) => !d);
+      return;
+    }
+    setCollapsed((prev) => {
+      const next = !prev;
+      writeShellState({ treeCollapsed: next });
+      return next;
+    });
+  }
+
+  function setRightCollapsedPref(next: boolean) {
+    setRightCollapsed(next);
+    writeShellState({ rightCollapsed: next });
+  }
+
+  function setRightTabPref(next: RightSlotMode) {
+    setRightTab(next);
+    writeShellState({ rightTab: next });
+  }
+
+  const open = !mobile && !over && !collapsed;
   const hasRightSlot = Boolean(detail || schedule) && !rightCollapsed;
   const { shown, edge, dragging } = useColumns(
     { sidebar: open, pane: hasRightSlot && !dualRight },
@@ -179,12 +249,13 @@ export function WorkspaceShell({
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (mobile && drawer) closeDrawer();
+      if (document.querySelector("dialog.ws-dialog[open]")) return;
+      if ((mobile || over) && drawer) closeDrawer();
       else if (detail) onCloseDetail?.();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [mobile, drawer, detail, onCloseDetail]);
+  }, [mobile, over, drawer, detail, onCloseDetail]);
 
   const content = typeof children === "function" ? children(theme) : children;
 
@@ -268,19 +339,24 @@ export function WorkspaceShell({
     <div ref={rootRef} className="tf-ws desk" data-dragging={dragging}>
       <div className={colsClass} style={colsStyle}>
         <LaunchBar
-          treeOpen={open}
-          onToggleTree={() => setCollapsed((c) => !c)}
+          treeOpen={over ? drawer : open}
+          onToggleTree={toggleTree}
           wide={ultrawide}
         />
-        {open ? (
-          <aside className="sidebar" style={{ width: shown.sidebar }}>
-            <div className="sb-inner" style={{ width: shown.sidebar }}>
-              {sidebar(() => setCollapsed(true))}
-            </div>
-            <div className="col-edge sidebar-edge ws-edge" {...edge("sidebar")} />
-          </aside>
-        ) : (
-          <div aria-hidden="true" />
+        {!over && (
+          open ? (
+            <aside className="sidebar" style={{ width: shown.sidebar }}>
+              <div className="sb-inner" style={{ width: shown.sidebar }}>
+                {sidebar(() => {
+                  setCollapsed(true);
+                  writeShellState({ treeCollapsed: true });
+                })}
+              </div>
+              <div className="col-edge sidebar-edge ws-edge" {...edge("sidebar")} />
+            </aside>
+          ) : (
+            <div aria-hidden="true" />
+          )
         )}
         <main className="main">{content}</main>
 
@@ -326,7 +402,7 @@ export function WorkspaceShell({
                     role="tab"
                     aria-selected={activeMode === "schedule"}
                     className={activeMode === "schedule" ? "active" : ""}
-                    onClick={() => setRightTab("schedule")}
+                    onClick={() => setRightTabPref("schedule")}
                   >
                     Schedule
                   </button>
@@ -336,7 +412,7 @@ export function WorkspaceShell({
                     aria-selected={activeMode === "details"}
                     className={activeMode === "details" ? "active" : ""}
                     disabled={!detail}
-                    onClick={() => setRightTab("details")}
+                    onClick={() => setRightTabPref("details")}
                   >
                     Details
                   </button>
@@ -346,7 +422,7 @@ export function WorkspaceShell({
                   className="icon-btn sm right-collapse-btn"
                   aria-label="Collapse right panel"
                   title="Collapse right panel (])"
-                  onClick={() => setRightCollapsed(true)}
+                  onClick={() => setRightCollapsedPref(true)}
                 >
                   <ChevronsRight size={15} />
                 </button>
@@ -367,10 +443,23 @@ export function WorkspaceShell({
           className="icon-btn right-reopen-btn"
           aria-label="Open right panel"
           title="Open right panel (])"
-          onClick={() => setRightCollapsed(false)}
+          onClick={() => setRightCollapsedPref(false)}
         >
           <ChevronsLeft size={16} />
         </button>
+      )}
+
+      {over && drawer && (
+        <Overlay drawer close={closeDrawer}>
+          <div
+            className="sb-inner"
+            onClick={(e) => {
+              if ((e.target as Element).closest("a")) closeDrawer();
+            }}
+          >
+            {sidebar(closeDrawer)}
+          </div>
+        </Overlay>
       )}
 
       {detail && over && (

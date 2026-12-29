@@ -38,7 +38,7 @@
 }
 
 .tf-ws .desk-cols.over {
-  grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
 }
 
 /* 44px / 48px Unified Workspace Launch Bar */
@@ -126,6 +126,31 @@
   border-left: 1px solid var(--border-hairline);
   min-width: 0;
   overflow: hidden;
+}
+
+.tf-ws .dual-pane .pane-inner {
+  width: 100%;
+}
+
+.tf-ws .schedule-slot-placeholder {
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tf-ws .schedule-slot-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tf-ws .schedule-slot-copy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .tf-ws .right-slot-bar {
@@ -720,33 +745,43 @@
 }
 
 .tf-ws .main-head {
+  height: 52px;
+  min-height: 52px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  padding: 16px 28px 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-hairline);
   flex: none;
   transition: padding-left 0.2s var(--ease);
 }
 
 .tf-ws .side-closed .main-head {
-  padding-left: var(--clear);
+  padding-left: 24px;
 }
 
 .tf-ws .head-left {
   min-width: 0;
   flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow: hidden;
 }
 
 .tf-ws .crumbs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--on-surface-variant);
-  margin-bottom: 2px;
-  min-height: 18px;
+  margin-bottom: 0;
+  min-height: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tf-ws .crumbs a,
@@ -762,25 +797,35 @@
 
 .tf-ws .main-title {
   margin: 0;
-  font-size: 24px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   color: var(--on-surface);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-ws .main-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  flex: none;
 }
 
 .tf-ws .main-head .seg {
-  min-width: 184px;
+  min-width: 160px;
 }
 
 .tf-ws .head-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  flex: none;
 }
 
 .tf-ws .main-scroll {
@@ -852,7 +897,10 @@
 }
 
 .tf-ws.phone .main-head {
-  padding: calc(12px + var(--safe-top)) 16px 8px 56px;
+  height: calc(56px + var(--safe-top));
+  min-height: calc(56px + var(--safe-top));
+  padding: var(--safe-top) 16px 0 56px;
+  align-items: center;
 }
 
 .tf-ws.phone .main-scroll {
@@ -862,8 +910,12 @@
 .tf-ws.phone .mobile-open {
   position: absolute;
   z-index: 6;
-  top: calc(10px + var(--safe-top));
-  left: 8px;
+  top: calc(6px + var(--safe-top));
+  left: 6px;
+}
+
+.tf-ws.phone .ws-sync-toast {
+  bottom: calc(var(--tabbar-h) + 12px);
 }
 
 .tf-ws .tabbar {

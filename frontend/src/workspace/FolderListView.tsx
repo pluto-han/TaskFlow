@@ -10,7 +10,6 @@ import { Link, useInRouterContext, useNavigate } from "react-router";
 import {
   ChevronRight,
   Ellipsis,
-  Folder,
   FolderPlus,
   GitBranch,
   List,
@@ -20,12 +19,14 @@ import {
 import { useWindowWidth } from "./columns";
 import { folderOpenTasks, sortKeyAfter, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
+import { FolderIcon } from "./folderIcons";
 import { plainRail, railLayout } from "./rail";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
 
 export interface FolderProps {
   folderId: string;
+  inbox?: boolean;
   selectedId?: string;
   onSelect: (id: string) => void;
   onViewChange: (mode: "list" | "graph") => void;
@@ -286,18 +287,21 @@ function FolderActionsMenu({ folderId }: { folderId: string }) {
 
 export function FolderHeader({
   folderId,
+  inbox = false,
+  openCount,
   mode,
   onViewChange,
-}: Pick<FolderProps, "folderId" | "onViewChange"> & {
+}: Pick<FolderProps, "folderId" | "inbox" | "onViewChange"> & {
+  openCount?: number;
   mode: "list" | "graph";
 }) {
   const {
     board: { folders },
   } = useWorkspace();
   const inRouter = useInRouterContext();
-  const folder = folders[folderId];
+  const folder = inbox ? undefined : folders[folderId];
   const parents = [];
-  for (let f = folders[folder?.parent_id]; f; f = folders[f.parent_id])
+  for (let f = folders[folder?.parent_id ?? ""]; f; f = folders[f.parent_id])
     parents.unshift(f);
 
   return (
@@ -314,34 +318,41 @@ export function FolderHeader({
             ))}
           </nav>
         )}
-        <h1 className="main-title">{folder?.name ?? "Folders"}</h1>
+        <h1 className="main-title">
+          {inbox ? "Inbox" : (folder?.name ?? "Folders")}
+        </h1>
+        {inbox && typeof openCount === "number" && openCount > 0 && (
+          <span className="main-count">{openCount}</span>
+        )}
       </div>
-      <div className="head-actions">
-        <div
-          className="seg"
-          style={
-            { "--n": 2, "--i": mode === "graph" ? 1 : 0 } as CSSProperties
-          }
-        >
-          <button
-            type="button"
-            aria-pressed={mode === "list"}
-            onClick={() => onViewChange("list")}
+      {!inbox && (
+        <div className="head-actions">
+          <div
+            className="seg"
+            style={
+              { "--n": 2, "--i": mode === "graph" ? 1 : 0 } as CSSProperties
+            }
           >
-            <List size={15} />
-            List
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "graph"}
-            onClick={() => onViewChange("graph")}
-          >
-            <GitBranch size={15} />
-            Graph
-          </button>
+            <button
+              type="button"
+              aria-pressed={mode === "list"}
+              onClick={() => onViewChange("list")}
+            >
+              <List size={15} />
+              List
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "graph"}
+              onClick={() => onViewChange("graph")}
+            >
+              <GitBranch size={15} />
+              Graph
+            </button>
+          </div>
+          {folder && inRouter && <FolderActionsMenu folderId={folder.id} />}
         </div>
-        {folder && inRouter && <FolderActionsMenu folderId={folder.id} />}
-      </div>
+      )}
     </header>
   );
 }
@@ -350,6 +361,7 @@ const height = 64;
 
 export function FolderListView({
   folderId,
+  inbox = false,
   selectedId = "",
   onSelect,
   onViewChange,
@@ -358,16 +370,18 @@ export function FolderListView({
 }: FolderProps & { children?: ReactNode }) {
   const { board, view, taskActors, mutate, unlockedIds } = useWorkspace();
   const [completed, setCompleted] = useState(false);
-  const folder = board.folders[folderId];
+  const folder = inbox ? undefined : board.folders[folderId];
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: board.timezone || "UTC",
   }).format(new Date());
 
-  const subfolders = Object.values(board.folders)
-    .filter((f) => f.parent_id === folderId && !f.archived)
-    .sort((a, b) =>
-      a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0,
-    );
+  const subfolders = inbox
+    ? []
+    : Object.values(board.folders)
+        .filter((f) => f.parent_id === folderId && !f.archived)
+        .sort((a, b) =>
+          a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0,
+        );
 
   function subfolderCounts(rootId: string) {
     const ids = new Set([rootId]);
@@ -496,6 +510,8 @@ export function FolderListView({
     <>
       <FolderHeader
         folderId={folderId}
+        inbox={inbox}
+        openCount={tasks.length}
         mode="list"
         onViewChange={onViewChange}
       />
@@ -516,8 +532,12 @@ export function FolderListView({
                   to={"/folders/" + f.id}
                 >
                   <div className="row-inner">
-                    <span className="folder-glyph" aria-hidden="true">
-                      <Folder size={19} />
+                    <span
+                      className="folder-glyph"
+                      style={f.color ? { color: f.color } : undefined}
+                      aria-hidden="true"
+                    >
+                      <FolderIcon name={f.icon} size={19} />
                     </span>
                     <span className="folder-main">
                       <span>{f.name}</span>
@@ -578,7 +598,11 @@ export function FolderListView({
           </div>
         ) : (
           !subfolders.length && (
-            <p className="empty">No open tasks in this folder yet.</p>
+            <p className="empty">
+              {inbox
+                ? "Inbox is clear. Capture quick tasks above."
+                : "No open tasks in this folder yet."}
+            </p>
           )
         )}
 

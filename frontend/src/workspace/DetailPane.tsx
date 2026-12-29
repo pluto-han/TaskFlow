@@ -24,6 +24,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { WorkspaceTask } from "./dag";
+import { FolderIcon } from "./folderIcons";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
@@ -259,7 +260,19 @@ function Editor({
               aria-label="Move to folder"
               onClick={openFolderPicker}
             >
-              <Folder size={14} />
+              <span
+                style={
+                  board.folders[task.folder_id]?.color
+                    ? { color: board.folders[task.folder_id].color }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
+                <FolderIcon
+                  name={board.folders[task.folder_id]?.icon}
+                  size={14}
+                />
+              </span>
               <span>{currentFolderPath}</span>
             </button>
             {inRouter && task.folder_id && (

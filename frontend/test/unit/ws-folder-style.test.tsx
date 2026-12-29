@@ -27,7 +27,7 @@ it("resolves known icons and falls back to Folder for unknown names", () => {
 });
 
 it("previews and saves selected folder color and icon", async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined);
+  const onSave = vi.fn().mockResolvedValue(true);
   const onClose = vi.fn();
   render(
     <FolderStyleDialog folder={sample} onSave={onSave} onClose={onClose} />,
@@ -39,4 +39,18 @@ it("previews and saves selected folder color and icon", async () => {
     expect(onSave).toHaveBeenCalledWith("#1B7A52", "server"),
   );
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("keeps dialog open with an error alert when save fails", async () => {
+  const onSave = vi.fn().mockResolvedValue(false);
+  const onClose = vi.fn();
+  render(
+    <FolderStyleDialog folder={sample} onSave={onSave} onClose={onClose} />,
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Moss" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /Could not save folder style/i,
+  );
+  expect(onClose).not.toHaveBeenCalled();
 });
