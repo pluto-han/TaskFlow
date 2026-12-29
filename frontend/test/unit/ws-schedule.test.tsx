@@ -261,7 +261,8 @@ it("allows adding, editing, and clearing schedule and estimate from DetailPane",
 
   // Add schedule via '+' menu
   fireEvent.click(screen.getByLabelText("Add property"));
-  fireEvent.click(screen.getByRole("menuitem", { name: /Schedule time/i }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Schedule$/i }));
+  fireEvent.click(screen.getByLabelText("Include time slot"));
   fireEvent.change(screen.getByLabelText("Schedule start time"), {
     target: { value: "11:00" },
   });
@@ -332,7 +333,8 @@ it("preserves non-preset duration (e.g. 47m) in DetailPane schedule duration sel
 
   expect(await screen.findByDisplayValue("Unscheduled task")).toBeVisible();
   fireEvent.click(screen.getByLabelText("Add property"));
-  fireEvent.click(screen.getByRole("menuitem", { name: /Schedule time/i }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Schedule$/i }));
+  fireEvent.click(screen.getByLabelText("Include time slot"));
   const durSelect = screen.getByLabelText(
     "Schedule duration",
   ) as HTMLSelectElement;
