@@ -237,7 +237,7 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   expect(screen.queryByLabelText("Description")).toBeNull();
   expect(await screen.findByText("Saved via Done")).toBeVisible();
 });
-it("defers on the workspace calendar and only deletes on confirmation", async () => {
+it("defers on the workspace calendar via scheduled_date and only deletes on confirmation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-27T18:00Z"));
   const { fetch, op, close } = await setup();
@@ -246,7 +246,12 @@ it("defers on the workspace calendar and only deletes on confirmation", async ()
   await waitFor(() =>
     expect(op()).toMatchObject({
       expected_version: 3,
-      task: { start_date: "2026-12-29" },
+      task: {
+        scheduled_date: "2026-12-29",
+        scheduled_start_min: null,
+        scheduled_duration_min: null,
+        start_date: "",
+      },
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: "More" }));

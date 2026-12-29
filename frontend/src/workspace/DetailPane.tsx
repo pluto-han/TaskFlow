@@ -33,6 +33,7 @@ import { TaskCheck } from "./TaskCheck";
 import {
   formatDurationShort,
   formatMinuteOfDay,
+  hasPlannedDate,
   isScheduled,
 } from "./timeGrid";
 
@@ -113,11 +114,13 @@ function Editor({
     "addChip" | "priority" | "schedule" | "estimate" | "defer" | "more" | null
   >(null);
   const [schedDateInput, setSchedDateInput] = useState("");
+  const [schedIncludeTime, setSchedIncludeTime] = useState(false);
   const [schedTimeInput, setSchedTimeInput] = useState("10:00");
   const [schedDurInput, setSchedDurInput] = useState(60);
   const [estInput, setEstInput] = useState("");
   const [dateModal, setDateModal] = useState<"due" | "start" | null>(null);
   const [dateInput, setDateInput] = useState("");
+  const today = workspaceDate(board.timezone);
   const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
   const [depQuery, setDepQuery] = useState("");
   const [folderPicker, setFolderPicker] = useState(false);
@@ -157,6 +160,24 @@ function Editor({
       aria-label="Edit schedule"
       style={{ top: "100%", left: 0, marginTop: 4 }}
     >
+      <div className="dip-presets">
+        {(
+          [
+            ["Today", today],
+            ["Tomorrow", plusDays(today, 1)],
+            ["Next week", plusDays(today, 7)],
+          ] as const
+        ).map(([label, iso]) => (
+          <button
+            key={label}
+            type="button"
+            className="chip"
+            onClick={() => setSchedDateInput(iso)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <label className="dip-field">
         <span>Date</span>
         <input
@@ -166,44 +187,57 @@ function Editor({
           onChange={(e) => setSchedDateInput(e.target.value)}
         />
       </label>
-      <label className="dip-field">
-        <span>Start</span>
+      <label className="dip-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <input
-          type="time"
-          aria-label="Schedule start time"
-          value={schedTimeInput}
-          onChange={(e) => setSchedTimeInput(e.target.value)}
+          type="checkbox"
+          aria-label="Include time slot"
+          checked={schedIncludeTime}
+          onChange={(e) => setSchedIncludeTime(e.target.checked)}
         />
+        <span>Include time slot</span>
       </label>
-      <label className="dip-field">
-        <span>Duration</span>
-        <select
-          aria-label="Schedule duration"
-          value={schedDurInput}
-          onChange={(e) => setSchedDurInput(Number(e.target.value))}
-        >
-          {Array.from(
-            new Set([
-              15,
-              30,
-              45,
-              60,
-              90,
-              120,
-              180,
-              ...(schedDurInput > 0 ? [schedDurInput] : []),
-            ]),
-          )
-            .sort((a, b) => a - b)
-            .map((m) => (
-              <option key={m} value={m}>
-                {formatDurationShort(m)}
-              </option>
-            ))}
-        </select>
-      </label>
+      {schedIncludeTime && (
+        <>
+          <label className="dip-field">
+            <span>Start</span>
+            <input
+              type="time"
+              aria-label="Schedule start time"
+              value={schedTimeInput}
+              onChange={(e) => setSchedTimeInput(e.target.value)}
+            />
+          </label>
+          <label className="dip-field">
+            <span>Duration</span>
+            <select
+              aria-label="Schedule duration"
+              value={schedDurInput}
+              onChange={(e) => setSchedDurInput(Number(e.target.value))}
+            >
+              {Array.from(
+                new Set([
+                  15,
+                  30,
+                  45,
+                  60,
+                  90,
+                  120,
+                  180,
+                  ...(schedDurInput > 0 ? [schedDurInput] : []),
+                ]),
+              )
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <option key={m} value={m}>
+                    {formatDurationShort(m)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </>
+      )}
       <div className="dip-actions">
-        {isScheduled(task) && (
+        {hasPlannedDate(task) && (
           <button
             type="button"
             className="text-btn danger-text"
@@ -214,6 +248,7 @@ function Editor({
                   scheduled_date: "",
                   scheduled_start_min: null,
                   scheduled_duration_min: null,
+                  start_date: "",
                 },
                 "Unscheduled",
               );
@@ -234,8 +269,11 @@ function Editor({
             void update(
               {
                 scheduled_date: schedDateInput || today,
-                scheduled_start_min: startMin,
-                scheduled_duration_min: Math.max(15, schedDurInput),
+                scheduled_start_min: schedIncludeTime ? startMin : null,
+                scheduled_duration_min: schedIncludeTime
+                  ? Math.max(15, schedDurInput)
+                  : null,
+                start_date: "",
               },
               "Scheduled",
             );
@@ -328,7 +366,6 @@ function Editor({
     .filter((e) => e.before_id === id && board.tasks[e.after_id])
     .map((e) => e.after_id);
   const open = status === "open";
-  const today = workspaceDate(board.timezone);
   const folders = folderOptions(board.folders);
   const currentFolderPath =
     folders.find((f) => f.id === task.folder_id)?.path ?? "Folders";
@@ -588,7 +625,7 @@ function Editor({
                 </button>
               )}
 
-              {isScheduled(task) && (
+              {hasPlannedDate(task) && (
                 <div style={{ position: "relative" }} data-detail-menu>
                   <button
                     type="button"
@@ -601,10 +638,12 @@ function Editor({
                         setOpenMenu(null);
                         return;
                       }
+                      const hasSlot = isScheduled(task);
                       const start = task.scheduled_start_min ?? 600;
                       const hh = String(Math.floor(start / 60)).padStart(2, "0");
                       const mm = String(start % 60).padStart(2, "0");
                       setSchedDateInput(task.scheduled_date || today);
+                      setSchedIncludeTime(hasSlot);
                       setSchedTimeInput(`${hh}:${mm}`);
                       setSchedDurInput(task.scheduled_duration_min ?? 60);
                       setOpenMenu("schedule");
@@ -614,12 +653,13 @@ function Editor({
                     <span>
                       {task.scheduled_date === today
                         ? "Today"
-                        : task.scheduled_date}{" "}
-                      {formatMinuteOfDay(task.scheduled_start_min!)}–
-                      {formatMinuteOfDay(
-                        task.scheduled_start_min! +
-                          task.scheduled_duration_min!,
-                      )}
+                        : task.scheduled_date}
+                      {isScheduled(task)
+                        ? ` ${formatMinuteOfDay(task.scheduled_start_min!)}–${formatMinuteOfDay(
+                            task.scheduled_start_min! +
+                              task.scheduled_duration_min!,
+                          )}`
+                        : ""}
                     </span>
                   </button>
                   {openMenu === "schedule" && schedulePopover}
@@ -737,6 +777,7 @@ function Editor({
                       role="menuitem"
                       className="menu-item"
                       onClick={() => {
+                        const hasSlot = isScheduled(task);
                         const start = task.scheduled_start_min ?? 600;
                         const hh = String(Math.floor(start / 60)).padStart(
                           2,
@@ -744,6 +785,7 @@ function Editor({
                         );
                         const mm = String(start % 60).padStart(2, "0");
                         setSchedDateInput(task.scheduled_date || today);
+                        setSchedIncludeTime(hasSlot);
                         setSchedTimeInput(`${hh}:${mm}`);
                         setSchedDurInput(
                           task.scheduled_duration_min ??
@@ -754,16 +796,7 @@ function Editor({
                       }}
                     >
                       <Calendar size={15} />
-                      {isScheduled(task) ? "Change schedule" : "Schedule time"}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="menu-item"
-                      onClick={() => openDatePicker("start")}
-                    >
-                      <Hourglass size={15} />
-                      {task.start_date ? "Change start date" : "Start date"}
+                      {hasPlannedDate(task) ? "Change schedule" : "Schedule"}
                     </button>
                     <div className="menu-line" />
                     {(
@@ -789,7 +822,7 @@ function Editor({
                     ))}
                   </div>
                 )}
-                {!isScheduled(task) && openMenu === "schedule" && schedulePopover}
+                {!hasPlannedDate(task) && openMenu === "schedule" && schedulePopover}
                 {!task.estimate_min && openMenu === "estimate" && estimatePopover}
               </div>
             </div>
@@ -981,8 +1014,19 @@ function Editor({
                   role="menuitem"
                   className="menu-item"
                   onClick={() => {
+                    const targetDate = plusDays(today, 1);
                     setOpenMenu(null);
-                    void update({ start_date: plusDays(today, 1) });
+                    void update(
+                      isScheduled(task)
+                        ? { scheduled_date: targetDate, start_date: "" }
+                        : {
+                            scheduled_date: targetDate,
+                            scheduled_start_min: null,
+                            scheduled_duration_min: null,
+                            start_date: "",
+                          },
+                      `Deferred to ${targetDate}`,
+                    );
                   }}
                 >
                   Tomorrow
@@ -992,8 +1036,19 @@ function Editor({
                   role="menuitem"
                   className="menu-item"
                   onClick={() => {
+                    const targetDate = plusDays(today, 7);
                     setOpenMenu(null);
-                    void update({ start_date: plusDays(today, 7) });
+                    void update(
+                      isScheduled(task)
+                        ? { scheduled_date: targetDate, start_date: "" }
+                        : {
+                            scheduled_date: targetDate,
+                            scheduled_start_min: null,
+                            scheduled_duration_min: null,
+                            start_date: "",
+                          },
+                      `Deferred to ${targetDate}`,
+                    );
                   }}
                 >
                   Next week
@@ -1013,7 +1068,7 @@ function Editor({
                   {task.paused ? <Play size={15} /> : <Pause size={15} />}
                   {task.paused ? "Resume task" : "Pause task"}
                 </button>
-                {task.start_date && (
+                {(hasPlannedDate(task) || task.start_date) && (
                   <>
                     <div className="menu-line" />
                     <button
@@ -1022,10 +1077,18 @@ function Editor({
                       className="menu-item"
                       onClick={() => {
                         setOpenMenu(null);
-                        void update({ start_date: "" });
+                        void update(
+                          {
+                            scheduled_date: "",
+                            scheduled_start_min: null,
+                            scheduled_duration_min: null,
+                            start_date: "",
+                          },
+                          "Cleared schedule",
+                        );
                       }}
                     >
-                      Clear start date
+                      Clear schedule
                     </button>
                   </>
                 )}
