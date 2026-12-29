@@ -329,6 +329,30 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
     const priority = (["low", "medium", "high"] as const).find(
       (p) => p === t.priority,
     );
+    const estimateMin =
+      typeof t.estimate_min === "number" &&
+      Number.isInteger(t.estimate_min) &&
+      t.estimate_min > 0 &&
+      t.estimate_min <= 1440
+        ? t.estimate_min
+        : null;
+    const schedDate = isoDate(t.scheduled_date).slice(0, 10);
+    const schedStart =
+      typeof t.scheduled_start_min === "number" &&
+      Number.isInteger(t.scheduled_start_min) &&
+      t.scheduled_start_min >= 0 &&
+      t.scheduled_start_min < 1440
+        ? t.scheduled_start_min
+        : null;
+    const schedDur =
+      typeof t.scheduled_duration_min === "number" &&
+      Number.isInteger(t.scheduled_duration_min) &&
+      t.scheduled_duration_min > 0 &&
+      t.scheduled_duration_min <= 1440
+        ? t.scheduled_duration_min
+        : null;
+    const hasSchedule =
+      Boolean(schedDate) && schedStart !== null && schedDur !== null;
     ops.push({
       type: "create_task",
       task: {
@@ -341,6 +365,14 @@ export function parseTaskFlowImport(rawText: string, board: WorkspaceBoard) {
           (["open", "done", "dropped"] as const).find((s) => s === t.status) ??
           "open",
         ...(priority ? { priority } : {}),
+        ...(estimateMin !== null ? { estimate_min: estimateMin } : {}),
+        ...(hasSchedule
+          ? {
+              scheduled_date: schedDate,
+              scheduled_start_min: schedStart,
+              scheduled_duration_min: schedDur,
+            }
+          : {}),
         start_date: isoDate(t.start_date).slice(0, 10),
         due_from: isoDate(t.due_from),
         due: isoDate(t.due),

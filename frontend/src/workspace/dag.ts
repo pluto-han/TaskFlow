@@ -25,6 +25,10 @@ export interface WorkspaceTask {
   sort_key: string;
   status: "open" | "done" | "dropped";
   priority?: TaskPriority;
+  estimate_min?: number | null;
+  scheduled_date?: string;
+  scheduled_start_min?: number | null;
+  scheduled_duration_min?: number | null;
   start_date: string;
   due_from: string;
   due: string;
