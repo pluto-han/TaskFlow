@@ -80,12 +80,12 @@ const schemes = [
 ] as const;
 
 const DENSITY_OPTIONS = [
-  ["comfortable", "Comfortable"],
-  ["compact", "Compact"],
+  ["compact", "Compact (42px)"],
+  ["comfortable", "Comfortable (48px)"],
 ] as const;
 
 const RIGHT_PANEL_OPTIONS = [
-  ["schedule", "Schedule"],
+  ["schedule", "Schedule Open"],
   ["collapsed", "Collapsed"],
 ] as const;
 

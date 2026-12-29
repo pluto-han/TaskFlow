@@ -91,7 +91,7 @@ it("renders 8 settings tabs across 3 groups and persists Appearance, Date & Time
   }
 
   // Appearance: toggle List density -> Compact
-  fireEvent.click(screen.getByRole("radio", { name: "Compact" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Compact (42px)" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(JSON.parse(fetchMock.mock.calls[1][1].body).ops[0]).toMatchObject({
     type: "set_prefs",
