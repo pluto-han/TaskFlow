@@ -20,11 +20,13 @@ const pageTitles: Record<string, string> = {
   "/forgot-password": "Recover account",
   "/reset-password": "Reset password",
   "/verify-email": "Verify email",
+  "/today": "Today",
   "/next": "Next",
-  "/inbox": "Inbox",
+  "/inbox": "Next",
   "/calendar": "Calendar",
   "/folders": "Folders",
-  "/done": "Done",
+  "/history": "History",
+  "/done": "History",
   "/agent": "Agent & MCP",
   "/workspace/settings": "Workspace settings",
 };
@@ -124,7 +126,9 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
           }
         >
           <Route element={<PublicLayout />}>
-            <Route path="/" element={<Navigate to="/next" replace />} />
+            <Route path="/" element={<Navigate to="/today" replace />} />
+            <Route path="/done" element={<Navigate to="/history" replace />} />
+            <Route path="/inbox" element={<Navigate to="/next" replace />} />
             <Route path="/login" element={<AuthPage key="login" />} />
             <Route
               path="/register"
@@ -132,12 +136,12 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
             />
           </Route>
           <Route element={<CalmWorkspacePage />}>
+            <Route path="/today" element={null} />
             <Route path="/next" element={null} />
-            <Route path="/inbox" element={null} />
             <Route path="/calendar" element={null} />
             <Route path="/folders" element={null} />
             <Route path="/folders/:folderId" element={null} />
-            <Route path="/done" element={null} />
+            <Route path="/history" element={null} />
             <Route path="/agent" element={null} />
             <Route path="/workspace/settings" element={null} />
           </Route>

@@ -189,7 +189,7 @@ afterEach(() => {
 it("buckets tasks into semantic periods with collapsed prior-month archives", async () => {
   setup();
   expect(
-    await screen.findByRole("heading", { name: "Done Logbook" }),
+    await screen.findByRole("heading", { name: "History" }),
   ).toBeVisible();
   expect(
     within(screen.getByRole("region", { name: "Today" })).getByText(

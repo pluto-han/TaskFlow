@@ -175,6 +175,7 @@ afterEach(() => {
 });
 
 it.each([
+  ["/today", "/today"],
   ["/next", "/next"],
   ["/next?q=release", "/next?q=release"],
   ["/calendar", "/calendar"],
@@ -183,6 +184,7 @@ it.each([
     `/folders/${folderId}?view=graph&task=t1`,
     `/folders/${folderId}?view=graph&task=t1`,
   ],
+  ["/history", "/history"],
   ["/done", "/done"],
   ["/agent", "/agent"],
   ["/workspace/settings", "/workspace/settings"],
@@ -205,11 +207,11 @@ it.each([
   "/projects/p/tasks",
   "/reset-password?token=secret",
   "/login",
-])("falls back unsafe or retired returnTarget %s to /next", (input) => {
-  expect(returnTarget(input)).toBe("/next");
+])("falls back unsafe or retired returnTarget %s to /today", (input) => {
+  expect(returnTarget(input)).toBe("/today");
 });
 
-it("defaults a regular login to /next without mounting account services", async () => {
+it("defaults a regular login to /today without mounting account services", async () => {
   vi.mocked(api.session).mockRejectedValue(new ApiError("UNAUTHORIZED", 401));
   mount("/login");
   const user = userEvent.setup();
@@ -222,8 +224,8 @@ it("defaults a regular login to /next without mounting account services", async 
     "a long test passphrase",
   );
   await user.click(screen.getByRole("button", { name: "Sign in" }));
-  await screen.findByRole("heading", { name: "Next" });
-  expect(screen.getByLabelText("Current route")).toHaveTextContent("/next");
+  await screen.findByRole("heading", { name: "Today" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/today");
   expect(accountApi.sessions).not.toHaveBeenCalled();
   expect(discordApi.status).not.toHaveBeenCalled();
 });
@@ -236,12 +238,11 @@ it("keeps account recovery usable when session restoration fails", async () => {
   ).toBeVisible();
 });
 
-it("redirects / to /next with zero localStorage writes on mount", async () => {
+it("redirects / to /today with zero localStorage writes on mount", async () => {
   const write = vi.spyOn(Storage.prototype, "setItem");
   mount("/");
-  await screen.findByRole("heading", { name: "Next" });
-  expect(screen.getByLabelText("Current route")).toHaveTextContent("/next");
-  expect(await screen.findByText("Cut release candidate")).toBeVisible();
+  await screen.findByRole("heading", { name: "Today" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/today");
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
 });
@@ -264,13 +265,14 @@ it("guards calm routes and restores /folders/:id?view=graph after login", async 
   expect(screen.getByLabelText("Current route")).toHaveTextContent(deepLink);
 });
 
-it("renders /calendar, /done, and /agent routes", async () => {
+it("renders /calendar, /history (and /done redirect), and /agent routes", async () => {
   const cal = mount("/calendar");
   await screen.findByRole("button", { name: "Month" });
   cal.unmount();
 
   const first = mount("/done");
-  await screen.findByRole("heading", { name: "Done Logbook" });
+  await screen.findByRole("heading", { name: "History" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/history");
   first.unmount();
 
   const second = mount("/agent");
@@ -404,9 +406,8 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   await waitFor(() => expect(undoSpy).toHaveBeenCalledWith(expect.anything(), 2));
 });
 
-it("renders dedicated /inbox view without root folders or Graph toggle", async () => {
+it("redirects legacy /inbox route to /next", async () => {
   mount("/inbox");
-  await screen.findByRole("heading", { name: "Inbox" });
-  expect(screen.queryByRole("button", { name: "Graph" })).toBeNull();
-  expect(screen.getByText(/Inbox is clear/i)).toBeVisible();
+  await screen.findByRole("heading", { name: "Next" });
+  expect(screen.getByLabelText("Current route")).toHaveTextContent("/next");
 });

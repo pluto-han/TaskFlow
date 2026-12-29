@@ -449,7 +449,7 @@ export function DoneView({
     <>
       <header className="main-head">
         <div className="head-left">
-          <h1 className="main-title">Done Logbook</h1>
+          <h1 className="main-title">History</h1>
         </div>
         <div className="head-actions done-head-actions">
           <div

@@ -165,7 +165,7 @@ function Workspace() {
       );
     if (pathname === "/calendar")
       return <CalendarView selectedId={taskId} onSelect={select} />;
-    if (pathname === "/done")
+    if (pathname === "/history" || pathname === "/done")
       return <DoneView selectedId={taskId} onSelect={select} />;
     if (pathname === "/agent") return <AgentSettingsView />;
     if (pathname === "/workspace/settings")
@@ -207,6 +207,7 @@ function Workspace() {
     }
     return (
       <NextView
+        mode={pathname === "/today" ? "today" : "next"}
         selectedId={taskId}
         onSelect={select}
         query={query}
@@ -220,6 +221,7 @@ function Workspace() {
     pathname !== "/agent" &&
     pathname !== "/calendar";
   const showScheduleSlot =
+    pathname === "/today" ||
     pathname === "/next" ||
     pathname === "/inbox" ||
     (inFolders && (mode === "list" || mode === "split"));

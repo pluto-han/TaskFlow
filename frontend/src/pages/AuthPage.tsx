@@ -11,7 +11,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const params = new URLSearchParams(useLocation().search);
   const destination = returnTarget(params.get("returnTo"));
   const suffix =
-    destination === "/next"
+    destination === "/today"
       ? ""
       : `?returnTo=${encodeURIComponent(destination)}`;
   const [email, setEmail] = useState("");
