@@ -192,14 +192,19 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                     : "Sign in"}
               </button>
             </form>
-            <p className="auth-switch">
-              <Link to={(register ? "/login" : "/register") + suffix}>
-                {register ? "Sign in" : "Create account"}
-              </Link>
-            </p>
           </>
         )}
       </section>
+      {!registered && (
+        <p className="auth-switch">
+          <span>
+            {register ? "Already have an account? " : "Don't have an account? "}
+          </span>
+          <Link to={(register ? "/login" : "/register") + suffix}>
+            {register ? "Sign in" : "Create account"}
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

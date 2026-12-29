@@ -163,7 +163,8 @@ body {
 .public-shell .auth-layout {
   width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 .public-shell :is(.auth-card, .profile, .center) {
@@ -351,8 +352,9 @@ body {
 
 .public-shell .auth-switch {
   display: block;
-  margin-top: 18px;
+  margin-top: 20px;
   text-align: center;
+  color: var(--on-surface-variant);
 }
 
 .public-shell .recovery-back {
