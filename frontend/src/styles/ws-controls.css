@@ -648,10 +648,21 @@
 
 .tf-ws .ws-settings-body .group {
   margin-inline: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: 10px;
-  background: var(--bg-canvas);
-  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.tf-ws .ws-settings-body .group .row {
+  border-radius: 0;
+  background: transparent;
+}
+
+.tf-ws .ws-settings-body .group .row::after {
+  left: 0;
+  right: 0;
 }
 
 .tf-ws .ws-settings-body .group-title {
