@@ -21,6 +21,7 @@ import {
   Play,
   Plus,
   Search,
+  Timer,
   Trash2,
   X,
   XCircle,
@@ -561,7 +562,7 @@ function Editor({
                   className={`set-chip${dueChipClass ? ` ${dueChipClass}` : ""}`}
                   onClick={() => openDatePicker("due")}
                 >
-                  <Calendar size={14} />
+                  <Timer size={14} />
                   <span>{task.due.replace("T", " ")}</span>
                 </button>
               ) : (
@@ -571,7 +572,7 @@ function Editor({
                     className="set-chip ghost"
                     onClick={() => openDatePicker("due")}
                   >
-                    <Calendar size={14} />
+                    <Timer size={14} />
                     <span>Due date</span>
                   </button>
                 )
@@ -610,7 +611,7 @@ function Editor({
                       setOpenMenu("schedule");
                     }}
                   >
-                    <Clock size={13} />
+                    <Calendar size={13} />
                     <span>
                       {task.scheduled_date === today
                         ? "Today"
