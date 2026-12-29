@@ -1,24 +1,17 @@
 import {
-  useEffect,
-  useRef,
   useState,
   type CSSProperties,
-  type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, useInRouterContext, useNavigate } from "react-router";
+import { Link, useInRouterContext } from "react-router";
 import {
   ChevronRight,
   Columns2,
-  Ellipsis,
-  FolderPlus,
   GitBranch,
   List,
-  Pencil,
-  Trash2,
 } from "lucide-react";
 import { useWindowWidth } from "./columns";
-import { folderOpenTasks, sortKeyAfter, type WorkspaceTask } from "./dag";
+import { folderOpenTasks, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
 import { FolderIcon } from "./folderIcons";
 import { plainRail, railLayout } from "./rail";
@@ -35,258 +28,6 @@ export interface FolderProps {
   onSelect: (id: string) => void;
   onViewChange: (mode: FolderViewMode) => void;
   quickAdd?: ReactNode;
-}
-
-function FolderActionsMenu({ folderId }: { folderId: string }) {
-  const { board, mutate } = useWorkspace();
-  const navigate = useNavigate();
-  const { folders } = board;
-  const folder = folders[folderId];
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [subName, setSubName] = useState("");
-  const [renameValue, setRenameValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const subDialog = useRef<HTMLDialogElement>(null);
-  const renameDialog = useRef<HTMLDialogElement>(null);
-  const deleteDialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onDocClick(e: MouseEvent) {
-      if (!(e.target as Element | null)?.closest("[data-head-menu]"))
-        setMenuOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
-  if (!folder) return null;
-
-  async function createSubfolder(e: FormEvent) {
-    e.preventDefault();
-    if (!folder || !subName.trim() || busy) return;
-    const siblings = Object.values(folders)
-      .filter((f) => f.parent_id === folder.id && !f.archived)
-      .sort((a, b) =>
-        a.sort_key < b.sort_key ? -1 : a.sort_key > b.sort_key ? 1 : 0,
-      );
-    const created = {
-      id: crypto.randomUUID(),
-      parent_id: folder.id,
-      name: subName.trim(),
-      sort_key: sortKeyAfter(siblings.at(-1)?.sort_key ?? ""),
-    };
-    setBusy(true);
-    const ok = await mutate(
-      [{ type: "create_folder", folder: created }],
-      `Created ${created.name}`,
-    );
-    setBusy(false);
-    if (ok) {
-      subDialog.current?.close();
-      setSubName("");
-    }
-  }
-
-  async function commitRename(e: FormEvent) {
-    e.preventDefault();
-    if (!folder || !renameValue.trim() || busy) return;
-    const trimmed = renameValue.trim();
-    if (trimmed === folder.name) {
-      renameDialog.current?.close();
-      return;
-    }
-    setBusy(true);
-    const ok = await mutate(
-      [
-        {
-          type: "update_folder",
-          expected_version: folder.version,
-          folder: { ...folder, name: trimmed },
-        },
-      ],
-      `Renamed "${folder.name}" to "${trimmed}"`,
-    );
-    setBusy(false);
-    if (ok) renameDialog.current?.close();
-  }
-
-  async function confirmDelete() {
-    if (!folder || busy) return;
-    deleteDialog.current?.close();
-    setBusy(true);
-    const ok = await mutate(
-      [{ type: "delete_folder", folder: { id: folder.id } }],
-      `Deleted "${folder.name}"`,
-    );
-    setBusy(false);
-    if (ok) {
-      navigate(folder.parent_id ? `/folders/${folder.parent_id}` : "/today");
-    }
-  }
-
-  return (
-    <div style={{ position: "relative" }} data-head-menu>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label="Folder actions"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((v) => !v)}
-      >
-        <Ellipsis size={18} />
-      </button>
-      {menuOpen && (
-        <div
-          className="menu"
-          role="menu"
-          style={{ top: "100%", right: 0, marginTop: 4 }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              setMenuOpen(false);
-              setSubName("");
-              requestAnimationFrame(() => subDialog.current?.showModal());
-            }}
-          >
-            <FolderPlus size={15} />
-            New subfolder
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
-              setMenuOpen(false);
-              setRenameValue(folder.name);
-              requestAnimationFrame(() => renameDialog.current?.showModal());
-            }}
-          >
-            <Pencil size={15} />
-            Rename
-          </button>
-          <div className="menu-line" />
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item danger-text"
-            onClick={() => {
-              setMenuOpen(false);
-              requestAnimationFrame(() => deleteDialog.current?.showModal());
-            }}
-          >
-            <Trash2 size={15} />
-            Delete
-          </button>
-        </div>
-      )}
-      <dialog
-        ref={subDialog}
-        className="ws-dialog"
-        aria-labelledby="sub-folder-title"
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <h2 id="sub-folder-title">New subfolder</h2>
-        <form onSubmit={createSubfolder}>
-          <label className="field">
-            <span>Subfolder name</span>
-            <input
-              autoFocus
-              value={subName}
-              onChange={(e) => setSubName(e.target.value)}
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="text-btn"
-              onClick={() => subDialog.current?.close()}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="filled-btn"
-              disabled={busy || !subName.trim()}
-            >
-              Create
-            </button>
-          </div>
-        </form>
-      </dialog>
-      <dialog
-        ref={renameDialog}
-        className="ws-dialog"
-        aria-labelledby="head-rename-title"
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <h2 id="head-rename-title">Rename folder</h2>
-        <form onSubmit={commitRename}>
-          <label className="field">
-            <span>Folder name</span>
-            <input
-              autoFocus
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="text-btn"
-              onClick={() => renameDialog.current?.close()}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="filled-btn"
-              disabled={busy || !renameValue.trim()}
-            >
-              Save
-            </button>
-          </div>
-        </form>
-      </dialog>
-      <dialog
-        ref={deleteDialog}
-        className="ws-dialog"
-        aria-labelledby="head-delete-title"
-        onKeyDown={(e) => e.stopPropagation()}
-      >
-        <h2 id="head-delete-title">Delete folder?</h2>
-        <p>Delete “{folder.name}” and all subfolders and tasks inside it?</p>
-        <div className="dialog-actions">
-          <button
-            type="button"
-            className="text-btn"
-            autoFocus
-            onClick={() => deleteDialog.current?.close()}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="text-btn danger-text"
-            onClick={() => void confirmDelete()}
-          >
-            Delete folder
-          </button>
-        </div>
-      </dialog>
-    </div>
-  );
 }
 
 export function FolderHeader({
@@ -361,7 +102,6 @@ export function FolderHeader({
               Graph
             </button>
           </div>
-          {folder && inRouter && <FolderActionsMenu folderId={folder.id} />}
         </div>
       )}
     </header>
