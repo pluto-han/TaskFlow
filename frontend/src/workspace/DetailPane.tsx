@@ -847,7 +847,7 @@ function Editor({
 
       <dialog
         ref={dateDialog}
-        className="ws-dialog"
+        className="ws-dialog date-dialog"
         aria-labelledby="date-picker-title"
         onCancel={() => setDateModal(null)}
         onKeyDown={(e) => e.stopPropagation()}
