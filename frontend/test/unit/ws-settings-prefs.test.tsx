@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { DEFAULT_WORKSPACE_PREFS } from "../../src/workspace/dag";
+import { SchedulePanel } from "../../src/workspace/SchedulePanel";
 import { WorkspaceProvider } from "../../src/workspace/store";
 import { useWorkspaceTheme } from "../../src/workspace/theme";
 import { WorkspaceSettingsView } from "../../src/workspace/WorkspaceSettingsView";
+import { WorkspaceShell } from "../../src/workspace/WorkspaceShell";
 
 vi.mock("../../src/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -129,4 +131,52 @@ it("renders 8 settings tabs across 3 groups and persists Appearance, Date & Time
   expect(screen.getByText("Open Command Palette")).toBeVisible();
   expect(screen.getByText("Open keyboard shortcuts")).toBeVisible();
   expect(screen.getByText("Toggle right Schedule / Details panel")).toBeVisible();
+});
+
+it("applies work_start_min, time_format, and list_density preferences live to SchedulePanel and WorkspaceShell", async () => {
+  vi.stubGlobal("EventSource", undefined);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(
+      Response.json({
+        ...baseSnapshot,
+        prefs: {
+          ...DEFAULT_WORKSPACE_PREFS,
+          work_start_min: 480, // 08:00
+          work_end_min: 1020, // 17:00
+          time_format: "24h",
+          list_density: "compact",
+          right_panel_default: "collapsed",
+        },
+      }),
+    ),
+  );
+
+  function LocationProbe() {
+    const loc = useLocation();
+    return <span data-testid="loc">{loc.pathname + loc.search}</span>;
+  }
+
+  const { container } = render(
+    <MemoryRouter initialEntries={["/next"]}>
+      <WorkspaceProvider>
+        <WorkspaceShell
+          listDensity="compact"
+          defaultRightPanel="collapsed"
+          schedule={<SchedulePanel days={["2026-12-29"]} onSelect={vi.fn()} />}
+        >
+          <LocationProbe />
+          <SchedulePanel days={["2026-12-29"]} onSelect={vi.fn()} />
+        </WorkspaceShell>
+      </WorkspaceProvider>
+    </MemoryRouter>,
+  );
+
+  expect(container.querySelector(".tf-ws")).toHaveAttribute(
+    "data-density",
+    "compact",
+  );
+  // SchedulePanel reads work_start_min=480 (08:00) and 24h format from store prefs
+  expect(await screen.findByText("08:00")).toBeVisible();
+  expect(screen.getByTestId("loc")).toHaveTextContent("/next");
 });

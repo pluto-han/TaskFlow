@@ -648,10 +648,19 @@
 
 .tf-ws .ws-settings-body .group {
   margin-inline: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  overflow: hidden;
 }
 
 .tf-ws .ws-settings-body .group-title {
   margin: 20px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .tf-ws .ws-settings-body .group-title:first-child {
@@ -916,9 +925,13 @@
   .tf-ws .ws-settings-nav {
     width: 100%;
     border-right: 0;
-    border-bottom: 1px solid var(--outline-variant);
+    border-bottom: 1px solid var(--border-hairline);
     padding: 0;
     overflow: visible;
+  }
+
+  .tf-ws .ws-settings-topbar {
+    display: none;
   }
 
   .tf-ws .ws-settings-nav-list {
@@ -926,7 +939,7 @@
     align-items: center;
     gap: 4px;
     overflow-x: auto;
-    padding: 0 12px 10px;
+    padding: 8px 12px;
   }
 
   .tf-ws .ws-settings-group-label {
