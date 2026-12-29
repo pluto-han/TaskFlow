@@ -73,7 +73,6 @@
 
 .tf-ws .sched-grid {
   position: relative;
-  margin-top: 6px;
   display: grid;
   grid-template-columns: 52px repeat(var(--cols, 1), minmax(0, 1fr));
 }
