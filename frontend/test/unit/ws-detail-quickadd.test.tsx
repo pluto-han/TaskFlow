@@ -213,6 +213,21 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   expect(screen.queryByRole("menuitem", { name: /Pause/i })).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Drop" })).toBeVisible();
   expect(screen.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+
+  // Esc discards unsaved Markdown edit; Cmd/Ctrl+Enter saves
+  fireEvent.click(screen.getByLabelText("Edit description"));
+  const mdArea = screen.getByLabelText("Description");
+  fireEvent.change(mdArea, { target: { value: "Discard me" } });
+  fireEvent.keyDown(mdArea, { key: "Escape" });
+  expect(screen.queryByLabelText("Description")).toBeNull();
+  expect(await screen.findByText("Approved")).toBeVisible();
+
+  fireEvent.click(screen.getByLabelText("Edit description"));
+  const mdArea2 = screen.getByLabelText("Description");
+  fireEvent.change(mdArea2, { target: { value: "**Saved via shortcut**" } });
+  fireEvent.keyDown(mdArea2, { key: "Enter", ctrlKey: true });
+  expect(screen.queryByLabelText("Description")).toBeNull();
+  expect(await screen.findByText("Saved via shortcut")).toBeVisible();
 });
 it("defers on the workspace calendar and only deletes on confirmation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

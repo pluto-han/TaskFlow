@@ -116,6 +116,7 @@ function Editor({
   const dateDialog = useRef<HTMLDialogElement>(null);
   const depDialog = useRef<HTMLDialogElement>(null);
   const folderDialog = useRef<HTMLDialogElement>(null);
+  const mdCancelled = useRef(false);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -592,7 +593,7 @@ function Editor({
           </div>
         )}
 
-        <section className="group">
+        <section className={`d-notes${editing ? " editing" : ""}`}>
           {editing ? (
             <>
               <textarea
@@ -603,12 +604,35 @@ function Editor({
                 rows={5}
                 defaultValue={task.description}
                 placeholder="Write notes in Markdown…"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    mdCancelled.current = true;
+                    setEditing(false);
+                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const next = e.currentTarget.value;
+                    mdCancelled.current = true;
+                    if (next !== task.description)
+                      void update({ description: next });
+                    setEditing(false);
+                  }
+                }}
                 onBlur={(e) => {
+                  if (mdCancelled.current) {
+                    mdCancelled.current = false;
+                    return;
+                  }
                   if (e.target.value !== task.description)
                     void update({ description: e.target.value });
                 }}
               />
               <div className="md-tools">
+                <span className="md-hint">
+                  Markdown · ⌘Enter to save · Esc to cancel
+                </span>
                 <button
                   type="button"
                   className="text-btn"
@@ -624,10 +648,14 @@ function Editor({
               role="button"
               tabIndex={0}
               aria-label="Edit description"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                mdCancelled.current = false;
+                setEditing(true);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
+                  mdCancelled.current = false;
                   setEditing(true);
                 }
               }}
@@ -640,7 +668,10 @@ function Editor({
             <button
               type="button"
               className="md-add"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                mdCancelled.current = false;
+                setEditing(true);
+              }}
             >
               Add a description…
             </button>
