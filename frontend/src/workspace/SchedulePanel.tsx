@@ -212,8 +212,8 @@ export function SchedulePanel({
           <div className="sched-gutter-head" aria-hidden="true" />
           {days.map((iso) => {
             const { weekday, day, isToday } = formatColHeader(iso, today);
-            const totalMin = (blocksByDay.get(iso) ?? []).reduce(
-              (acc, b) => acc + b.durationMin,
+            const totalMin = (dayEvents.get(iso) ?? []).reduce(
+              (acc, t) => acc + (t.scheduled_duration_min ?? t.estimate_min ?? 60),
               0,
             );
             const hrs = Math.floor(totalMin / 60);
