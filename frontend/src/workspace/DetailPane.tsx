@@ -158,7 +158,7 @@ function Editor({
       className="menu detail-inline-pop"
       role="dialog"
       aria-label="Edit schedule"
-      style={{ top: "100%", left: 0, marginTop: 4 }}
+      style={{ top: "100%", left: 0, marginTop: 6 }}
     >
       <div className="dip-presets">
         {(
@@ -171,7 +171,7 @@ function Editor({
           <button
             key={label}
             type="button"
-            className="chip"
+            className={`chip${schedDateInput === iso ? " on" : ""}`}
             onClick={() => setSchedDateInput(iso)}
           >
             {label}
@@ -187,7 +187,7 @@ function Editor({
           onChange={(e) => setSchedDateInput(e.target.value)}
         />
       </label>
-      <label className="dip-field" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <label className="dip-check">
         <input
           type="checkbox"
           aria-label="Include time slot"
@@ -240,7 +240,7 @@ function Editor({
         {hasPlannedDate(task) && (
           <button
             type="button"
-            className="text-btn danger-text"
+            className="text-btn danger-text dip-clear"
             onClick={() => {
               setOpenMenu(null);
               void update(
@@ -259,7 +259,7 @@ function Editor({
         )}
         <button
           type="button"
-          className="filled-btn sm"
+          className="filled-btn sm dip-save"
           onClick={() => {
             const [hh, mm] = schedTimeInput.split(":").map(Number);
             const startMin =

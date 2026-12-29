@@ -244,37 +244,82 @@
 
 /* DetailPane inline schedule / estimate popovers */
 .tf-ws .detail-inline-pop {
-  min-width: 210px;
-  padding: 10px;
+  width: 264px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+}
+
+.tf-ws .dip-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tf-ws .dip-presets .chip {
+  min-height: 28px;
+  padding: 0 6px;
+  justify-content: center;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.tf-ws .dip-presets .chip:hover {
+  background: var(--bg-hover);
+}
+
+.tf-ws .dip-presets .chip.on {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
 }
 
 .tf-ws .dip-field {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
+  gap: 10px;
+  font-size: 12.5px;
   color: var(--text-secondary);
 }
 
-.tf-ws .dip-field input,
+.tf-ws .dip-field input:not([type="checkbox"]),
 .tf-ws .dip-field select {
-  width: 126px;
-  padding: 4px 6px;
+  width: 156px;
+  height: 30px;
+  padding: 4px 8px;
   border-radius: 6px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   background: var(--bg-canvas);
   color: var(--text-primary);
+  font-family: var(--mono);
   font-size: 12px;
 }
 
-.tf-ws .dip-presets {
+.tf-ws .dip-check {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tf-ws .dip-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
 }
 
 .tf-ws .dip-actions {
@@ -282,7 +327,22 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.tf-ws .dip-actions .dip-clear {
+  margin-right: auto;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.tf-ws .dip-actions .dip-save {
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  border-radius: 6px;
 }
 
 .tf-ws .sched-resize-handle {
