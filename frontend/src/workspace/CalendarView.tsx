@@ -442,8 +442,10 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
           </div>
           <aside className="cal-backlog" aria-label="Unscheduled backlog">
             <div className="cal-backlog-head">
-              <span>Unscheduled</span>
-              <span className="fold-count">{unscheduledTasks.length}</span>
+              <span>Unscheduled Tasks</span>
+              <span className="cal-backlog-ready">
+                {unscheduledTasks.length} ready to drag
+              </span>
             </div>
             <div className="cal-backlog-list">
               {unscheduledTasks.length > 0 ? (
