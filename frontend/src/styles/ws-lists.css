@@ -947,20 +947,11 @@
 }
 
 .tf-ws.phone .quick-add-wrap {
-  position: fixed;
-  z-index: 10;
-  left: 12px;
-  right: 12px;
-  bottom: calc(var(--tabbar-h) + 10px);
+  position: relative;
   margin: 0;
-  border: 1px solid var(--border-hairline);
-  border-radius: 10px;
-  box-shadow: var(--shadow-popover);
-}
-
-.tf-ws.phone .qa-suggestions {
-  top: auto;
-  bottom: calc(100% + 6px);
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* Graph view */
