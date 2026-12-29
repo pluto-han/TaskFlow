@@ -47,8 +47,8 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
       };
     });
 
-    expect(Math.abs(dims.rail - 44)).toBeLessThanOrEqual(1);
-    expect(Math.abs(dims.sidebar - 232)).toBeLessThanOrEqual(1);
+    expect(dims.rail).toBe(0);
+    expect(Math.abs(dims.sidebar - 236)).toBeLessThanOrEqual(1);
     expect(Math.abs(dims.mainHead - 52)).toBeLessThanOrEqual(1);
     expect(Math.abs(dims.rightPane - 380)).toBeLessThanOrEqual(1);
     expect(Math.abs(dims.schedGridH - 888)).toBeLessThanOrEqual(1); // 12h * 74px
@@ -131,8 +131,8 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
           .width ?? 0,
     }));
     expect(setDims.hasProjectTree).toBe(false);
-    expect(Math.abs(setDims.railW - 44)).toBeLessThanOrEqual(1);
-    expect(Math.abs(setDims.navW - 232)).toBeLessThanOrEqual(1);
+    expect(setDims.railW).toBe(0);
+    expect(Math.abs(setDims.navW - 236)).toBeLessThanOrEqual(1);
     expect(Math.abs(setDims.navHeadH - 52)).toBeLessThanOrEqual(1);
     expect(Math.abs(setDims.topbarH - 52)).toBeLessThanOrEqual(1);
     expect(setDims.bodyW).toBeLessThanOrEqual(760.5);
@@ -172,7 +172,7 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
       ),
       days: document.querySelectorAll(".sched-day-col").length,
     }));
-    expect(Math.abs(ultra.railW - 48)).toBeLessThanOrEqual(1);
+    expect(ultra.railW).toBe(0);
     expect(ultra.panes).toHaveLength(2);
     expect(Math.abs(ultra.panes[0] - 440)).toBeLessThanOrEqual(1);
     expect(Math.abs(ultra.panes[1] - 860)).toBeLessThanOrEqual(1);
@@ -278,7 +278,7 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
 
     // Keyboard focus indicator check on desktop
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.waitForSelector(".launch-bar");
+    await page.waitForSelector("aside.sidebar");
     await page.keyboard.press("Tab");
     const focusStyle = await page.evaluate(() => {
       const el = document.activeElement;
@@ -370,8 +370,8 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
     await stabilizeVisualPage(page);
     await expect(page).toHaveScreenshot("c06-calendar-week.png", shotOpts);
 
-    // C07 Done Logbook
-    await page.goto("/done");
+    // C07 History (ex-Done Logbook)
+    await page.goto("/history");
     await page.waitForSelector(".done-page");
     await stabilizeVisualPage(page);
     await expect(page).toHaveScreenshot("c07-done-logbook.png", shotOpts);
@@ -382,8 +382,8 @@ test.describe("UI-07 Deterministic Geometry, Tokens, A11y & Responsive Verificat
     await stabilizeVisualPage(page);
     await expect(page).toHaveScreenshot("c09-settings-appearance.png", shotOpts);
 
-    // C18 Inbox
-    await page.goto("/inbox");
+    // C18 Today
+    await page.goto("/today");
     await page.waitForSelector(".main-head");
     await stabilizeVisualPage(page);
     await expect(page).toHaveScreenshot("c18-inbox.png", shotOpts);

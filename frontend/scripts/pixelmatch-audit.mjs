@@ -297,7 +297,7 @@ const FRAMES = [
   {
     code: "C07",
     pencilId: "GLosb",
-    route: "/done",
+    route: "/history",
     viewport: { width: 1440, height: 900 },
     waitFor: ".main-head",
   },
@@ -311,7 +311,7 @@ const FRAMES = [
   {
     code: "C18",
     pencilId: "JyHEx",
-    route: "/inbox",
+    route: "/today",
     viewport: { width: 1440, height: 900 },
     waitFor: ".main-head",
   },
