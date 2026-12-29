@@ -124,9 +124,13 @@
   z-index: 2;
   border-radius: 6px;
   padding: 5px 8px;
-  background: var(--accent-soft);
+  background: color-mix(
+    in srgb,
+    var(--block-accent, var(--accent-primary)) 10%,
+    var(--bg-canvas)
+  );
   border: 1px solid var(--block-accent, var(--accent-primary));
-  color: var(--accent-ink);
+  color: var(--block-accent, var(--accent-ink));
   display: flex;
   flex-direction: column;
   gap: 2px;
