@@ -944,8 +944,10 @@
 
 .tf-ws .ws-drawer {
   inset: 0 auto 0 0;
-  width: min(288px, calc(100% - 56px));
-  border-radius: 0 var(--r-modal) var(--r-modal) 0;
+  width: min(280px, calc(100% - 56px));
+  border-right: 1px solid var(--border-hairline);
+  border-radius: 0 var(--r-xl) var(--r-xl) 0;
+  box-shadow: var(--shadow-drawer);
 }
 
 .tf-ws .ws-drawer .sb-inner {
@@ -995,7 +997,8 @@
     width: 100%;
     height: auto;
     max-height: 92dvh;
-    border-radius: var(--r-modal) var(--r-modal) 0 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    box-shadow: var(--shadow-sheet);
     padding-bottom: var(--safe-bottom);
   }
 }

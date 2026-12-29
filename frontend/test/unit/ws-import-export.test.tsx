@@ -61,6 +61,7 @@ const folder = (id: string, name: string, parent_id = "") => ({
   sort_key: "a0",
   archived: false,
   hidden_from_next: false,
+  pinned: false,
   version: 1,
 });
 const task = (id: string, title: string, folder_id = "") => ({

@@ -161,10 +161,10 @@ body {
 
 .public-shell :is(.auth-card, .profile, .center) {
   width: 100%;
-  max-width: 420px;
-  background: var(--group-bg);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--r-modal);
+  max-width: 400px;
+  background: var(--bg-elevated, var(--group-bg));
+  border: 1px solid var(--border-hairline, var(--outline-variant));
+  border-radius: var(--r-xl, 12px);
   padding: 28px;
   box-shadow: var(--shadow-1);
 }
