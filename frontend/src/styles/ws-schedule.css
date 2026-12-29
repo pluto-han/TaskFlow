@@ -560,8 +560,20 @@
   display: none;
 }
 
+.tf-ws .cal-backlog-collapsed {
+  width: 36px;
+  flex: none;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 2px;
+}
+
 @media (max-width: 1023px) {
-  .tf-ws .cal-backlog {
+  .tf-ws .cal-backlog,
+  .tf-ws .cal-backlog-collapsed {
     display: none;
   }
 }

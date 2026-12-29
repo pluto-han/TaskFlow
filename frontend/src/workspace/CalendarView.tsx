@@ -1,5 +1,11 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Folder } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Folder,
+} from "lucide-react";
 import {
   resolveWorkspacePrefs,
   type WorkspaceBoard,
@@ -154,6 +160,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const [todayY, todayM] = parseIso(today);
 
   const [mode, setMode] = useState<CalendarMode>("week");
+  const [backlogOpen, setBacklogOpen] = useState(true);
   const [selectedDate, setSelectedDate] = useState(today);
   const [cursor, setCursor] = useState<{ year: number; month: number }>({
     year: todayY,
@@ -440,45 +447,65 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
               showColumnHeaders
             />
           </div>
-          <aside className="cal-backlog" aria-label="Unscheduled backlog">
-            <div className="cal-backlog-head">
-              <span>Unscheduled Tasks</span>
-              <span className="cal-backlog-ready">
-                {unscheduledTasks.length} ready to drag
-              </span>
+          {backlogOpen ? (
+            <aside className="cal-backlog" aria-label="Unscheduled backlog">
+              <div className="cal-backlog-head">
+                <span>Unscheduled Tasks</span>
+                <button
+                  type="button"
+                  className="icon-btn sm"
+                  aria-label="Collapse unscheduled tasks"
+                  title="Collapse unscheduled tasks"
+                  onClick={() => setBacklogOpen(false)}
+                >
+                  <ChevronsRight size={15} />
+                </button>
+              </div>
+              <div className="cal-backlog-list">
+                {unscheduledTasks.length > 0 ? (
+                  <div className="group">
+                    {unscheduledTasks.map((task) => {
+                      const summary = view.summary[task.id];
+                      const folder = board.folders[task.folder_id];
+                      return (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          status={summary?.status ?? "ready"}
+                          today={today}
+                          deadline={task.due}
+                          folder={folder}
+                          showFolder={Boolean(folder)}
+                          estimateLabel={
+                            task.estimate_min
+                              ? formatDurationClock(task.estimate_min)
+                              : ""
+                          }
+                          selected={selectedId === task.id}
+                          onToggleDone={() => toggleTask(task)}
+                          onSelect={() => onSelect(task.id)}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="empty">All open tasks are scheduled.</p>
+                )}
+              </div>
+            </aside>
+          ) : (
+            <div className="cal-backlog-collapsed">
+              <button
+                type="button"
+                className="icon-btn sm"
+                aria-label="Expand unscheduled tasks"
+                title="Expand unscheduled tasks"
+                onClick={() => setBacklogOpen(true)}
+              >
+                <ChevronsLeft size={15} />
+              </button>
             </div>
-            <div className="cal-backlog-list">
-              {unscheduledTasks.length > 0 ? (
-                <div className="group">
-                  {unscheduledTasks.map((task) => {
-                    const summary = view.summary[task.id];
-                    const folder = board.folders[task.folder_id];
-                    return (
-                      <TaskRow
-                        key={task.id}
-                        task={task}
-                        status={summary?.status ?? "ready"}
-                        today={today}
-                        deadline={task.due}
-                        folder={folder}
-                        showFolder={Boolean(folder)}
-                        estimateLabel={
-                          task.estimate_min
-                            ? formatDurationClock(task.estimate_min)
-                            : ""
-                        }
-                        selected={selectedId === task.id}
-                        onToggleDone={() => toggleTask(task)}
-                        onSelect={() => onSelect(task.id)}
-                      />
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="empty">All open tasks are scheduled.</p>
-              )}
-            </div>
-          </aside>
+          )}
         </div>
       ) : (
         <div className="main-scroll">

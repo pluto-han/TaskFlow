@@ -170,6 +170,11 @@ it("defaults to Week and switches between Week, Month, and Year modes", async ()
   expect(screen.getByLabelText("Unscheduled backlog")).toBeVisible();
   expect(screen.getByText("Release build")).toBeVisible();
 
+  fireEvent.click(screen.getByLabelText("Collapse unscheduled tasks"));
+  expect(screen.queryByLabelText("Unscheduled backlog")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Expand unscheduled tasks"));
+  expect(screen.getByLabelText("Unscheduled backlog")).toBeVisible();
+
   fireEvent.click(screen.getByRole("button", { name: "Month" }));
   expect(screen.getByRole("heading", { name: "December 2026" })).toBeVisible();
 
