@@ -40,7 +40,7 @@ body {
   min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--bg-subtle, #f7f7f8);
   color: var(--on-surface);
   font: var(--text-weight) 16px / var(--leading) var(--font);
   -webkit-font-smoothing: antialiased;
@@ -173,7 +173,7 @@ body {
   border: 1px solid var(--border-hairline, var(--outline-variant));
   border-radius: var(--r-xl, 12px);
   padding: 28px;
-  box-shadow: var(--shadow-1);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
 }
 
 .public-shell :is(.auth-card, .profile, .center) h1 {
