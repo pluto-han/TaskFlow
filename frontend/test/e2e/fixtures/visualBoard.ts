@@ -293,6 +293,25 @@ export async function setupVisualHarness(page: Page) {
   await page.clock.setFixedTime(new Date(VISUAL_FIXED_NOW));
   await page.addInitScript(() => {
     window.localStorage.clear();
+    class MockEventSource extends EventTarget {
+      url: string;
+      readyState = 1;
+      onopen: ((ev: Event) => void) | null = null;
+      constructor(url: string | URL) {
+        super();
+        this.url = String(url);
+        setTimeout(() => {
+          const ev = new Event("open");
+          this.dispatchEvent(ev);
+          if (typeof this.onopen === "function") this.onopen(ev);
+        }, 0);
+      }
+      close() {
+        this.readyState = 2;
+      }
+    }
+    (window as unknown as { EventSource: typeof MockEventSource }).EventSource =
+      MockEventSource;
   });
 
   await page.route(

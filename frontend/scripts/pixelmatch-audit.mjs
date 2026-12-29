@@ -1,4 +1,4 @@
-/* global document, window */
+/* global document, window, EventTarget, Event, setTimeout */
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -333,6 +333,24 @@ const FRAMES = [
 ];
 
 async function attachMocks(page, unauthenticated = false) {
+  await page.addInitScript(() => {
+    class MockEventSource extends EventTarget {
+      constructor(url) {
+        super();
+        this.url = url;
+        this.readyState = 1;
+        setTimeout(() => {
+          const ev = new Event("open");
+          this.dispatchEvent(ev);
+          if (typeof this.onopen === "function") this.onopen(ev);
+        }, 0);
+      }
+      close() {
+        this.readyState = 2;
+      }
+    }
+    window.EventSource = MockEventSource;
+  });
   await page.clock.setFixedTime(new Date(FIXED_NOW));
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
