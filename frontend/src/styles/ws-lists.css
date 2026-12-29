@@ -1,10 +1,10 @@
 /* TaskFlow list cards, 5-state checks, dependency rails, chains, quick-add bar, graph, and log */
 
 .tf-ws .group-title {
-  margin: 22px 32px 8px;
-  font-size: 13px;
+  margin: 14px 20px 4px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--on-surface-variant);
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -57,16 +57,16 @@
 }
 
 .tf-ws .group {
-  margin: 0 16px;
-  background: var(--group-bg);
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--r-card);
+  margin: 0;
+  background: var(--bg-canvas);
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
   position: relative;
 }
 
 .tf-ws :is(.group, section, .empty) + .group {
-  margin-top: 22px;
+  margin-top: 8px;
 }
 
 .tf-ws .row {
@@ -83,34 +83,69 @@
   z-index: 3;
   top: 0;
   right: 0;
-  left: var(--sep-left, 52px);
-  height: 0.5px;
-  background: var(--outline-variant);
+  left: var(--sep-left, 20px);
+  height: 1px;
+  background: var(--border-hairline);
 }
 
 .tf-ws .row-inner {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px 16px;
-  background: var(--group-bg);
+  gap: 10px;
+  min-height: var(--row-h, 52px);
+  padding: 8px 20px;
+  background: var(--bg-canvas);
   transition: background-color 0.15s;
 }
 
 .tf-ws .row:active > .row-inner {
-  background: color-mix(in srgb, var(--group-bg), var(--on-surface) 6%);
+  background: color-mix(in srgb, var(--bg-canvas), var(--text-primary) 5%);
 }
 
 @media (hover: hover) {
   .tf-ws.desk .row:not(.no-hover):hover > .row-inner {
-    background: color-mix(in srgb, var(--group-bg), var(--on-surface) 4%);
+    background: var(--bg-subtle);
   }
 }
 
+.tf-ws .row.focused > .row-inner {
+  background: var(--bg-subtle);
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+}
+
 .tf-ws .row.selected > .row-inner {
-  background: var(--secondary-container);
+  background: var(--bg-selected);
+}
+
+.tf-ws .task-spine {
+  width: 44px;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.tf-ws .task-spine.scheduled {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.tf-ws .task-est {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-ws .m-folder-ic {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
 }
 
 /* 5-state circular checkbox */
@@ -216,10 +251,15 @@
   min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 16px;
-  line-height: 1.4;
-  color: var(--on-surface);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--text-primary);
   transition: color calc(0.3s * var(--pace));
+}
+
+.tf-ws .row.selected .task-title {
+  font-weight: 500;
 }
 
 .tf-ws .task:is(.waiting, .paused, .archived) .task-title {
@@ -252,10 +292,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 4px 10px;
   margin-top: 2px;
-  font-size: 13px;
-  color: var(--on-surface-variant);
+  font-size: 11.5px;
+  color: var(--text-secondary);
 }
 
 .tf-ws .task-meta > span,
@@ -306,8 +346,8 @@
 
 @keyframes ws-unlock {
   0%,
-  30% {
-    background-color: var(--primary-container);
+  35% {
+    background-color: var(--accent-soft);
   }
 }
 
