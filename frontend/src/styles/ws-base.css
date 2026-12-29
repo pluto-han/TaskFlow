@@ -135,7 +135,9 @@
   .tf-ws dialog,
   .tf-ws .menu,
   .tf-ws .snackbar,
-  .tf-ws .node.source {
+  .tf-ws .node.source,
+  .tf-ws .detail.from-pred,
+  .tf-ws .detail.from-succ {
     animation: none !important;
   }
 }
