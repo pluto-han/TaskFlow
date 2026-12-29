@@ -51,6 +51,32 @@ func TestHTTP(t *testing.T) {
 		return rec.Body.String()
 	}
 	call("GET", "snapshot", read, "", 200, "UTC")
+	call("GET", "snapshot", read, "", 200, `"work_start_min":540`)
+	prefsRequest := func(prefs string) string {
+		return fmt.Sprintf(`{"id":"%s","ops":[{"type":"set_prefs","prefs":%s}]}`, app.NewID(), prefs)
+	}
+	for _, prefs := range []string{
+		`null`, `{"unknown":1}`, `{"week_start":"friday"}`, `{"time_format":""}`,
+		`{"work_start_min":null}`, `{"work_start_min":-1}`, `{"work_end_min":1441}`,
+		`{"work_end_min":540}`, `{"snap_minutes":7}`, `{"snap_minutes":"15"}`,
+		`{"default_duration_min":14}`, `{"default_duration_min":481}`,
+		`{"list_density":"tight"}`, `{"right_panel_default":"open"}`,
+	} {
+		call("POST", "mutations", write, prefsRequest(prefs), 400, `"code":"INVALID_INPUT"`)
+	}
+	prefsBody := prefsRequest(`{"work_start_min":0,"snap_minutes":30}`)
+	result := call("POST", "mutations", write, prefsBody, 200, `"prefs_version":1`)
+	if result != call("POST", "mutations", write, prefsBody, 200, `"work_start_min":0`) {
+		t.Fatal("unstable preference replay")
+	}
+	call("POST", "mutations", write, strings.Replace(prefsBody, `"snap_minutes":30`, `"snap_minutes":15`, 1), 409, "IDEMPOTENCY_CONFLICT")
+	var prefsBatch struct{ Seq int64 }
+	if err := json.Unmarshal([]byte(result), &prefsBatch); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", "snapshot", read, "", 200, `"work_start_min":0`)
+	call("POST", fmt.Sprintf("undo/%d", prefsBatch.Seq), write, "", 200, `"prefs_version":2`)
+	call("GET", "snapshot", read, "", 200, `"work_start_min":540`)
 	call("GET", "snapshot", read, "", 400, "AMBIGUOUS_CREDENTIALS")
 	for _, path := range []string{"mutations", "example-plan", "undo/1", "tokens"} {
 		call("POST", path, read, "", 403, "READ_ONLY_TOKEN")
@@ -168,9 +194,9 @@ func TestSync(t *testing.T) {
 		base = "https://localhost:8443/api/v1/"
 	}
 	client := http.Client{Timeout: 30 * time.Second}
-	do := func(method, path string) *http.Response {
+	do := func(method, path string, body io.Reader) *http.Response {
 		t.Helper()
-		r, err := http.NewRequestWithContext(t.Context(), method, base+path, nil)
+		r, err := http.NewRequestWithContext(t.Context(), method, base+path, body)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,14 +211,14 @@ func TestSync(t *testing.T) {
 		}
 		return resp
 	}
-	stream := do("GET", "sync")
+	stream := do("GET", "sync", nil)
 	defer stream.Body.Close()
 	lines := bufio.NewScanner(stream.Body)
 	if !lines.Scan() || lines.Text() != ": ping" {
 		t.Fatal("missing initial ping", lines.Err())
 	}
 	time.Sleep(16 * time.Second)
-	response := do("POST", "example-plan")
+	response := do("POST", "example-plan", nil)
 	defer response.Body.Close()
 	var batch struct{ Seq int64 }
 	if err = json.NewDecoder(response.Body).Decode(&batch); err != nil {
@@ -209,13 +235,31 @@ func TestSync(t *testing.T) {
 			if !heartbeat || !wake {
 				t.Fatal("missing heartbeat or event")
 			}
-			changes := do("GET", "changes?since=0")
+			changes := do("GET", "changes?since=0", nil)
 			defer changes.Body.Close()
 			var page struct{ Batches []struct{ Seq int64 } }
 			if err = json.NewDecoder(changes.Body).Decode(&page); err != nil || len(page.Batches) != 1 || page.Batches[0].Seq != batch.Seq {
 				t.Fatal(page, err)
 			}
-			return
+			body := fmt.Sprintf(`{"id":"%s","ops":[{"type":"set_prefs","prefs":{"snap_minutes":30,"work_start_min":480}}]}`, app.NewID())
+			write := do("POST", "mutations", strings.NewReader(body))
+			defer write.Body.Close()
+			var prefs struct{ Seq int64 }
+			if err := json.NewDecoder(write.Body).Decode(&prefs); err != nil {
+				t.Fatal(err)
+			}
+			for lines.Scan() {
+				if lines.Text() == fmt.Sprintf(`data: {"seq":%d}`, prefs.Seq) {
+					delta := do("GET", fmt.Sprintf("changes?since=%d", batch.Seq), nil)
+					defer delta.Body.Close()
+					data, err := io.ReadAll(delta.Body)
+					if err != nil || !strings.Contains(string(data), `"work_start_min":480`) || !strings.Contains(string(data), `"snap_minutes":30`) {
+						t.Fatal(string(data), err)
+					}
+					return
+				}
+			}
+			t.Fatal("missing preferences wake", lines.Err())
 		}
 	}
 	t.Fatal("stream ended before wake", lines.Err())

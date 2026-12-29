@@ -896,6 +896,9 @@ export interface components {
                 [key: string]: string;
             };
             timezone: string;
+            prefs?: components["schemas"]["WorkspacePrefs"];
+            /** Format: int64 */
+            prefs_version?: number;
         };
         WorkspaceSnapshot: components["schemas"]["WorkspaceBoard"] & {
             /** Format: int64 */
@@ -947,7 +950,7 @@ export interface components {
             id: string;
             ops: {
                 /** @enum {string} */
-                type: "create_folder" | "update_folder" | "delete_folder" | "create_task" | "update_task" | "delete_task" | "add_dependency" | "remove_dependency" | "set_next_order" | "set_timezone";
+                type: "create_folder" | "update_folder" | "delete_folder" | "create_task" | "update_task" | "delete_task" | "add_dependency" | "remove_dependency" | "set_next_order" | "set_timezone" | "set_prefs";
                 /** Format: int64 */
                 expected_version?: number;
                 folder?: components["schemas"]["WorkspaceFolderInput"];
@@ -955,6 +958,7 @@ export interface components {
                 edge?: components["schemas"]["WorkspaceEdge"];
                 timezone?: string;
                 sort_key?: string;
+                prefs?: components["schemas"]["WorkspacePrefsInput"];
             }[];
         };
         ErrorDetail: {
@@ -1317,6 +1321,41 @@ export interface components {
             /** Format: date-time */
             verified_at: string | null;
         };
+        /** @description set_prefs replaces preferences. Omitted fields use their defaults. */
+        WorkspacePrefsInput: {
+            /**
+             * @description Defaults to monday.
+             * @enum {string}
+             */
+            week_start?: "monday" | "sunday";
+            /**
+             * @description Defaults to 24h.
+             * @enum {string}
+             */
+            time_format?: "24h" | "12h";
+            /** @description Defaults to 540. */
+            work_start_min?: number;
+            /** @description Defaults to 1080. Must exceed work_start_min. */
+            work_end_min?: number;
+            /**
+             * @description Defaults to 15.
+             * @enum {integer}
+             */
+            snap_minutes?: 15 | 30;
+            /** @description Defaults to 60. */
+            default_duration_min?: number;
+            /**
+             * @description Defaults to comfortable.
+             * @enum {string}
+             */
+            list_density?: "comfortable" | "compact";
+            /**
+             * @description Defaults to schedule.
+             * @enum {string}
+             */
+            right_panel_default?: "schedule" | "collapsed";
+        };
+        WorkspacePrefs: WithRequired<components["schemas"]["WorkspacePrefsInput"], "week_start" | "time_format" | "work_start_min" | "work_end_min" | "snap_minutes" | "default_duration_min" | "list_density" | "right_panel_default">;
     };
     responses: {
         /** @description INVALID_REQUEST, INVALID_USER, INVALID_TASK, INVALID_PROJECT, INVALID_QUERY, INVITATION_INVALID, INVALID_INVITEE */

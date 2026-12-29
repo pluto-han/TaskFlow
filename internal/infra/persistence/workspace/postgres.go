@@ -14,6 +14,17 @@ import (
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
 )
 
+type workspacePrefs struct {
+	WeekStart          string `json:"week_start"`
+	TimeFormat         string `json:"time_format"`
+	WorkStartMin       int    `json:"work_start_min"`
+	WorkEndMin         int    `json:"work_end_min"`
+	SnapMinutes        int    `json:"snap_minutes"`
+	DefaultDurationMin int    `json:"default_duration_min"`
+	ListDensity        string `json:"list_density"`
+	RightPanelDefault  string `json:"right_panel_default"`
+}
+
 type Repository struct{ pool *pgxpool.Pool }
 
 func New(pool *pgxpool.Pool) *Repository { return &Repository{pool} }
@@ -62,7 +73,17 @@ func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
 	if err != nil {
 		return b, err
 	}
-	err = tx.QueryRow(ctx, `SELECT coalesce((SELECT timezone FROM user_prefs WHERE user_id=$1),'UTC')`, user).Scan(&b.Timezone)
+	prefs := g.DefaultWorkspacePrefs()
+	b.Prefs = &prefs
+	var raw []byte
+	err = tx.QueryRow(ctx, `SELECT timezone,prefs,prefs_version FROM user_prefs WHERE user_id=$1`, user).Scan(&b.Timezone, &raw, &b.PrefsVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		b.Timezone = "UTC"
+		return b, nil
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, (*workspacePrefs)(b.Prefs))
+	}
 	return b, err
 }
 
@@ -280,6 +301,10 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 		if _, ok := a.Folders[id]; !ok {
 			batch.Queue("DELETE FROM folders WHERE owner_id=$1 AND id=$2", user, id)
 		}
+	}
+	if a.Prefs != nil {
+		batch.Queue(`INSERT INTO user_prefs(user_id,prefs,prefs_version,updated_at) VALUES($1,$2,$3,$4)
+ ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs,prefs_version=excluded.prefs_version,updated_at=excluded.updated_at`, user, workspacePrefs(*a.Prefs), a.PrefsVersion, b.CreatedAt)
 	}
 	if a.Timezone != "" {
 		batch.Queue(`INSERT INTO user_prefs(user_id,timezone,updated_at) VALUES($1,$2,$3)

@@ -96,7 +96,8 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 		Task              hashTask
 		Edge              g.Edge
 		Timezone, SortKey string
-		ExpectedVersion   int64 `json:",omitempty"`
+		ExpectedVersion   int64             `json:",omitempty"`
+		Prefs             *g.WorkspacePrefs `json:",omitempty"`
 	}
 	var ops []hashOperation
 	for _, op := range r.Ops {
@@ -116,7 +117,7 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 				ScheduledDurationMin: op.Task.ScheduledDurationMin,
 			},
 			Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
-			ExpectedVersion: op.ExpectedVersion,
+			ExpectedVersion: op.ExpectedVersion, Prefs: op.Prefs,
 		})
 	}
 	raw, err := json.Marshal(struct {

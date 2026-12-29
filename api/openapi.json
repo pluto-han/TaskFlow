@@ -3620,6 +3620,13 @@
           },
           "timezone": {
             "type": "string"
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/WorkspacePrefs"
+          },
+          "prefs_version": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -3807,7 +3814,8 @@
                     "add_dependency",
                     "remove_dependency",
                     "set_next_order",
-                    "set_timezone"
+                    "set_timezone",
+                    "set_prefs"
                   ]
                 },
                 "expected_version": {
@@ -3828,6 +3836,9 @@
                 },
                 "sort_key": {
                   "type": "string"
+                },
+                "prefs": {
+                  "$ref": "#/components/schemas/WorkspacePrefsInput"
                 }
               }
             },
@@ -5014,6 +5025,88 @@
             "nullable": true
           }
         }
+      },
+      "WorkspacePrefsInput": {
+        "type": "object",
+        "description": "set_prefs replaces preferences. Omitted fields use their defaults.",
+        "additionalProperties": false,
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "description": "Defaults to monday.",
+            "enum": [
+              "monday",
+              "sunday"
+            ]
+          },
+          "time_format": {
+            "type": "string",
+            "description": "Defaults to 24h.",
+            "enum": [
+              "24h",
+              "12h"
+            ]
+          },
+          "work_start_min": {
+            "type": "integer",
+            "description": "Defaults to 540.",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "work_end_min": {
+            "type": "integer",
+            "description": "Defaults to 1080. Must exceed work_start_min.",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "snap_minutes": {
+            "type": "integer",
+            "description": "Defaults to 15.",
+            "enum": [
+              15,
+              30
+            ]
+          },
+          "default_duration_min": {
+            "type": "integer",
+            "description": "Defaults to 60.",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "list_density": {
+            "type": "string",
+            "description": "Defaults to comfortable.",
+            "enum": [
+              "comfortable",
+              "compact"
+            ]
+          },
+          "right_panel_default": {
+            "type": "string",
+            "description": "Defaults to schedule.",
+            "enum": [
+              "schedule",
+              "collapsed"
+            ]
+          }
+        }
+      },
+      "WorkspacePrefs": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkspacePrefsInput"
+          }
+        ],
+        "required": [
+          "week_start",
+          "time_format",
+          "work_start_min",
+          "work_end_min",
+          "snap_minutes",
+          "default_duration_min",
+          "list_density",
+          "right_panel_default"
+        ]
       }
     },
     "responses": {

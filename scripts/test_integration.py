@@ -26,11 +26,11 @@ SUITES = [
     ("TASKFLOW_DISCORD_TEST_DATABASE_URL", 33, 17),
     ("TASKFLOW_NOTIFICATION_TEST_DATABASE_URL", 34, 17),
     ("TASKFLOW_FLOW_TEST_DATABASE_URL", 35, 17),
-    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 24),
+    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 25),
     ("TASKFLOW_CACHE_INVALIDATION_TEST_DATABASE_URL", 40, 17),
     ("TASKFLOW_BROWSER_SESSION_TEST_DATABASE_URL", 45, 17),
     ("TASKFLOW_ACCOUNT_TEST_DATABASE_URL", 47, 17),
-    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 24),
+    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 25),
 ]
 
 
@@ -91,6 +91,13 @@ def round_tests(number, output, browser=False):
                                       "WHERE table_schema='public' AND table_name='workspace_tasks' AND column_name='priority';")
                         if present != ("1" if target == 23 else "0"):
                             raise RuntimeError(f"unexpected priority column at migration {target}")
+                for target in (25, 24, 25):
+                    run(["migrate", "-path", "migrations", "-database", url, "goto", str(target)], capture=True, env=env)
+                    present = sql("SELECT count(*) FROM information_schema.columns "
+                                  "WHERE table_schema='public' AND table_name='user_prefs' AND "
+                                  "(column_name='prefs_version' OR (column_name='prefs' AND data_type='jsonb' AND is_nullable='NO'));")
+                    if present != ("2" if target == 25 else "0"):
+                        raise RuntimeError(f"unexpected preference columns at migration {target}")
             if lesson in (29, 35):
                 # Upgrade a nonempty v9 database, not just a clean current-schema installation.
                 sql("""

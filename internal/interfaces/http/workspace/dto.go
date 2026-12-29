@@ -76,14 +76,51 @@ type edge struct {
 	AfterID  string `json:"after_id"`
 }
 
+type workspacePrefs struct {
+	WeekStart          string `json:"week_start"`
+	TimeFormat         string `json:"time_format"`
+	WorkStartMin       int    `json:"work_start_min"`
+	WorkEndMin         int    `json:"work_end_min"`
+	SnapMinutes        int    `json:"snap_minutes"`
+	DefaultDurationMin int    `json:"default_duration_min"`
+	ListDensity        string `json:"list_density"`
+	RightPanelDefault  string `json:"right_panel_default"`
+}
+
+type prefsInput struct{ value *g.WorkspacePrefs }
+
+func (p *prefsInput) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil || fields == nil {
+		return w.ErrInvalidPrefs
+	}
+	// Decode only supplied keys so midnight (0) remains distinct from omission.
+	v := g.DefaultWorkspacePrefs()
+	targets := map[string]any{
+		"week_start": &v.WeekStart, "time_format": &v.TimeFormat,
+		"work_start_min": &v.WorkStartMin, "work_end_min": &v.WorkEndMin,
+		"snap_minutes": &v.SnapMinutes, "default_duration_min": &v.DefaultDurationMin,
+		"list_density": &v.ListDensity, "right_panel_default": &v.RightPanelDefault,
+	}
+	for key, raw := range fields {
+		dst, ok := targets[key]
+		if !ok || string(raw) == "null" || json.Unmarshal(raw, dst) != nil {
+			return w.ErrInvalidPrefs
+		}
+	}
+	p.value = &v
+	return nil
+}
+
 type operation struct {
-	ExpectedVersion int64     `json:"expected_version,omitempty"`
-	Type            string    `json:"type"`
-	Folder          folder    `json:"folder"`
-	Task            taskInput `json:"task"`
-	Edge            edge      `json:"edge"`
-	Timezone        string    `json:"timezone"`
-	SortKey         string    `json:"sort_key"`
+	Prefs           prefsInput `json:"prefs"`
+	ExpectedVersion int64      `json:"expected_version,omitempty"`
+	Type            string     `json:"type"`
+	Folder          folder     `json:"folder"`
+	Task            taskInput  `json:"task"`
+	Edge            edge       `json:"edge"`
+	Timezone        string     `json:"timezone"`
+	SortKey         string     `json:"sort_key"`
 }
 
 type request struct {
@@ -97,7 +134,7 @@ func (r request) operations() []w.Operation {
 		t := g.Task(o.Task.task)
 		t.Priority = string(o.Task.Priority)
 		t.ScheduledDate = string(o.Task.ScheduledDate)
-		ops[i] = w.Operation{Type: o.Type, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
+		ops[i] = w.Operation{Type: o.Type, Prefs: o.Prefs.value, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
 	}
 	return ops
 }
@@ -119,7 +156,11 @@ func boardDTO(b g.Board) gin.H {
 	for k, v := range b.NextOrder {
 		nextOrder[k] = v
 	}
-	return gin.H{"folders": folders, "tasks": tasks, "edges": edges, "next_order": nextOrder, "timezone": b.Timezone}
+	out := gin.H{"folders": folders, "tasks": tasks, "edges": edges, "next_order": nextOrder, "timezone": b.Timezone}
+	if b.Prefs != nil {
+		out["prefs"], out["prefs_version"] = workspacePrefs(*b.Prefs), b.PrefsVersion
+	}
+	return out
 }
 
 func snapshotDTO(s w.Snapshot) gin.H {

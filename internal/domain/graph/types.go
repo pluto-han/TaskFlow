@@ -31,11 +31,13 @@ type Summary struct {
 }
 
 type Board struct {
-	Tasks     map[string]Task
-	Folders   map[string]Folder
-	Edges     []Edge
-	NextOrder map[string]string
-	Timezone  string
+	Tasks        map[string]Task
+	Folders      map[string]Folder
+	Edges        []Edge
+	NextOrder    map[string]string
+	Timezone     string
+	Prefs        *WorkspacePrefs
+	PrefsVersion int64
 }
 
 type View struct {

@@ -435,3 +435,35 @@ func TestTimeboxingConstraints(t *testing.T) {
 		}
 	}
 }
+
+func TestPreferencesVersionedUndo(t *testing.T) {
+	p, s := database(t)
+	u := user(t, p)
+	ctx := t.Context()
+	mustApply(t, s, u, w.Operation{Type: "set_timezone", Timezone: "Europe/Amsterdam"})
+	defaults := g.DefaultWorkspacePrefs()
+	custom := defaults
+	custom.SnapMinutes, custom.DefaultDurationMin = 30, 90
+	op := w.Operation{Type: "set_prefs", Prefs: &custom}
+	first := mustApply(t, s, u, op)
+	if *first.Effects.Before.Prefs != defaults || *first.Effects.After.Prefs != custom {
+		t.Fatal(first)
+	}
+	op.ExpectedVersion = 1
+	op.Prefs = &defaults
+	mustApply(t, s, u, op)
+	if _, err := s.Mutate(ctx, u, app.NewID(), []w.Operation{op}); !errors.Is(err, w.ErrConflict) {
+		t.Fatal(err)
+	}
+	last := mustApply(t, s, u, w.Operation{Type: "set_prefs", Prefs: &custom})
+	if _, err := s.Undo(ctx, u, app.NewID(), first.Seq); !errors.Is(err, w.ErrUndoConflict) {
+		t.Fatal(err)
+	}
+	if _, err := s.Undo(ctx, u, app.NewID(), last.Seq); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := s.Snapshot(ctx, u)
+	if err != nil || snap.Board.Timezone != "Europe/Amsterdam" || *snap.Board.Prefs != defaults || snap.Board.PrefsVersion != 4 {
+		t.Fatal(snap, err)
+	}
+}

@@ -315,3 +315,19 @@ func TestTaskTimeboxing(t *testing.T) {
 		seen[string(repo.hash)] = true
 	}
 }
+
+func TestWorkspacePrefsBounds(t *testing.T) {
+	for _, bounds := range [][3]int{{0, 1, 15}, {1439, 1440, 480}, {0, 1440, 60}} {
+		p := g.DefaultWorkspacePrefs()
+		p.WorkStartMin, p.WorkEndMin, p.DefaultDurationMin = bounds[0], bounds[1], bounds[2]
+		p.WeekStart, p.TimeFormat, p.ListDensity, p.RightPanelDefault = "sunday", "12h", "compact", "collapsed"
+		e, err := w.Plan(g.Board{}, []w.Operation{{Type: "set_prefs", Prefs: &p}}, nil, 1, nil)
+		if err != nil || *e.Before.Prefs != g.DefaultWorkspacePrefs() || *e.After.Prefs != p {
+			t.Fatal(e, err)
+		}
+		p.WorkEndMin = p.WorkStartMin
+		if _, err := w.Plan(g.Board{}, []w.Operation{{Type: "set_prefs", Prefs: &p}}, nil, 1, nil); !errors.Is(err, w.ErrInvalidPrefs) {
+			t.Fatal(err)
+		}
+	}
+}

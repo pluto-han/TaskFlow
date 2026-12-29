@@ -32,7 +32,7 @@ func ValidID(id string) bool {
 }
 
 func clone(b g.Board) g.Board {
-	return g.Board{Folders: maps.Clone(b.Folders), Tasks: maps.Clone(b.Tasks), Edges: slices.Clone(b.Edges), NextOrder: maps.Clone(b.NextOrder), Timezone: b.Timezone}
+	return g.Board{Folders: maps.Clone(b.Folders), Tasks: maps.Clone(b.Tasks), Edges: slices.Clone(b.Edges), NextOrder: maps.Clone(b.NextOrder), Timezone: b.Timezone, Prefs: b.Prefs, PrefsVersion: b.PrefsVersion}
 }
 
 func validDate(d string, withTime bool) bool {
@@ -185,6 +185,16 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		} else {
 			b.NextOrder[t.ID] = op.SortKey
 		}
+	case "set_prefs":
+		if op.Prefs == nil || !op.Prefs.Valid() || op.ExpectedVersion < 0 {
+			return ErrInvalidPrefs
+		}
+		if op.ExpectedVersion > 0 && op.ExpectedVersion != b.PrefsVersion {
+			return ErrConflict
+		}
+		prefs := *op.Prefs
+		b.Prefs = &prefs
+		b.PrefsVersion++
 	case "set_timezone":
 		if op.Timezone == "" || op.Timezone == "Local" {
 			return ErrInvalid
@@ -211,6 +221,9 @@ func changed[T comparable](a, b map[string]T) map[string]T {
 
 func difference(a, b g.Board) g.Board {
 	d := g.Board{Folders: changed(a.Folders, b.Folders), Tasks: changed(a.Tasks, b.Tasks), NextOrder: changed(a.NextOrder, b.NextOrder), Edges: []g.Edge{}}
+	if a.PrefsVersion != b.PrefsVersion {
+		d.Prefs, d.PrefsVersion = a.Prefs, a.PrefsVersion
+	}
 	if a.Timezone != b.Timezone {
 		d.Timezone = a.Timezone
 	}
@@ -256,6 +269,13 @@ func undo(b *g.Board, e Effects) error {
 		t.Version = max(t.Version, a.Tasks[id].Version) + 1
 		b.Tasks[id] = t
 	}
+	if a.Prefs != nil {
+		if b.PrefsVersion != a.PrefsVersion || *b.Prefs != *a.Prefs || p.Prefs == nil {
+			return ErrUndoConflict
+		}
+		b.Prefs = p.Prefs
+		b.PrefsVersion++
+	}
 	if a.Timezone != "" {
 		if b.Timezone != a.Timezone {
 			return ErrUndoConflict
@@ -278,6 +298,10 @@ func undo(b *g.Board, e Effects) error {
 
 // Plan runs against the owner's locked state. Only committed changes are logged.
 func Plan(current g.Board, ops []Operation, inverse *Effects, now int64, number func() (int64, error)) (Effects, error) {
+	if current.Prefs == nil {
+		prefs := g.DefaultWorkspacePrefs()
+		current.Prefs = &prefs
+	}
 	b := clone(current)
 	if inverse != nil {
 		if err := undo(&b, *inverse); err != nil {

@@ -37,7 +37,7 @@ type schema struct {
 	Required   []string          `json:"required"`
 	Nullable   bool              `json:"nullable"`
 	Items      *schema           `json:"items"`
-	Enum       []string          `json:"enum"`
+	Enum       []any             `json:"enum"`
 }
 type operation struct {
 	OperationID string                     `json:"operationId"`
@@ -279,7 +279,11 @@ func TestContractErrorCodes(t *testing.T) {
 	if len(enum) != len(actual) {
 		t.Fatal("error enum drift")
 	}
-	for _, code := range enum {
+	for _, value := range enum {
+		code, ok := value.(string)
+		if !ok {
+			t.Fatalf("non-string error code %v", value)
+		}
 		if _, ok := actual[code]; !ok {
 			t.Errorf("unknown enum %s", code)
 		}

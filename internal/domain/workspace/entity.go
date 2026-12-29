@@ -9,6 +9,7 @@ import (
 var (
 	ErrInvalid             = errors.New("invalid workspace operation")
 	ErrInvalidTimeboxing   = errors.New("invalid task estimate or schedule")
+	ErrInvalidPrefs        = errors.New("invalid workspace preferences")
 	ErrInvalidPriority     = errors.New("invalid task priority")
 	ErrConflict            = errors.New("workspace entity conflict")
 	ErrIdempotencyConflict = errors.New("mutation ID already used for a different request")
@@ -29,6 +30,7 @@ type Operation struct {
 	Edge              g.Edge
 	Timezone, SortKey string
 	ExpectedVersion   int64
+	Prefs             *g.WorkspacePrefs
 }
 
 type Request struct {
