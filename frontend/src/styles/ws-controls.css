@@ -930,6 +930,125 @@
   padding: 16px 16px calc(92px + var(--tabbar-h));
 }
 
+/* Folder Color and Icon Dialog (C19) */
+.tf-ws .folder-style-dialog {
+  width: min(400px, calc(100vw - 32px));
+}
+
+.tf-ws .fs-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.tf-ws .fs-preview-ic {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.tf-ws .fs-section {
+  margin-bottom: 16px;
+}
+
+.tf-ws .fs-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.tf-ws .fs-color-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.tf-ws .fs-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  border: 2px solid transparent;
+  transition: transform 0.12s var(--ease);
+}
+
+.tf-ws .fs-swatch.none {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.tf-ws .fs-swatch.on {
+  box-shadow:
+    0 0 0 2px var(--bg-elevated),
+    0 0 0 4px var(--accent-primary);
+}
+
+.tf-ws .fs-custom-color {
+  grid-column: span 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tf-ws .fs-custom-color input[type="color"] {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tf-ws .fs-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tf-ws .fs-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+
+@media (hover: hover) {
+  .tf-ws .fs-icon-btn:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+}
+
+.tf-ws .fs-icon-btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
 /* Mobile touch-target ergonomics (44px minimum on coarse pointers / mobile) */
 @media (max-width: 767px), (pointer: coarse) {
   .tf-ws .icon-btn,
