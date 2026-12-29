@@ -88,6 +88,8 @@ interface ShellProps {
   detailKey?: string;
   schedule?: ReactNode | ((days: 1 | 3) => ReactNode);
   scheduleHeaderActions?: ReactNode;
+  listDensity?: "comfortable" | "compact";
+  defaultRightPanel?: "schedule" | "collapsed";
   onCloseDetail?: () => void;
   snackbar?: ReactNode;
   syncNotice?: string;
@@ -161,6 +163,8 @@ export function WorkspaceShell({
   detailKey,
   schedule,
   scheduleHeaderActions,
+  listDensity = "comfortable",
+  defaultRightPanel = "schedule",
   onCloseDetail,
   snackbar,
   syncNotice,
@@ -176,9 +180,11 @@ export function WorkspaceShell({
   const [collapsed, setCollapsed] = useState(
     () => readShellState().treeCollapsed ?? false,
   );
-  const [rightCollapsed, setRightCollapsed] = useState(
-    () => readShellState().rightCollapsed ?? false,
-  );
+  const [rightCollapsedOverride, setRightCollapsedOverride] = useState<
+    boolean | undefined
+  >(() => readShellState().rightCollapsed);
+  const rightCollapsed =
+    rightCollapsedOverride ?? defaultRightPanel === "collapsed";
   const [rightTab, setRightTab] = useState<RightSlotMode>(() => {
     const saved = readShellState().rightTab;
     if (saved) return saved;
@@ -192,7 +198,7 @@ export function WorkspaceShell({
   useEffect(() => {
     if (currentDetailKey && currentDetailKey !== prevDetailKey.current) {
       setRightTab("details");
-      setRightCollapsed(false);
+      setRightCollapsedOverride(false);
     } else if (!currentDetailKey && prevDetailKey.current) {
       setRightTab("schedule");
     }
@@ -212,7 +218,7 @@ export function WorkspaceShell({
   }
 
   function setRightCollapsedPref(next: boolean) {
-    setRightCollapsed(next);
+    setRightCollapsedOverride(next);
     writeShellState({ rightCollapsed: next });
   }
 
@@ -268,7 +274,12 @@ export function WorkspaceShell({
 
   if (mobile) {
     return (
-      <div ref={rootRef} className="tf-ws phone" data-dragging={dragging}>
+      <div
+        ref={rootRef}
+        className="tf-ws phone"
+        data-dragging={dragging}
+        data-density={listDensity}
+      >
         {sidebar && (
           <button
             type="button"
@@ -346,7 +357,12 @@ export function WorkspaceShell({
   } as CSSProperties;
 
   return (
-    <div ref={rootRef} className="tf-ws desk" data-dragging={dragging}>
+    <div
+      ref={rootRef}
+      className="tf-ws desk"
+      data-dragging={dragging}
+      data-density={listDensity}
+    >
       <div className={colsClass} style={colsStyle}>
         <LaunchBar
           treeOpen={Boolean(sidebar) && (over ? drawer : open)}

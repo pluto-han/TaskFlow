@@ -119,7 +119,7 @@ it("shows disabled email honestly without blocking password or sessions", async 
   await userEvent.click(
     within(
       screen.getByRole("navigation", { name: "Settings sections" }),
-    ).getByRole("button", { name: "Security & sessions" }),
+    ).getByRole("button", { name: "Security" }),
   );
   expect(await screen.findByText("Current session")).toBeVisible();
   expect(screen.getByText("Change password")).toBeVisible();
@@ -351,7 +351,7 @@ it("does not automatically retry verification after CSRF rejection", async () =>
   await user.click(
     await screen.findByRole("button", { name: "Send verification email" }),
   );
-  await screen.findByRole("heading", { name: "Account" });
+  await screen.findByRole("heading", { name: "Profile" });
   expect(accountApi.verify).toHaveBeenCalledTimes(1);
 });
 it("does not sign in or sign out an unrelated current account after resetting a capability", async () => {
@@ -406,12 +406,12 @@ it("loads each settings service only when its route opens", async () => {
   expect(discordApi.status).not.toHaveBeenCalled();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
   await user.click(
-    within(nav).getByRole("button", { name: "Security & sessions" }),
+    within(nav).getByRole("button", { name: "Security" }),
   );
   await screen.findByText("Current session");
   expect(accountApi.status).toHaveBeenCalledTimes(1);
   expect(discordApi.status).not.toHaveBeenCalled();
-  await user.click(within(nav).getByRole("button", { name: "Plugins" }));
+  await user.click(within(nav).getByRole("button", { name: "Notifications" }));
   await waitFor(() => expect(discordApi.status).toHaveBeenCalledTimes(1));
   expect(discordApi.notifications).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: /Recent reminders/ }));

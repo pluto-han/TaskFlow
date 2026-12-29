@@ -11,7 +11,9 @@ import { dagApi, openSyncStream, type Batch, type Operation } from "../api/dag";
 import type { BrowserAuth } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import {
+  DEFAULT_WORKSPACE_PREFS,
   deriveView,
+  resolveWorkspacePrefs,
   type WorkspaceBoard,
   type WorkspaceEdge,
   type BoardView,
@@ -23,6 +25,8 @@ const empty: WorkspaceBoard = {
   next_order: {},
   edges: [],
   timezone: "UTC",
+  prefs: DEFAULT_WORKSPACE_PREFS,
+  prefs_version: 0,
 };
 const matches = (edge: WorkspaceEdge) => (other: WorkspaceEdge) =>
   edge.before_id === other.before_id && edge.after_id === other.after_id;
@@ -109,6 +113,10 @@ function optimistic(board: WorkspaceBoard, ops: Operation[]) {
       case "set_timezone":
         b.timezone = op.timezone;
         break;
+      case "set_prefs":
+        b.prefs = resolveWorkspacePrefs({ ...b.prefs, ...op.prefs });
+        b.prefs_version = (b.prefs_version ?? 0) + 1;
+        break;
     }
   }
   return b;
@@ -126,6 +134,9 @@ function merge(board: WorkspaceBoard, { before, after }: Batch["effects"]) {
     .filter((e) => !before.edges.some(matches(e)))
     .concat(after.edges);
   b.timezone = after.timezone || board.timezone;
+  if (after.prefs) b.prefs = resolveWorkspacePrefs(after.prefs);
+  if (typeof after.prefs_version === "number")
+    b.prefs_version = after.prefs_version;
   return b;
 }
 
@@ -196,8 +207,16 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     return result;
   }
   async function snapshot() {
-    const { seq, folders, tasks, edges, next_order, timezone } =
-      await authorize(dagApi.snapshot);
+    const {
+      seq,
+      folders,
+      tasks,
+      edges,
+      next_order,
+      timezone,
+      prefs,
+      prefs_version,
+    } = await authorize(dagApi.snapshot);
     const completedAt: Record<string, number> = {};
     for (const [id, ms] of Object.entries(state.completedAt)) {
       if (tasks[id]?.status === "done" || tasks[id]?.status === "dropped")
@@ -213,7 +232,15 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       }
     }
     patch({
-      ...display({ folders, tasks, edges, next_order, timezone }),
+      ...display({
+        folders,
+        tasks,
+        edges,
+        next_order,
+        timezone,
+        prefs: resolveWorkspacePrefs(prefs),
+        prefs_version: prefs_version ?? 0,
+      }),
       seq,
       taskActors: {},
       completedAt,

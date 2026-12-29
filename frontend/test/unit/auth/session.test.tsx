@@ -88,7 +88,7 @@ it("waits for bootstrap without flashing the login page", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Loading…");
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   await act(async () => finish(session()));
-  expect(await screen.findByRole("heading", { name: "Account" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Profile" })).toBeVisible();
 });
 
 it.each([new ApiError("NETWORK_ERROR"), new ApiError("INTERNAL_ERROR", 500)])(
@@ -103,7 +103,7 @@ it.each([new ApiError("NETWORK_ERROR"), new ApiError("INTERNAL_ERROR", 500)])(
       screen.getByRole("button", { name: "Try again" }).click(),
     );
     expect(
-      await screen.findByRole("heading", { name: "Account" }),
+      await screen.findByRole("heading", { name: "Profile" }),
     ).toBeVisible();
   },
 );

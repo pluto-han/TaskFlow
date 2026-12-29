@@ -302,7 +302,7 @@ it("commits timezone, omits example plan from Data, imports, and exports", async
   const fetch = mount();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
 
-  fireEvent.click(within(nav).getByRole("button", { name: "Timezone" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Date & Timezone" }));
   const zone = await screen.findByRole("combobox", { name: "Timezone" });
   await waitFor(() => expect(zone).toHaveValue("UTC"));
   fetch.mockResolvedValueOnce(
@@ -320,7 +320,7 @@ it("commits timezone, omits example plan from Data, imports, and exports", async
     { type: "set_timezone", timezone: "Asia/Tokyo" },
   ]);
 
-  fireEvent.click(within(nav).getByRole("button", { name: "Data" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Import & Export" }));
   expect(screen.queryByText('Load "Ship v1.0" example plan')).toBeNull();
 
   fireEvent.change(screen.getByLabelText("Import data"), {
@@ -372,7 +372,7 @@ it("deep-links directly to ?tab=timezone", async () => {
     await screen.findByRole("combobox", { name: "Timezone" }),
   ).toHaveValue("UTC");
   expect(
-    screen.getByRole("heading", { name: "Timezone", level: 2 }),
+    screen.getByRole("heading", { name: "Date & Timezone", level: 2 }),
   ).toBeVisible();
 });
 
@@ -389,7 +389,7 @@ it("renders Account tab with verification status, copy ID, refresh, and sign out
 
   mount();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Account" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Profile" }));
 
   expect(await screen.findByText("user@example.com")).toBeVisible();
   expect(await screen.findByText("Not verified")).toBeVisible();
@@ -429,7 +429,7 @@ it("renders Security & sessions tab, opens Change password dialog, and revokes a
   mount();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
   fireEvent.click(
-    within(nav).getByRole("button", { name: "Security & sessions" }),
+    within(nav).getByRole("button", { name: "Security" }),
   );
 
   expect(await screen.findByText("This browser")).toBeVisible();
@@ -482,7 +482,7 @@ it("renders Plugins tab with Discord binding, one-time code, and reminders toggl
 
   mount();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Plugins" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Notifications" }));
 
   expect(await screen.findByRole("heading", { name: "Discord" })).toBeVisible();
   expect(await screen.findAllByText("Not connected")).toHaveLength(2);

@@ -4,6 +4,7 @@ import type {
   WorkspaceBoard,
   WorkspaceEdge,
   WorkspaceFolder,
+  WorkspacePrefs,
   WorkspaceTask,
   BoardView,
 } from "../workspace/dag";
@@ -24,6 +25,7 @@ export type Operation = (
   | { type: "add_dependency" | "remove_dependency"; edge: WorkspaceEdge }
   | { type: "set_next_order"; task: { id: string }; sort_key: string }
   | { type: "set_timezone"; timezone: string }
+  | { type: "set_prefs"; prefs: Partial<WorkspacePrefs> }
 ) & { expected_version?: number };
 
 export interface Batch {

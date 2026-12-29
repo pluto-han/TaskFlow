@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router";
 import {
-  Bot,
+  Bell,
+  CalendarDays,
   Check,
   Database,
   Download,
   Globe,
+  Keyboard,
   Palette,
-  Plug,
   ShieldCheck,
   Upload,
   UserRound,
 } from "lucide-react";
 import { AgentSettingsView } from "./AgentSettingsView";
+import { resolveWorkspacePrefs, type WorkspacePrefs } from "./dag";
 import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
 import { AccountSettingsTab } from "./settings/AccountSettingsTab";
 import { PluginsSettingsTab } from "./settings/PluginsSettingsTab";
@@ -26,14 +28,26 @@ const schemes = [
   ["dark", "Dark"],
 ] as const;
 
+const DENSITY_OPTIONS = [
+  ["comfortable", "Comfortable"],
+  ["compact", "Compact"],
+] as const;
+
+const RIGHT_PANEL_OPTIONS = [
+  ["schedule", "Schedule"],
+  ["collapsed", "Collapsed"],
+] as const;
+
 type SettingsTabId =
   | "appearance"
-  | "timezone"
+  | "datetime"
+  | "calendar"
+  | "shortcuts"
   | "data"
-  | "plugins"
-  | "developer"
-  | "account"
-  | "sessions";
+  | "notifications"
+  | "profile"
+  | "security"
+  | "developer";
 
 interface TabDef {
   id: SettingsTabId;
@@ -49,33 +63,43 @@ const NAV_GROUPS: Array<{ label: string; tabs: TabDef[] }> = [
       {
         id: "appearance",
         label: "Appearance",
-        description: "Color mode and surface tone for your workspace",
+        description: "Color mode, surface tone, list density, and default panels",
         icon: Palette,
       },
       {
-        id: "timezone",
-        label: "Timezone",
-        description: "Controls dates and the Next queue schedule",
+        id: "datetime",
+        label: "Date & Timezone",
+        description: "Timezone, week start, time format, and daily working hours",
         icon: Globe,
       },
       {
+        id: "calendar",
+        label: "Calendar",
+        description: "Local timeboxing snap interval and default block duration",
+        icon: CalendarDays,
+      },
+      {
+        id: "shortcuts",
+        label: "Shortcuts",
+        description: "Keyboard shortcuts active across your workspace",
+        icon: Keyboard,
+      },
+    ],
+  },
+  {
+    label: "Data & Integrations",
+    tabs: [
+      {
         id: "data",
-        label: "Data",
+        label: "Import & Export",
         description: "Export or import folders, tasks, and dependencies",
         icon: Database,
       },
       {
-        id: "plugins",
-        label: "Plugins",
-        description: "Connect external services like Discord reminders",
-        icon: Plug,
-      },
-      {
-        id: "developer",
-        label: "Agent & MCP",
-        description:
-          "API tokens and MCP client setup for Claude, Cursor, and Codex",
-        icon: Bot,
+        id: "notifications",
+        label: "Notifications",
+        description: "Connect Discord reminders and view delivery logs",
+        icon: Bell,
       },
     ],
   },
@@ -83,14 +107,14 @@ const NAV_GROUPS: Array<{ label: string; tabs: TabDef[] }> = [
     label: "Account",
     tabs: [
       {
-        id: "account",
-        label: "Account",
+        id: "profile",
+        label: "Profile",
         description: "Email verification, profile details, and sign out",
         icon: UserRound,
       },
       {
-        id: "sessions",
-        label: "Security & sessions",
+        id: "security",
+        label: "Security",
         description: "Password changes and active browser or API sessions",
         icon: ShieldCheck,
       },
@@ -102,17 +126,22 @@ const ALL_TABS = NAV_GROUPS.flatMap((group) => group.tabs);
 
 const TAB_ALIASES: Record<string, SettingsTabId> = {
   appearance: "appearance",
-  timezone: "timezone",
+  datetime: "datetime",
+  timezone: "datetime",
+  calendar: "calendar",
+  shortcuts: "shortcuts",
   data: "data",
-  plugins: "plugins",
-  integrations: "plugins",
-  discord: "plugins",
+  notifications: "notifications",
+  plugins: "notifications",
+  integrations: "notifications",
+  discord: "notifications",
   developer: "developer",
   agent: "developer",
   mcp: "developer",
-  account: "account",
-  sessions: "sessions",
-  security: "sessions",
+  profile: "profile",
+  account: "profile",
+  security: "security",
+  sessions: "security",
 };
 
 function resolveTab(raw: string | null): SettingsTabId {
@@ -146,7 +175,22 @@ export function WorkspaceSettingsView({
   const file = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const timezone = board.timezone || "UTC";
+  const prefs = resolveWorkspacePrefs(board.prefs);
   const schemeIndex = schemes.findIndex(([id]) => id === theme.scheme);
+  const densityIndex = DENSITY_OPTIONS.findIndex(
+    ([id]) => id === prefs.list_density,
+  );
+  const rightPanelIndex = RIGHT_PANEL_OPTIONS.findIndex(
+    ([id]) => id === prefs.right_panel_default,
+  );
+
+  function savePrefs(patch: Partial<WorkspacePrefs>, label: string) {
+    const next: WorkspacePrefs = { ...prefs, ...patch };
+    return run(
+      () => mutate([{ type: "set_prefs", prefs: next }], label),
+      `${label}.`,
+    );
+  }
 
   useEffect(() => {
     if (panelRef.current) panelRef.current.scrollTop = 0;
@@ -235,20 +279,20 @@ export function WorkspaceSettingsView({
         </nav>
       </aside>
 
-      <div ref={panelRef} className="ws-settings-panel">
-        <section
-          className="ws-settings-body"
-          aria-labelledby="ws-settings-panel-title"
-        >
-          <header className="ws-settings-panel-head">
-            <h2
-              id="ws-settings-panel-title"
-              className="ws-settings-panel-title"
-            >
-              {activeMeta.label}
-            </h2>
-            <p className="ws-settings-panel-desc">{activeMeta.description}</p>
-          </header>
+      <div className="ws-settings-main">
+        <div className="ws-settings-topbar">
+          <h2 id="ws-settings-panel-title" className="ws-settings-topbar-title">
+            {activeMeta.label}
+          </h2>
+        </div>
+        <div ref={panelRef} className="ws-settings-panel">
+          <section
+            className="ws-settings-body"
+            aria-labelledby="ws-settings-panel-title"
+          >
+            <header className="ws-settings-panel-head">
+              <p className="ws-settings-panel-desc">{activeMeta.description}</p>
+            </header>
 
           {activeTab === "appearance" && (
             <div className="group settings">
@@ -339,10 +383,98 @@ export function WorkspaceSettingsView({
                   </div>
                 </div>
               </div>
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">List density</span>
+                    <span className="folder-sub">
+                      Adjusts task row height across Next and Folders
+                    </span>
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="List density"
+                    className="seg"
+                    style={
+                      {
+                        "--n": 2,
+                        "--i": Math.max(0, densityIndex),
+                        marginLeft: "auto",
+                        minWidth: 196,
+                      } as CSSProperties
+                    }
+                  >
+                    {DENSITY_OPTIONS.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        disabled={busy}
+                        aria-checked={prefs.list_density === id}
+                        onClick={() =>
+                          void savePrefs(
+                            { list_density: id },
+                            `List density set to ${label}`,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="row no-hover">
+                <div
+                  className="row-inner"
+                  style={{ flexWrap: "wrap", gap: 12 }}
+                >
+                  <span className="folder-main">
+                    <span className="row-name">Default right panel (1440px)</span>
+                    <span className="folder-sub">
+                      Initial state of the right Schedule slot on desktop
+                    </span>
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Default right panel"
+                    className="seg"
+                    style={
+                      {
+                        "--n": 2,
+                        "--i": Math.max(0, rightPanelIndex),
+                        marginLeft: "auto",
+                        minWidth: 196,
+                      } as CSSProperties
+                    }
+                  >
+                    {RIGHT_PANEL_OPTIONS.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        disabled={busy}
+                        aria-checked={prefs.right_panel_default === id}
+                        onClick={() =>
+                          void savePrefs(
+                            { right_panel_default: id },
+                            `Default right panel set to ${label}`,
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
-          {activeTab === "timezone" && (
+          {activeTab === "datetime" && (
             <div className="group settings">
               <div className="row no-hover">
                 <label
@@ -471,11 +603,12 @@ export function WorkspaceSettingsView({
             </div>
           )}
 
-          {activeTab === "plugins" && <PluginsSettingsTab />}
+          {activeTab === "notifications" && <PluginsSettingsTab />}
           {activeTab === "developer" && <AgentSettingsView embedded />}
-          {activeTab === "account" && <AccountSettingsTab />}
-          {activeTab === "sessions" && <SecuritySettingsTab />}
-        </section>
+          {activeTab === "profile" && <AccountSettingsTab />}
+          {activeTab === "security" && <SecuritySettingsTab />}
+          </section>
+        </div>
       </div>
     </div>
   );

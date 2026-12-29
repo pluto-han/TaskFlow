@@ -369,6 +369,22 @@
   --row-h: 52px;
 }
 
+/* Compact list density preference (UI-06 C09) */
+.tf-ws[data-density="compact"] .row.task,
+.tf-ws[data-density="compact"] .rail-list .row {
+  --row-h: 42px;
+  min-height: 42px;
+}
+
+.tf-ws[data-density="compact"] .row.task .row-inner {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.tf-ws[data-density="compact"] .row.task .task-meta {
+  margin-top: 0;
+}
+
 /* Split mode (C05b): 416px list + 1px divider + live DAG canvas */
 .tf-ws .split-layout {
   flex: 1;

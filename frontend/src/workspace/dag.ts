@@ -45,12 +45,45 @@ export interface WorkspaceEdge {
   after_id: string;
 }
 
+export interface WorkspacePrefs {
+  week_start: "monday" | "sunday";
+  time_format: "24h" | "12h";
+  work_start_min: number;
+  work_end_min: number;
+  snap_minutes: 15 | 30;
+  default_duration_min: number;
+  list_density: "comfortable" | "compact";
+  right_panel_default: "schedule" | "collapsed";
+}
+
+export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
+  week_start: "monday",
+  time_format: "24h",
+  work_start_min: 540,
+  work_end_min: 1080,
+  snap_minutes: 15,
+  default_duration_min: 60,
+  list_density: "comfortable",
+  right_panel_default: "schedule",
+};
+
+export function resolveWorkspacePrefs(
+  prefs?: Partial<WorkspacePrefs> | null,
+): WorkspacePrefs {
+  return {
+    ...DEFAULT_WORKSPACE_PREFS,
+    ...(prefs ?? {}),
+  };
+}
+
 export interface WorkspaceBoard {
   folders: Record<string, WorkspaceFolder>;
   tasks: Record<string, WorkspaceTask>;
   edges: WorkspaceEdge[];
   next_order: Record<string, string>;
   timezone: string;
+  prefs?: WorkspacePrefs;
+  prefs_version?: number;
 }
 
 export interface TaskSummary {

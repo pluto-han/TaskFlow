@@ -11,6 +11,7 @@ import { AgentSettingsView } from "./AgentSettingsView";
 import { CalendarView } from "./CalendarView";
 import { CommandPalette } from "./CommandPalette";
 import { DailyStatsPopover } from "./DailyStatsPopover";
+import { resolveWorkspacePrefs } from "./dag";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
 import { FolderListView, type FolderViewMode } from "./FolderListView";
@@ -211,6 +212,7 @@ function Workspace() {
     pathname === "/next" ||
     pathname === "/inbox" ||
     (inFolders && (mode === "list" || mode === "split"));
+  const prefs = resolveWorkspacePrefs(board.prefs);
 
   return (
     <WorkspaceShell
@@ -254,6 +256,8 @@ function Workspace() {
       scheduleHeaderActions={
         showScheduleSlot ? <DailyStatsPopover date={today} /> : undefined
       }
+      listDensity={prefs.list_density}
+      defaultRightPanel={prefs.right_panel_default}
       onCloseDetail={() => select("")}
       syncNotice={syncNotice}
       snackbar={
