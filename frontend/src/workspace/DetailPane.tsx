@@ -591,7 +591,7 @@ function Editor({
               )}
             </div>
 
-            <div className="d-chips">
+            <div className="d-chips" style={{ position: "relative" }}>
               {task.due ? (
                 <button
                   type="button"
@@ -662,7 +662,6 @@ function Editor({
                         : ""}
                     </span>
                   </button>
-                  {openMenu === "schedule" && schedulePopover}
                 </div>
               )}
 
@@ -761,7 +760,7 @@ function Editor({
                   <div
                     className="menu"
                     role="menu"
-                    style={{ top: "100%", left: 0, marginTop: 4 }}
+                    style={{ top: "100%", right: 0, marginTop: 4 }}
                   >
                     <button
                       type="button"
@@ -822,9 +821,13 @@ function Editor({
                     ))}
                   </div>
                 )}
-                {!hasPlannedDate(task) && openMenu === "schedule" && schedulePopover}
                 {!task.estimate_min && openMenu === "estimate" && estimatePopover}
               </div>
+              {openMenu === "schedule" && (
+                <div data-detail-menu style={{ position: "static" }}>
+                  {schedulePopover}
+                </div>
+              )}
             </div>
           </div>
         </div>
