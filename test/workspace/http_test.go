@@ -82,6 +82,9 @@ func TestHTTP(t *testing.T) {
 		call("POST", path, read, "", 403, "READ_ONLY_TOKEN")
 	}
 	call("DELETE", "tokens/"+token.ID, read, "", 403, "READ_ONLY_TOKEN")
+	block := fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_task","task":{"id":"%s","title":"Review","paused":true,"block_note":"Mentor reviewing","blocked_at":123}}]}`, app.NewID(), app.NewID())
+	call("POST", "mutations", write, block, 200, `"block_note":"Mentor reviewing"`)
+	call("GET", "snapshot", read, "", 200, `"blocked_at":123`)
 	id, taskID := app.NewID(), app.NewID()
 	body := fmt.Sprintf(`{"id":"%s","ops":[{"type":"create_task","task":{"id":"%s","title":"A"}}]}`, id, taskID)
 	first := call("POST", "mutations", write, body, 200, taskID)
