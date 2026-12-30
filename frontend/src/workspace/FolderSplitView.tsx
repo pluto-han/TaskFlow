@@ -22,6 +22,7 @@ export function FolderSplitView(props: FolderProps) {
         folderId={props.folderId}
         mode="split"
         onViewChange={props.onViewChange}
+        onQuickAdd={props.onQuickAdd}
       />
       <div className="split-layout">
         <div className="split-list">
