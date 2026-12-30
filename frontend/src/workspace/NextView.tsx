@@ -585,7 +585,7 @@ export function NextView({
               <div className="first-plan">
                 <h2>Start with an example plan</h2>
                 <p>
-                  No tasks yet. Load a sample dependency graph to see how Next
+                  No tasks yet. Load a sample dependency graph to see how Today
                   surfaces what is ready to act on now.
                 </p>
                 <div className="first-plan-actions">
