@@ -305,7 +305,7 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 	}
 	if a.Prefs != nil {
 		batch.Queue(`INSERT INTO user_prefs(user_id,prefs,prefs_version,updated_at) VALUES($1,$2,$3,$4)
- ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs,prefs_version=excluded.prefs_version,updated_at=excluded.updated_at`, user, workspacePrefs(*a.Prefs), a.PrefsVersion, b.CreatedAt)
+ ON CONFLICT(user_id) DO UPDATE SET prefs=user_prefs.prefs||excluded.prefs,prefs_version=excluded.prefs_version,updated_at=excluded.updated_at`, user, workspacePrefs(*a.Prefs), a.PrefsVersion, b.CreatedAt)
 	}
 	if a.Timezone != "" {
 		batch.Queue(`INSERT INTO user_prefs(user_id,timezone,updated_at) VALUES($1,$2,$3)

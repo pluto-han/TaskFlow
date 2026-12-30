@@ -142,6 +142,8 @@ func (s *Service) List(ctx context.Context, owner string) ([]Event, error) {
 }
 
 type Repository interface {
+	Preferences(context.Context, string) (Preferences, error)
+	SavePreferences(context.Context, string, Preferences) (Preferences, error)
 	History(context.Context, string) ([]HistoryEvent, error)
 	List(context.Context, string) ([]Event, error)
 	Claim(context.Context) (*Claim, error)
@@ -159,4 +161,13 @@ type Delivery struct {
 
 func (s *Service) History(ctx context.Context, owner string) ([]HistoryEvent, error) {
 	return s.repo.History(ctx, owner)
+}
+func (s *Service) Preferences(ctx context.Context, owner string) (Preferences, error) {
+	return s.repo.Preferences(ctx, owner)
+}
+func (s *Service) SavePreferences(ctx context.Context, owner string, p Preferences) (Preferences, error) {
+	if p.Version < 0 || !p.Notifications.Valid() {
+		return p, ErrInvalid
+	}
+	return s.repo.SavePreferences(ctx, owner, p)
 }
