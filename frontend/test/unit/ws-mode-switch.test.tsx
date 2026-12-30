@@ -76,9 +76,9 @@ describe("StorageModePanel", () => {
       // 1. POST /auth/login
       .mockResolvedValueOnce(
         Response.json({
-          token: "bearer_tok_123",
+          access_token: "bearer_tok_123",
+          token_type: "Bearer",
           expires_at: "2027-01-01T00:00:00Z",
-          user: { id: "u1", email: "alice@example.com" },
         }),
       )
       // 2. GET /v1/snapshot
@@ -157,9 +157,9 @@ describe("StorageModePanel", () => {
       // 2. POST /auth/login
       .mockResolvedValueOnce(
         Response.json({
-          token: "bearer_tok_new",
+          access_token: "bearer_tok_new",
+          token_type: "Bearer",
           expires_at: "2027-01-01T00:00:00Z",
-          user: { id: "u2", email: "newuser@example.com" },
         }),
       )
       // 3. GET /v1/snapshot

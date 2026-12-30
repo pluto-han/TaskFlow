@@ -239,10 +239,25 @@ export const api = {
       }
       throw new ApiError(code, res.status);
     }
-    return (await res.json()) as {
-      token: string;
-      expires_at: string;
-      user: User;
+    const payload = (await res.json()) as {
+      access_token?: string;
+      token?: string;
+      expires_at?: string;
+      user?: User;
+    };
+    const token =
+      typeof payload.access_token === "string" && payload.access_token
+        ? payload.access_token
+        : typeof payload.token === "string" && payload.token
+          ? payload.token
+          : "";
+    if (!token) {
+      throw new ApiError("INVALID_RESPONSE", res.status);
+    }
+    return {
+      token,
+      expires_at: payload.expires_at ?? "",
+      user: payload.user,
     };
   },
 };
