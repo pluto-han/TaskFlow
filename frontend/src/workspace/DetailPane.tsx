@@ -16,9 +16,8 @@ import {
   Folder,
   FolderInput,
   Hourglass,
-  Pause,
-  Play,
   Plus,
+  Repeat,
   Search,
   Timer,
   Trash2,
@@ -26,7 +25,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { nextTaskSortKey, type TaskPriority, type WorkspaceTask } from "./dag";
+import { CustomDeferPopover } from "./CustomDeferPopover";
+import { DateRepeatDialog } from "./DateRepeatDialog";
 import { FolderIcon } from "./folderIcons";
+import { advanceWithinPeriod, describeRepeatRule } from "./repeat";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
@@ -111,7 +113,14 @@ function Editor({
   const inRouter = useInRouterContext();
   const [editing, setEditing] = useState(false);
   const [openMenu, setOpenMenu] = useState<
-    "addChip" | "priority" | "schedule" | "estimate" | "defer" | "more" | null
+    | "addChip"
+    | "priority"
+    | "schedule"
+    | "estimate"
+    | "defer"
+    | "customDefer"
+    | "more"
+    | null
   >(null);
   const [schedDateInput, setSchedDateInput] = useState("");
   const [schedIncludeTime, setSchedIncludeTime] = useState(false);
@@ -119,6 +128,7 @@ function Editor({
   const [schedDurInput, setSchedDurInput] = useState(60);
   const [estInput, setEstInput] = useState("");
   const [dateModal, setDateModal] = useState<"due" | "start" | null>(null);
+  const [repeatModalOpen, setRepeatModalOpen] = useState(false);
   const [dateInput, setDateInput] = useState("");
   const today = workspaceDate(board.timezone);
   const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
@@ -385,7 +395,22 @@ function Editor({
 
   function togglePrimary() {
     if (open && task.paused) {
-      void update({ paused: false }, "Resumed");
+      void update({ paused: false, block_note: "" }, "Resumed");
+    } else if (open && task.repeat?.kind === "within_period") {
+      const next = advanceWithinPeriod(
+        task.repeat,
+        today,
+        board.prefs?.week_start ?? "monday",
+      );
+      void update(
+        {
+          due: next.due,
+          repeat: { ...task.repeat, progress: next.progress },
+        },
+        next.advancedPeriod
+          ? `Completed period · next window ends ${next.due}`
+          : `Progress ${next.progress}/${task.repeat.target_count}`,
+      );
     } else {
       void update(
         { status: open ? "done" : "open" },
@@ -574,7 +599,13 @@ function Editor({
             />
             <div className="d-status">
               <span className={`pill ${state}`} data-status={state}>
-                {state}
+                {state === "paused" ? (
+                  <>
+                    <Hourglass size={11} aria-hidden="true" /> Blocked
+                  </>
+                ) : (
+                  state
+                )}
               </span>
               {waiting_on > 0 && (
                 <span>
@@ -590,6 +621,12 @@ function Editor({
                 </span>
               )}
             </div>
+            {task.paused && task.block_note && (
+              <div className="d-block-note" role="note">
+                <Hourglass size={12} aria-hidden="true" />
+                <span>{task.block_note}</span>
+              </div>
+            )}
 
             <div className="d-chips" style={{ position: "relative" }}>
               {task.due ? (
@@ -822,6 +859,18 @@ function Editor({
                   </div>
                 )}
                 {!task.estimate_min && openMenu === "estimate" && estimatePopover}
+                <button
+                  type="button"
+                  className="set-chip ghost"
+                  onClick={() => setRepeatModalOpen(true)}
+                >
+                  <Repeat size={14} />
+                  <span>
+                    {task.repeat && task.repeat.kind !== "none"
+                      ? describeRepeatRule(task.repeat, board.prefs?.week_start)
+                      : "Repeat"}
+                  </span>
+                </button>
               </div>
               {openMenu === "schedule" && (
                 <div data-detail-menu style={{ position: "static" }}>
@@ -1059,17 +1108,14 @@ function Editor({
                 <button
                   type="button"
                   role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    void update(
-                      { paused: !task.paused },
-                      task.paused ? "Resumed" : "Paused",
-                    );
-                  }}
+                  className="menu-item cdp-trigger"
+                  onClick={() => setOpenMenu("customDefer")}
                 >
-                  {task.paused ? <Play size={15} /> : <Pause size={15} />}
-                  {task.paused ? "Resume task" : "Pause task"}
+                  <span className="cdp-trigger-main">
+                    <Hourglass size={15} />
+                    <span>Custom…</span>
+                  </span>
+                  <span className="cdp-trigger-sub">Days or block</span>
                 </button>
                 {(hasPlannedDate(task) || task.start_date) && (
                   <>
@@ -1087,15 +1133,41 @@ function Editor({
                             scheduled_duration_min: null,
                             start_date: "",
                           },
-                          "Cleared schedule",
+                          "Cleared start date",
                         );
                       }}
                     >
-                      Clear schedule
+                      Clear start date
                     </button>
                   </>
                 )}
               </div>
+            )}
+            {openMenu === "customDefer" && (
+              <CustomDeferPopover
+                todayIso={today}
+                initialMode={task.paused ? "block" : "days"}
+                initialNote={task.block_note ?? ""}
+                onDeferDays={(days, targetDate) => {
+                  setOpenMenu(null);
+                  void update(
+                    { start_date: targetDate },
+                    `Deferred ${days} ${days === 1 ? "day" : "days"} to ${targetDate}`,
+                  );
+                }}
+                onBlock={(note) => {
+                  setOpenMenu(null);
+                  void update(
+                    {
+                      paused: true,
+                      block_note: note,
+                      blocked_at: Date.now(),
+                    },
+                    "Task blocked",
+                  );
+                }}
+                onClose={() => setOpenMenu(null)}
+              />
             )}
           </div>
         )}
@@ -1130,11 +1202,20 @@ function Editor({
                     className="menu-item"
                     onClick={() => {
                       setOpenMenu(null);
-                      void update({ status: "dropped" }, "Dropped");
+                      const unlockCount = view.summary[task.id]?.unlocks ?? 0;
+                      const shortTitle =
+                        task.title.length > 26
+                          ? `${task.title.slice(0, 26)}…`
+                          : task.title;
+                      const label =
+                        unlockCount > 0
+                          ? `Skipped "${shortTitle}" · Unlocked ${unlockCount} ${unlockCount === 1 ? "task" : "tasks"}`
+                          : `Skipped "${shortTitle}"`;
+                      void update({ status: "dropped" }, label);
                     }}
                   >
                     <XCircle size={15} />
-                    Drop
+                    Skip task
                   </button>
                   <div className="menu-line" />
                 </>
@@ -1160,7 +1241,7 @@ function Editor({
           className={state === "ready" ? "filled-btn" : "tonal-btn"}
           onClick={togglePrimary}
         >
-          {!open ? "Reopen" : task.paused ? "Resume" : "Complete"}
+          {!open ? "Reopen" : task.paused ? "Resume task" : "Complete"}
         </button>
       </footer>
 
@@ -1408,6 +1489,25 @@ function Editor({
           </button>
         </div>
       </dialog>
+
+      <DateRepeatDialog
+        open={repeatModalOpen}
+        initialDate={task.due.slice(0, 10) || today}
+        initialRule={task.repeat}
+        todayIso={today}
+        weekStart={board.prefs?.week_start ?? "monday"}
+        onSave={({ date, rule }) => {
+          setRepeatModalOpen(false);
+          void update(
+            {
+              due: date,
+              repeat: rule.kind === "none" ? undefined : rule,
+            },
+            rule.kind === "none" ? "Cleared repeat" : "Updated repeat",
+          );
+        }}
+        onClose={() => setRepeatModalOpen(false)}
+      />
     </section>
   );
 }
