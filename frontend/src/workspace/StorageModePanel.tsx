@@ -21,13 +21,16 @@ export function StorageModePanel({
   onModeChanged?: (next: "local" | "remote") => void;
 }) {
   const { board, storageMode } = useWorkspace();
-  const { logout } = useAuth();
+  const { login, logout } = useAuth();
   const isLocal = storageMode === "local";
   const remoteConfig = getRemoteServerConfig();
+  const defaultServerUrl =
+    remoteConfig?.origin ?? import.meta.env.VITE_DEFAULT_SERVER_URL ?? "";
 
   const [connectOpen, setConnectOpen] = useState(false);
+  const [customServerOpen, setCustomServerOpen] = useState(false);
   const [switchLocalOpen, setSwitchLocalOpen] = useState(false);
-  const [serverUrl, setServerUrl] = useState(remoteConfig?.origin ?? "");
+  const [serverUrl, setServerUrl] = useState(defaultServerUrl);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [uploadLocal, setUploadLocal] = useState(true);
@@ -44,12 +47,18 @@ export function StorageModePanel({
     setError("");
     setBusy(true);
     try {
-      const origin = normalizeServerOrigin(serverUrl);
-      const auth = await api.tokenLogin(origin, {
-        email: email.trim(),
-        password,
-      });
-      setRemoteServerConfig({ origin, bearerToken: auth.token });
+      const targetOrigin = (customServerOpen ? serverUrl : defaultServerUrl).trim();
+      if (targetOrigin) {
+        const origin = normalizeServerOrigin(targetOrigin);
+        const auth = await api.tokenLogin(origin, {
+          email: email.trim(),
+          password,
+        });
+        setRemoteServerConfig({ origin, bearerToken: auth.token });
+      } else {
+        clearRemoteServerConfig();
+        await login({ email: email.trim(), password });
+      }
 
       if (uploadLocal && hasLocalData) {
         const remoteSnap = await dagApi.snapshot();
@@ -131,17 +140,6 @@ export function StorageModePanel({
             style={{ gap: 10 }}
             onSubmit={(e) => void handleConnectRemote(e)}
           >
-            <div className="ws-sync-field">
-              <label htmlFor="storage-server-url">Server URL</label>
-              <input
-                id="storage-server-url"
-                type="url"
-                required
-                placeholder="https://tasks.example.com"
-                value={serverUrl}
-                onChange={(e) => setServerUrl(e.target.value)}
-              />
-            </div>
             <div className="ws-sync-form-grid">
               <div className="ws-sync-field">
                 <label htmlFor="storage-email">Email</label>
@@ -164,6 +162,19 @@ export function StorageModePanel({
                 />
               </div>
             </div>
+            {customServerOpen && (
+              <div className="ws-sync-field">
+                <label htmlFor="storage-server-url">Server URL</label>
+                <input
+                  id="storage-server-url"
+                  type="url"
+                  required
+                  placeholder="https://tasks.example.com"
+                  value={serverUrl}
+                  onChange={(e) => setServerUrl(e.target.value)}
+                />
+              </div>
+            )}
             {hasLocalData && (
               <label
                 style={{
@@ -187,25 +198,45 @@ export function StorageModePanel({
                 {error}
               </p>
             )}
-            <div className="ws-sync-actions">
+            <div
+              className="ws-sync-card-head"
+              style={{ flexWrap: "wrap", gap: 8 }}
+            >
               <button
                 type="button"
                 className="ws-sync-btn secondary"
-                disabled={busy}
-                onClick={() => {
-                  setConnectOpen(false);
-                  setError("");
+                style={{
+                  background: "transparent",
+                  padding: "0 4px",
+                  color: "var(--on-surface-variant, #525866)",
                 }}
+                onClick={() => setCustomServerOpen((v) => !v)}
               >
-                Cancel
+                {customServerOpen
+                  ? "Hide self-hosted server"
+                  : "Use a self-hosted server"}
               </button>
-              <button
-                type="submit"
-                className="ws-sync-btn primary"
-                disabled={busy}
-              >
-                {busy ? "Connecting…" : "Sign in & Connect"}
-              </button>
+              <div className="ws-sync-actions">
+                <button
+                  type="button"
+                  className="ws-sync-btn secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setConnectOpen(false);
+                    setCustomServerOpen(false);
+                    setError("");
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="ws-sync-btn primary"
+                  disabled={busy}
+                >
+                  {busy ? "Signing in…" : "Sign in"}
+                </button>
+              </div>
             </div>
           </form>
         )

@@ -11,6 +11,7 @@ import {
   getStorageMode,
 } from "../../src/workspace/storage/mode";
 
+const loginMock = vi.fn(async () => {});
 const logoutMock = vi.fn(async () => {});
 let mockStorageMode: "local" | "remote" = "local";
 const mockBoard = {
@@ -42,6 +43,7 @@ const mockBoard = {
 
 vi.mock("../../src/auth/AuthProvider", () => ({
   useAuth: () => ({
+    login: loginMock,
     logout: logoutMock,
   }),
 }));
@@ -105,6 +107,10 @@ describe("StorageModePanel", () => {
     render(<StorageModePanel onModeChanged={onModeChanged} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign in to sync" }));
+    expect(screen.queryByLabelText("Server URL")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use a self-hosted server" }),
+    );
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://tasks.example.com" },
     });
@@ -114,7 +120,7 @@ describe("StorageModePanel", () => {
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "supersecretpassword" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in & Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => expect(onModeChanged).toHaveBeenCalledWith("remote"));
     expect(getStorageMode()).toBe("remote");

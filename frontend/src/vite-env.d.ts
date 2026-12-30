@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_DEFAULT_STORAGE_MODE?: "local" | "remote";
+  readonly VITE_DEFAULT_SERVER_URL?: string;
 }
 
 interface ImportMeta {
