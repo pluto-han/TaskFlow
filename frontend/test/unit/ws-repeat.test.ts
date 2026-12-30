@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import repeatFixture from "../../../fixtures/repeat.json";
 import {
+  advanceFixedRepeat,
   advanceWithinPeriod,
   computePeriodWindow,
+  daysBetweenIso,
   describeRepeatRule,
   formatWindowRange,
   isWithinPeriodOverdue,
+  nextMondayIso,
   nextPeriodWindows,
+  previewFixedOccurrences,
   type RepeatPeriodUnit,
   type WeekStart,
 } from "../../src/workspace/repeat";
@@ -141,5 +145,109 @@ describe("within_period flexible recurrence", () => {
         tc.after_completion,
       );
     }
+  });
+});
+
+describe("fixed calendar recurrence (Strategy A)", () => {
+  it("clamps monthly 31st cadence to Feb 28 and restores Mar 31", () => {
+    const preview = previewFixedOccurrences(
+      { kind: "monthly", from: "due" },
+      "2026-12-31",
+      "2026-12-28",
+      4,
+    );
+    expect(preview).toEqual([
+      { iso: "2026-12-31", overdue: false },
+      { iso: "2027-01-31" },
+      { iso: "2027-02-28" },
+      { iso: "2027-03-31" },
+    ]);
+  });
+
+  it("skips past overdue cycles under Strategy A when from='due'", () => {
+    // Weekly Monday task due Dec 15, completed Dec 28 -> skips Dec 22, lands on Dec 29
+    expect(
+      advanceFixedRepeat(
+        { kind: "weekly", from: "due" },
+        "2025-12-15",
+        "2025-12-28",
+      ),
+    ).toEqual({ nextDue: "2025-12-29", finished: false });
+
+    // Preview also skips Dec 22 and shows Dec 15 (overdue) -> Dec 29 -> Jan 5
+    expect(
+      previewFixedOccurrences(
+        { kind: "weekly", from: "due" },
+        "2025-12-15",
+        "2025-12-28",
+        3,
+      ),
+    ).toEqual([
+      { iso: "2025-12-15", overdue: true },
+      { iso: "2025-12-29" },
+      { iso: "2026-01-05" },
+    ]);
+  });
+
+  it("advances from completion date when from='done' (C28b scenario)", () => {
+    expect(
+      advanceFixedRepeat(
+        { kind: "monthly", from: "done", until: "2027-06-30" },
+        "2026-12-23",
+        "2026-12-28",
+      ),
+    ).toEqual({ nextDue: "2027-01-28", finished: false });
+
+    expect(
+      previewFixedOccurrences(
+        { kind: "monthly", from: "done", until: "2027-06-30" },
+        "2026-12-23",
+        "2026-12-28",
+        3,
+      ),
+    ).toEqual([
+      { iso: "2026-12-23", overdue: true },
+      { iso: "2027-01-28" },
+      { iso: "2027-02-28" },
+    ]);
+  });
+
+  it("stops repeating once next occurrence exceeds until date", () => {
+    expect(
+      advanceFixedRepeat(
+        { kind: "monthly", from: "due", until: "2027-01-15" },
+        "2026-12-31",
+        "2026-12-31",
+      ),
+    ).toEqual({ nextDue: null, finished: true });
+
+    expect(
+      previewFixedOccurrences(
+        { kind: "monthly", from: "due", until: "2027-01-31" },
+        "2026-12-31",
+        "2026-12-28",
+        3,
+      ),
+    ).toEqual([
+      { iso: "2026-12-31", overdue: false },
+      { iso: "2027-01-31" },
+    ]);
+  });
+
+  it("skips weekends for weekdays rule and computes quick-date helpers", () => {
+    // 2026-12-25 is Friday -> next weekday is Monday 2026-12-28
+    expect(
+      advanceFixedRepeat(
+        { kind: "weekdays", from: "due" },
+        "2026-12-25",
+        "2026-12-25",
+      ),
+    ).toEqual({ nextDue: "2026-12-28", finished: false });
+
+    expect(daysBetweenIso("2026-12-23", "2026-12-28")).toBe(5);
+    // 2026-12-28 is Monday -> next Monday is 2027-01-04
+    expect(nextMondayIso("2026-12-28")).toBe("2027-01-04");
+    // 2026-12-27 is Sunday -> next Monday is 2026-12-28
+    expect(nextMondayIso("2026-12-27")).toBe("2026-12-28");
   });
 });
