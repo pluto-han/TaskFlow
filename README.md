@@ -30,6 +30,22 @@ The TaskFlow bot must already be installed in your Discord server. Generate a co
 
 ## Run locally
 
+### Quick Self-Host (PC / NAS / VPS — 2 containers)
+
+Only Docker with Compose v2 is required. The single `taskflow` container bundles the Go API, embedded React frontend, and automatic database migrations alongside PostgreSQL:
+
+```bash
+git clone https://github.com/pluto-han/TaskFlow.git
+cd TaskFlow
+cp .env.selfhost.example .env
+# Edit POSTGRES_PASSWORD in .env (and TASKFLOW_PUBLIC_ORIGIN if behind HTTPS or on a LAN NAS)
+docker compose -f compose.selfhost.yaml up -d
+```
+
+Open [http://localhost:8080](http://localhost:8080) and create your account. To build from source instead of pulling the prebuilt GHCR image, append `--build`. When exposing publicly on a VPS, set `TASKFLOW_BIND=127.0.0.1` and `TASKFLOW_PUBLIC_ORIGIN=https://tasks.example.com`, and terminate HTTPS in front with Caddy, Nginx, or Cloudflare Tunnel.
+
+### Full TLS Production Simulation (advanced)
+
 You will need Docker with Compose v2, Python 3, and OpenSSL. Docker builds both the Go API and React frontend, so you do not need to install Go or Node.js locally to run the stack.
 
 ```bash

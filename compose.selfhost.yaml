@@ -1,0 +1,82 @@
+# TaskFlow Self-Hosted — 2 containers (taskflow + postgres).
+#
+# Quick start (PC / NAS / VPS):
+#   cp .env.selfhost.example .env
+#   # Set a strong alphanumeric POSTGRES_PASSWORD in .env
+#   docker compose -f compose.selfhost.yaml up -d
+#   # Open http://localhost:8080
+#
+# Behind a reverse proxy on the same machine (Caddy / Nginx / Cloudflare Tunnel):
+#   Set TASKFLOW_BIND=127.0.0.1 and TASKFLOW_PUBLIC_ORIGIN=https://tasks.example.com in .env.
+#
+# Build locally from source instead of pulling the prebuilt GHCR image:
+#   docker compose -f compose.selfhost.yaml up -d --build
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: taskflow
+      POSTGRES_DB: taskflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - taskflow_postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taskflow -d taskflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+    stop_grace_period: 30s
+
+  taskflow:
+    image: ${TASKFLOW_IMAGE:-ghcr.io/pluto-han/taskflow:latest}
+    build:
+      context: .
+      target: selfhost
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TASKFLOW_ENV: selfhost
+      TASKFLOW_HTTP_ADDR: 0.0.0.0:8080
+      GIN_MODE: release
+      DATABASE_URL: postgres://taskflow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/taskflow?sslmode=disable
+      TASKFLOW_PUBLIC_ORIGIN: ${TASKFLOW_PUBLIC_ORIGIN:-http://localhost:${TASKFLOW_PORT:-8080}}
+      TASKFLOW_TRUSTED_PROXIES: ${TASKFLOW_TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+      TASKFLOW_RECURRENCE_ENABLED: ${TASKFLOW_RECURRENCE_ENABLED:-false}
+      TASKFLOW_DISCORD_SENDER_ENABLED: ${TASKFLOW_DISCORD_SENDER_ENABLED:-false}
+      DISCORD_APPLICATION_ID: ${DISCORD_APPLICATION_ID:-}
+      DISCORD_PUBLIC_KEY: ${DISCORD_PUBLIC_KEY:-}
+    ports:
+      # Reachable on LAN by default (handy for NAS). Behind a reverse proxy on the
+      # same host, set TASKFLOW_BIND=127.0.0.1 so only the proxy can reach TaskFlow.
+      - "${TASKFLOW_BIND:-0.0.0.0}:${TASKFLOW_PORT:-8080}:8080"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "/taskflow", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
+    stop_grace_period: 20s
+
+networks:
+  internal: {}
+
+volumes:
+  taskflow_postgres_data:

@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.selfhost.example
 
 # Frontend dependencies and build/test output
 frontend/node_modules/
