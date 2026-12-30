@@ -4,6 +4,7 @@ import {
   DEFAULT_WORKSPACE_PREFS,
   resolveWorkspacePrefs,
   type WorkspaceBoard,
+  type WorkspaceTemplate,
 } from "../dag";
 import { exportWorkspaceJSON, parseTaskFlowImport } from "../importExport";
 import type { WorkspaceStorageDriver } from "./driver";
@@ -15,7 +16,7 @@ import {
 } from "./localValidator";
 
 export const LOCAL_DB_NAME = "taskflow_local_v1";
-export const LOCAL_DB_VERSION = 1;
+export const LOCAL_DB_VERSION = 2;
 export const DEFAULT_MAX_UNDO_ENTRIES = 50;
 
 export interface LocalWorkspaceMeta {
@@ -44,6 +45,9 @@ export interface LocalRecordStore {
     board: WorkspaceBoard,
     undoLog: Batch[],
   ): Promise<void>;
+  listTemplates(): Promise<WorkspaceTemplate[]>;
+  saveTemplate(template: WorkspaceTemplate): Promise<WorkspaceTemplate>;
+  deleteTemplate(id: string): Promise<void>;
 }
 
 export interface IndexedDBDriver extends WorkspaceStorageDriver {
@@ -123,6 +127,9 @@ function openLocalDatabase(idb: IDBFactory, dbName: string): Promise<IDBDatabase
       if (!db.objectStoreNames.contains("undo_log")) {
         db.createObjectStore("undo_log", { keyPath: "seq" });
       }
+      if (!db.objectStoreNames.contains("templates")) {
+        db.createObjectStore("templates", { keyPath: "id" });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error("Failed to open IndexedDB"));
@@ -193,11 +200,39 @@ export function createIDBRecordStore(
       for (const batch of undoLog) undoStore.put(batch);
       await idbTransactionDone(tx);
     },
+
+    async listTemplates() {
+      const db = await getDB();
+      const tx = db.transaction(["templates"], "readonly");
+      const all = await idbRequest<WorkspaceTemplate[]>(
+        tx.objectStore("templates").getAll(),
+      );
+      await idbTransactionDone(tx);
+      return Array.isArray(all)
+        ? [...all].sort((a, b) => b.updated_at - a.updated_at)
+        : [];
+    },
+
+    async saveTemplate(template) {
+      const db = await getDB();
+      const tx = db.transaction(["templates"], "readwrite");
+      tx.objectStore("templates").put(template);
+      await idbTransactionDone(tx);
+      return structuredClone(template);
+    },
+
+    async deleteTemplate(id) {
+      const db = await getDB();
+      const tx = db.transaction(["templates"], "readwrite");
+      tx.objectStore("templates").delete(id);
+      await idbTransactionDone(tx);
+    },
   };
 }
 
 export function createMemoryRecordStore(): LocalRecordStore {
   let saved: LocalPersistedState | null = null;
+  const templates = new Map<string, WorkspaceTemplate>();
   return {
     async load() {
       return saved ? structuredClone(saved) : null;
@@ -220,6 +255,19 @@ export function createMemoryRecordStore(): LocalRecordStore {
         board: structuredClone(board),
         undoLog: structuredClone(undoLog).sort((a, b) => a.seq - b.seq),
       };
+    },
+    async listTemplates() {
+      return Array.from(templates.values())
+        .map((t) => structuredClone(t))
+        .sort((a, b) => b.updated_at - a.updated_at);
+    },
+    async saveTemplate(template) {
+      const copy = structuredClone(template);
+      templates.set(copy.id, copy);
+      return structuredClone(copy);
+    },
+    async deleteTemplate(id) {
+      templates.delete(id);
     },
   };
 }
@@ -451,6 +499,31 @@ export function createIndexedDBDriver(
         const current = await ensureLoaded();
         return exportWorkspaceJSON(current.board, new Date(now()));
       });
+    },
+
+    listTemplates() {
+      return serialize(() => store.listTemplates());
+    },
+
+    saveTemplate(template) {
+      return serialize(async () => {
+        const ts = now();
+        const normalized: WorkspaceTemplate = {
+          ...structuredClone(template),
+          id: template.id || crypto.randomUUID(),
+          name: template.name.trim(),
+          created_at: template.created_at || ts,
+          updated_at: ts,
+        };
+        if (!normalized.name) {
+          throw new ApiError("INVALID_REQUEST", 400);
+        }
+        return store.saveTemplate(normalized);
+      });
+    },
+
+    deleteTemplate(id) {
+      return serialize(() => store.deleteTemplate(id));
     },
 
     importJson(rawJson) {
