@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, Clock, CornerDownRight } from "lucide-react";
+import { ChevronDown, Clock, CornerDownRight, XCircle } from "lucide-react";
 import type { TaskSummary, WorkspaceTask } from "./dag";
 import { formatSmartDate } from "./dateFormat";
 import { FolderIcon } from "./folderIcons";
@@ -110,6 +110,7 @@ export interface TaskRowProps {
   onToggleChain?: () => void;
   onToggleDone: () => void;
   onSelect: () => void;
+  onSkip?: () => void;
   railStyle?: { x: number; gutter: number };
   draggable?: boolean;
   children?: ReactNode;
@@ -136,10 +137,25 @@ export function TaskRow({
   onToggleChain,
   onToggleDone,
   onSelect,
+  onSkip,
   railStyle,
   draggable = true,
   children,
 }: TaskRowProps) {
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCtxMenu(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [ctxMenu]);
   const isOpen = task.status === "open";
   const action = isOpen ? "Complete" : "Reopen";
   const smartDue = formatSmartDate(deadline, today, { isOpen });
@@ -179,6 +195,14 @@ export function TaskRow({
       style={style}
       data-task-id={task.id}
       draggable={draggable}
+      onContextMenu={
+        isOpen && onSkip
+          ? (e) => {
+              e.preventDefault();
+              setCtxMenu({ x: e.clientX, y: e.clientY });
+            }
+          : undefined
+      }
       onDragStart={
         draggable
           ? (e) => {
@@ -278,6 +302,32 @@ export function TaskRow({
         )}
       </div>
       {children}
+      {ctxMenu && isOpen && onSkip && (
+        <div
+          className="menu"
+          role="menu"
+          style={{
+            position: "fixed",
+            left: ctxMenu.x,
+            top: ctxMenu.y,
+            zIndex: 60,
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setCtxMenu(null);
+              onSkip();
+            }}
+          >
+            <XCircle size={14} />
+            Skip task
+          </button>
+        </div>
+      )}
     </div>
   );
 }
