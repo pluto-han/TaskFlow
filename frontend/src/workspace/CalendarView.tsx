@@ -1,12 +1,16 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Clock,
   Folder,
+  LayoutGrid,
+  Plus,
 } from "lucide-react";
 import {
+  nextTaskSortKey,
   resolveWorkspacePrefs,
   type WorkspaceBoard,
   type WorkspaceTask,
@@ -16,10 +20,11 @@ import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, resolveTimezone, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
-import { TaskRow } from "./TaskRow";
-import { formatDurationClock, isScheduled } from "./timeGrid";
+import { TASK_DRAG_MIME, TaskRow } from "./TaskRow";
+import { formatDurationClock, getActiveDraggedTaskId, isScheduled, setActiveDraggedTaskId } from "./timeGrid";
 
 type CalendarMode = "week" | "month" | "year";
+type WeekLayout = "timeline" | "board";
 
 const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -162,6 +167,17 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const [mode, setMode] = useState<CalendarMode>(() =>
     typeof window !== "undefined" && window.innerWidth < 768 ? "month" : "week",
   );
+  const [weekLayout, setWeekLayout] = useState<WeekLayout>(() => {
+    try {
+      const stored = localStorage.getItem("tf-cal-week-layout");
+      return stored === "board" ? "board" : "timeline";
+    } catch {
+      return "timeline";
+    }
+  });
+  const [boardAddKey, setBoardAddKey] = useState<string | null>(null);
+  const [boardAddText, setBoardAddText] = useState("");
+  const [boardDropKey, setBoardDropKey] = useState<string | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(true);
   const [selectedDate, setSelectedDate] = useState(today);
   const [cursor, setCursor] = useState<{ year: number; month: number }>({
@@ -380,6 +396,129 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const workweekDays = currentWeek.slice(0, 5);
   const modeIndex = mode === "week" ? 0 : mode === "month" ? 1 : 2;
 
+  function switchWeekLayout(next: WeekLayout) {
+    setWeekLayout(next);
+    try {
+      localStorage.setItem("tf-cal-week-layout", next);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function assignBoardDay(taskId: string, dayIso: string) {
+    const task = board.tasks[taskId];
+    if (!task) return;
+    if (!dayIso) {
+      await mutate(
+        [
+          {
+            type: "update_task",
+            expected_version: task.version,
+            task: {
+              ...task,
+              scheduled_date: "",
+              scheduled_start_min: null,
+              scheduled_duration_min: null,
+              due: "",
+            },
+          },
+        ],
+        `Cleared date for "${task.title}"`,
+      );
+      return;
+    }
+    await mutate(
+      [
+        {
+          type: "update_task",
+          expected_version: task.version,
+          task: {
+            ...task,
+            scheduled_date: dayIso,
+          },
+        },
+      ],
+      `Moved "${task.title}" to ${dayIso}`,
+    );
+  }
+
+  async function submitBoardInlineAdd(e: FormEvent, dayIso: string) {
+    e.preventDefault();
+    const title = boardAddText.trim();
+    if (!title) return;
+    const id = crypto.randomUUID();
+    const ok = await mutate(
+      [
+        {
+          type: "create_task",
+          task: {
+            id,
+            folder_id: "",
+            title,
+            sort_key: nextTaskSortKey(board.tasks, ""),
+            status: "open",
+            scheduled_date: dayIso || undefined,
+          },
+        },
+      ],
+      `Added "${title}"`,
+    );
+    if (ok) {
+      setBoardAddText("");
+      setBoardAddKey(null);
+    }
+  }
+
+  const boardColumns = useMemo(() => {
+    const noDateTasks = Object.values(board.tasks).filter(
+      (t) =>
+        t.status === "open" &&
+        !t.archived &&
+        !t.paused &&
+        !t.scheduled_date &&
+        !t.due,
+    );
+    const cols: Array<{
+      key: string;
+      dayIso: string;
+      label: string;
+      isToday: boolean;
+      tasks: WorkspaceTask[];
+    }> = [
+      {
+        key: "no-date",
+        dayIso: "",
+        label: "No Date",
+        isToday: false,
+        tasks: noDateTasks,
+      },
+    ];
+    for (const iso of currentWeek) {
+      const dt = utcDate(iso);
+      const label = new Intl.DateTimeFormat("en-US", {
+        timeZone: "UTC",
+        weekday: "short",
+        day: "numeric",
+      }).format(dt);
+      const dayItems = Object.values(board.tasks).filter(
+        (t) =>
+          t.status === "open" &&
+          !t.archived &&
+          !t.paused &&
+          (t.scheduled_date === iso ||
+            (!t.scheduled_date && t.due?.slice(0, 10) === iso)),
+      );
+      cols.push({
+        key: iso,
+        dayIso: iso,
+        label,
+        isToday: iso === today,
+        tasks: dayItems,
+      });
+    }
+    return cols;
+  }, [board.tasks, currentWeek, today]);
+
   return (
     <>
       <header className={`main-head${mode === "week" ? "" : " cal-narrow"}`}>
@@ -389,6 +528,35 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
           </div>
         </div>
         <div className="head-actions">
+          {mode === "week" && (
+            <div
+              className="seg cal-layout-seg"
+              role="group"
+              aria-label="Week layout"
+              style={
+                { "--n": 2, "--i": weekLayout === "board" ? 1 : 0 } as CSSProperties
+              }
+            >
+              <button
+                type="button"
+                aria-label="Timeline"
+                aria-pressed={weekLayout === "timeline"}
+                onClick={() => switchWeekLayout("timeline")}
+              >
+                <Clock size={14} />
+                <span>Timeline</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Board"
+                aria-pressed={weekLayout === "board"}
+                onClick={() => switchWeekLayout("board")}
+              >
+                <LayoutGrid size={14} />
+                <span>Board</span>
+              </button>
+            </div>
+          )}
           <div
             className="seg"
             style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
@@ -440,6 +608,113 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
       </header>
 
       {mode === "week" ? (
+        weekLayout === "board" ? (
+          <div className="main-scroll">
+            <div
+              className="cal-week-board"
+              role="region"
+              aria-label="Week board"
+            >
+              {boardColumns.map((col) => (
+                <section
+                  key={col.key}
+                  aria-label={col.label}
+                  className={[
+                    "cal-board-card",
+                    col.isToday && "today",
+                    boardDropKey === col.key && "drop-target",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onDragOver={(e) => {
+                    if (
+                      e.dataTransfer.types.includes(TASK_DRAG_MIME) ||
+                      getActiveDraggedTaskId()
+                    ) {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (boardDropKey !== col.key) setBoardDropKey(col.key);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (boardDropKey === col.key) setBoardDropKey(null);
+                  }}
+                  onDrop={(e) => {
+                    const taskId =
+                      e.dataTransfer.getData(TASK_DRAG_MIME) ||
+                      getActiveDraggedTaskId() ||
+                      "";
+                    setActiveDraggedTaskId(null);
+                    setBoardDropKey(null);
+                    if (taskId) {
+                      e.preventDefault();
+                      void assignBoardDay(taskId, col.dayIso);
+                    }
+                  }}
+                >
+                  <div className="cal-board-head">
+                    <span className="cal-board-title">
+                      {col.label}
+                      <span className="cal-board-count">{col.tasks.length}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="icon-btn sm"
+                      aria-label={`Add task to ${col.label}`}
+                      onClick={() => {
+                        setBoardAddKey(col.key);
+                        setBoardAddText("");
+                      }}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <div className="cal-board-items">
+                    {col.tasks.map((task) => {
+                      const summary = view.summary[task.id];
+                      const folder = board.folders[task.folder_id];
+                      return (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          status={summary?.status ?? "ready"}
+                          today={today}
+                          deadline={task.due}
+                          folder={folder}
+                          showFolder={Boolean(folder)}
+                          selected={selectedId === task.id}
+                          onToggleDone={() => toggleTask(task)}
+                          onSelect={() => onSelect(task.id)}
+                        />
+                      );
+                    })}
+                    {boardAddKey === col.key && (
+                      <form
+                        className="cal-board-inline-add"
+                        onSubmit={(e) => void submitBoardInlineAdd(e, col.dayIso)}
+                      >
+                        <input
+                          autoFocus
+                          type="text"
+                          aria-label={`New task for ${col.label}`}
+                          placeholder="Task title…"
+                          value={boardAddText}
+                          onChange={(e) => setBoardAddText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              setBoardAddKey(null);
+                              setBoardAddText("");
+                            }
+                          }}
+                        />
+                      </form>
+                    )}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="cal-workweek-shell">
           <div className="cal-workweek-grid">
             <SchedulePanel
@@ -509,6 +784,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
             </div>
           )}
         </div>
+        )
       ) : (
         <div className="main-scroll">
           <div className="cal-page">
