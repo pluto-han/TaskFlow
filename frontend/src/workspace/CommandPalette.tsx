@@ -5,6 +5,7 @@ import {
   Calendar,
   CircleCheck,
   FolderPlus,
+  LayoutTemplate,
   Moon,
   PanelLeft,
   PanelRight,
@@ -50,6 +51,7 @@ interface CommandPaletteProps {
   onToggleSidebar: () => void;
   onToggleRightPanel?: () => void;
   onNewFolder?: () => void;
+  onOpenTemplateGallery?: () => void;
   theme?: ReturnType<typeof useWorkspaceTheme>;
 }
 
@@ -59,6 +61,7 @@ function CommandPaletteBody({
   onToggleSidebar,
   onToggleRightPanel,
   onNewFolder,
+  onOpenTemplateGallery,
   theme,
 }: Omit<CommandPaletteProps, "open">) {
   const { board, undoToast, undo } = useWorkspace();
@@ -193,6 +196,18 @@ function CommandPaletteBody({
         },
       });
     }
+    if (onOpenTemplateGallery) {
+      actions.push({
+        id: "a:new-from-template",
+        group: "Actions",
+        label: "New project from template",
+        icon: <LayoutTemplate size={14} />,
+        run: () => {
+          onClose();
+          onOpenTemplateGallery();
+        },
+      });
+    }
     if (theme) {
       actions.push(
         {
@@ -240,6 +255,7 @@ function CommandPaletteBody({
     navigate,
     onClose,
     onNewFolder,
+    onOpenTemplateGallery,
     onSelectTask,
     onToggleRightPanel,
     onToggleSidebar,
