@@ -273,4 +273,63 @@ describe("IndexedDBDriver", () => {
     expect(after.board.timezone).toBe("Asia/Shanghai");
     expect(await driver.loadHistory()).toEqual([]);
   });
+
+  it("persists DAG templates CRUD and task block_note/blocked_at metadata in IndexedDB", async () => {
+    const idb = createFakeIDBFactory();
+    const driver = createIndexedDBDriver({
+      idb,
+      dbName: "templates_and_block_test",
+      now: () => 5000,
+      requestPersistence: async () => true,
+    });
+
+    await driver.applyMutations(crypto.randomUUID(), [
+      { type: "create_folder", folder: { id: FOLDER_1, name: "Launch" } },
+      {
+        type: "create_task",
+        task: {
+          id: ID_A,
+          folder_id: FOLDER_1,
+          title: "Verify PR #412",
+          paused: true,
+          block_note: "Mentor reviewing PR #412",
+        },
+      },
+    ]);
+
+    const snap = await driver.loadSnapshot();
+    expect(snap.board.tasks[ID_A].paused).toBe(true);
+    expect(snap.board.tasks[ID_A].block_note).toBe("Mentor reviewing PR #412");
+    expect(snap.board.tasks[ID_A].blocked_at).toBe(5000);
+
+    // Resuming clears block_note and blocked_at.
+    await driver.applyMutations(crypto.randomUUID(), [
+      {
+        type: "update_task",
+        task: { ...snap.board.tasks[ID_A], paused: false },
+      },
+    ]);
+    const resumed = await driver.loadSnapshot();
+    expect(resumed.board.tasks[ID_A].paused).toBe(false);
+    expect(resumed.board.tasks[ID_A].block_note).toBeUndefined();
+    expect(resumed.board.tasks[ID_A].blocked_at).toBeUndefined();
+
+    // Templates CRUD
+    const saved = await driver.saveTemplate!({
+      id: "tpl-release",
+      name: "Software Release (vX.Y)",
+      icon: "rocket",
+      color: "#1B7A52",
+      anchor_mode: "end",
+      tasks: [{ key: "t1", title: "Cut RC", offset_days: -1 }],
+      edges: [],
+      created_at: 0,
+      updated_at: 0,
+    });
+    expect(saved.created_at).toBe(5000);
+    expect(await driver.listTemplates!()).toHaveLength(1);
+
+    await driver.deleteTemplate!("tpl-release");
+    expect(await driver.listTemplates!()).toHaveLength(0);
+  });
 });
