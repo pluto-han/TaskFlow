@@ -19,11 +19,13 @@ import { FolderListView, type FolderViewMode } from "./FolderListView";
 import { FolderSplitView } from "./FolderSplitView";
 import { InboxView } from "./InboxView";
 import { NextView } from "./NextView";
-import { QuickAddBar } from "./QuickAddBar";
+import { QuickAddModal } from "./QuickAddModal";
 import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, workspaceDate } from "./shortSyntax";
 import { Sidebar } from "./Sidebar";
 import { useWorkspace, WorkspaceProvider } from "./store";
+import { TemplateGalleryDialog } from "./TemplateGalleryDialog";
+import { TemplateSaveDialog } from "./TemplateSaveDialog";
 import { UndoSnackbar } from "./UndoSnackbar";
 import { WorkspaceSettingsView } from "./WorkspaceSettingsView";
 import { WorkspaceShell } from "./WorkspaceShell";
@@ -56,6 +58,11 @@ function Workspace() {
   const query = params.get("q") ?? "";
   const taskId = params.get("task") ?? "";
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [saveTemplateFolderId, setSaveTemplateFolderId] = useState<
+    string | null
+  >(null);
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
   const gChordAt = useRef(0);
   const { board, undoToast, undo, syncState } = useWorkspace();
   const today = workspaceDate(board.timezone);
@@ -142,11 +149,8 @@ function Workspace() {
       }
       gChordAt.current = 0;
       if (key === "n") {
-        const input = find<HTMLInputElement>('input[aria-label="Quick add"]');
-        if (input) {
-          e.preventDefault();
-          input.focus();
-        }
+        e.preventDefault();
+        setQuickAddOpen(true);
       } else if ((key === "l" || key === "s" || key === "g") && k.inFolders) {
         k.setMode(key === "g" ? "graph" : key === "s" ? "split" : "list");
       } else if (e.key === "[" && window.innerWidth >= 768) {
@@ -172,7 +176,7 @@ function Workspace() {
         <InboxView
           selectedId={taskId}
           onSelect={select}
-          quickAdd={<QuickAddBar folderId="" />}
+          onQuickAdd={() => setQuickAddOpen(true)}
         />
       );
     if (pathname === "/calendar")
@@ -191,7 +195,7 @@ function Workspace() {
               selectedId={taskId}
               onSelect={select}
               onViewChange={setMode}
-              quickAdd={<QuickAddBar folderId={folderId} />}
+              onQuickAdd={() => setQuickAddOpen(true)}
             />
           </Suspense>
         );
@@ -203,7 +207,7 @@ function Workspace() {
             selectedId={taskId}
             onSelect={select}
             onViewChange={setMode}
-            quickAdd={<QuickAddBar folderId={folderId} />}
+            onQuickAdd={() => setQuickAddOpen(true)}
           />
         );
       }
@@ -213,7 +217,7 @@ function Workspace() {
           selectedId={taskId}
           onSelect={select}
           onViewChange={setMode}
-          quickAdd={<QuickAddBar folderId={folderId} />}
+          onQuickAdd={() => setQuickAddOpen(true)}
         />
       );
     }
@@ -223,7 +227,7 @@ function Workspace() {
         selectedId={taskId}
         onSelect={select}
         query={query}
-        quickAdd={<QuickAddBar defaultScheduledDate={today} />}
+        onQuickAdd={() => setQuickAddOpen(true)}
       />
     );
   }
@@ -245,6 +249,8 @@ function Workspace() {
               <Sidebar
                 onOpenCommandPalette={() => setPaletteOpen(true)}
                 onCollapse={collapse}
+                onSaveAsTemplate={(id) => setSaveTemplateFolderId(id)}
+                onOpenTemplateGallery={() => setTemplateGalleryOpen(true)}
                 selectedTaskId={taskId}
               />
             )
@@ -293,10 +299,30 @@ function Workspace() {
       {(theme) => (
         <>
           {view(theme)}
+          <QuickAddModal
+            open={quickAddOpen}
+            defaultFolderId={inFolders ? folderId : ""}
+            defaultDate={
+              pathname === "/today" || pathname === "/next" ? today : ""
+            }
+            onClose={() => setQuickAddOpen(false)}
+          />
+          <TemplateSaveDialog
+            folderId={saveTemplateFolderId}
+            onClose={() => setSaveTemplateFolderId(null)}
+          />
+          <TemplateGalleryDialog
+            open={templateGalleryOpen}
+            onClose={() => setTemplateGalleryOpen(false)}
+            onInstantiated={(newFolderId) =>
+              navigate(`/folders/${newFolderId}?view=split`)
+            }
+          />
           <CommandPalette
             open={paletteOpen}
             onClose={() => setPaletteOpen(false)}
             onSelectTask={select}
+            onOpenTemplateGallery={() => setTemplateGalleryOpen(true)}
             onToggleSidebar={() => {
               (
                 find<HTMLButtonElement>('button[aria-label="Collapse sidebar"]') ??
