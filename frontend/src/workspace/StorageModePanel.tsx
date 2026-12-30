@@ -204,12 +204,7 @@ export function StorageModePanel({
             >
               <button
                 type="button"
-                className="ws-sync-btn secondary"
-                style={{
-                  background: "transparent",
-                  padding: "0 4px",
-                  color: "var(--on-surface-variant, #525866)",
-                }}
+                className="ws-sync-btn outline"
                 onClick={() => setCustomServerOpen((v) => !v)}
               >
                 {customServerOpen

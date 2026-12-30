@@ -245,6 +245,18 @@
   color: var(--on-surface, #141517);
 }
 
+.tf-ws .ws-sync-btn.outline,
+.ws-sync-btn.outline {
+  background: var(--surface, #ffffff);
+  border-color: var(--outline-variant, #e5e7eb);
+  color: var(--on-surface, #141517);
+}
+
+.tf-ws .ws-sync-btn.outline:hover:not(:disabled),
+.ws-sync-btn.outline:hover:not(:disabled) {
+  background: var(--bg-subtle, #f3f4f6);
+}
+
 .tf-ws .ws-sync-btn.danger,
 .ws-sync-btn.danger {
   background: var(--status-danger-bg, #feecec);
