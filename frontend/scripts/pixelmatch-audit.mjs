@@ -8,12 +8,19 @@ import { PNG } from "pngjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("@playwright/test");
 
+const SCOPE_ARG = process.argv.find((a) => a.startsWith("--scope="));
+const SCOPE = SCOPE_ARG ? SCOPE_ARG.slice("--scope=".length) : "default";
+
 const PENCIL_DIR =
   process.env.PENCIL_EXPORT_DIR ||
-  "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/8200abf5-b794-4aa7-8c80-551c7538ea53/pencil-1x";
+  (SCOPE === "ui-10"
+    ? "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/3f22a037-00b7-4a9e-a0c6-3ac58a6eac82/scratch/pencil-ui10-1x"
+    : "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/8200abf5-b794-4aa7-8c80-551c7538ea53/pencil-1x");
 const OUT_DIR =
   process.env.AUDIT_OUT_DIR ||
-  "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/8200abf5-b794-4aa7-8c80-551c7538ea53/pixelmatch-audit";
+  (SCOPE === "ui-10"
+    ? "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/3f22a037-00b7-4a9e-a0c6-3ac58a6eac82/scratch/pixelmatch-ui10"
+    : "/home/pluto/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/8200abf5-b794-4aa7-8c80-551c7538ea53/pixelmatch-audit");
 const BASE_URL = process.env.AUDIT_BASE_URL || "http://127.0.0.1:4173";
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -332,7 +339,227 @@ const FRAMES = [
   },
 ];
 
-async function attachMocks(page, unauthenticated = false) {
+const UI10_FRAMES = [
+  {
+    code: "C01",
+    pencilId: "s6VGkx",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".sched-grid",
+  },
+  {
+    code: "C10",
+    pencilId: "bB7Y1",
+    route: "/today?task=t-sse",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".defer-menu",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("Defer")');
+      await page.click('button:has-text("Defer")');
+    },
+  },
+  {
+    code: "C12",
+    pencilId: "JjIot",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".quick-add-modal",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.fill(
+        'input[aria-label="Task title"]',
+        "Profile ELK worker memory spikes tomorrow 3pm-4pm !high @Frontend",
+      );
+    },
+  },
+  {
+    code: "C13a",
+    pencilId: "s8NgSJ",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: 'button[role="menuitem"]:has-text("Save as template")',
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="Folder actions for TaskFlow v1.0"]');
+      await page.click('button[aria-label="Folder actions for TaskFlow v1.0"]');
+    },
+  },
+  {
+    code: "C21b",
+    pencilId: "HCNvX",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".date-repeat-dlg",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.click('button:has-text("Repeat")');
+      await page.click('button:has-text("Within period")');
+    },
+  },
+  {
+    code: "C24",
+    pencilId: "Gg7wd",
+    route: "/today?task=t-sse",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".main-head",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("More")');
+      await page.click('button:has-text("More")');
+      await page.click('button[role="menuitem"]:has-text("Skip task")');
+    },
+  },
+  {
+    code: "C25",
+    pencilId: "m6I0J",
+    route: "/today?task=t-sse",
+    viewport: { width: 1440, height: 900 },
+    waitFor: 'section[aria-label="Blocked"]',
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("Defer")');
+      await page.click('button:has-text("Defer")');
+      await page.click('button[role="menuitem"]:has-text("Custom")');
+      await page.click('button[role="radio"]:has-text("Block")');
+      await page.fill('textarea[aria-label="Block note"]', "Mentor reviewing PR #412");
+      await page.click('button:has-text("Block task")');
+    },
+  },
+  {
+    code: "C25b",
+    pencilId: "u9KWkz",
+    route: "/today?task=t-sse",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".custom-defer-pop",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("Defer")');
+      await page.click('button:has-text("Defer")');
+      await page.click('button[role="menuitem"]:has-text("Custom")');
+      await page.click('button[role="radio"]:has-text("Block")');
+    },
+  },
+  {
+    code: "C25c",
+    pencilId: "Qlzz8",
+    route: "/today?task=t-sse",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".custom-defer-pop",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("Defer")');
+      await page.click('button:has-text("Defer")');
+      await page.click('button[role="menuitem"]:has-text("Custom")');
+    },
+  },
+  {
+    code: "C26a",
+    pencilId: "t3Jp9p",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".rollover-banner",
+    snapshotPatch: (snap) => {
+      snap.tasks["t-sse"].scheduled_date = "2026-12-28";
+    },
+  },
+  {
+    code: "C26b",
+    pencilId: "m2bP5y",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".rollover-conflict-banner",
+    snapshotPatch: (snap) => {
+      snap.tasks["t-sse"].scheduled_date = "2026-12-28";
+      snap.tasks["t-smoke"].scheduled_date = "2026-12-29";
+    },
+    beforeShot: async (page) => {
+      await page.waitForSelector('button:has-text("Move all to Today")');
+      await page.click('button:has-text("Move all to Today")');
+    },
+  },
+  {
+    code: "C27a",
+    pencilId: "K3Wdxe",
+    route: "/calendar",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".sched-drag-create-pop",
+    beforeShot: async (page) => {
+      await page.waitForSelector('.sched-day-col[data-day="2026-12-31"]');
+      const box = await page
+        .locator('.sched-day-col[data-day="2026-12-31"]')
+        .boundingBox();
+      if (box) {
+        await page.mouse.move(box.x + 40, box.y + 444);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 40, box.y + 555);
+        await page.mouse.up();
+      }
+    },
+  },
+  {
+    code: "C27b",
+    pencilId: "eaHqx",
+    route: "/calendar",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".cal-week-board",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="Board"]');
+      await page.click('button[aria-label="Board"]');
+    },
+  },
+  {
+    code: "T01",
+    pencilId: "pMnp5",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".tpl-save-dlg",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="Folder actions for TaskFlow v1.0"]');
+      await page.click('button[aria-label="Folder actions for TaskFlow v1.0"]');
+      await page.click('button[role="menuitem"]:has-text("Save as template")');
+    },
+  },
+  {
+    code: "T02",
+    pencilId: "bXx5N",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".tpl-gallery-dlg",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New from template…"]');
+      await page.click('button[aria-label="New from template…"]');
+    },
+  },
+  {
+    code: "T03",
+    pencilId: "DNhTm",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".split-list",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New from template…"]');
+      await page.click('button[aria-label="New from template…"]');
+      await page.click('button:has-text("Create 4 tasks")');
+    },
+  },
+  {
+    code: "M04",
+    pencilId: "c7lQs",
+    route: "/calendar",
+    viewport: { width: 390, height: 844 },
+    waitFor: ".cal-week-board",
+    beforeShot: async (page) => {
+      await page.waitForSelector('.seg button:has-text("Week")');
+      await page.click('.seg button:has-text("Week")');
+      await page.waitForSelector('button[aria-label="Board"]');
+      await page.click('button[aria-label="Board"]');
+    },
+  },
+];
+
+const ACTIVE_FRAMES = SCOPE === "ui-10" ? UI10_FRAMES : FRAMES;
+
+async function attachMocks(page, unauthenticated = false, snapshotPatch) {
+  const boardState = structuredClone(SNAPSHOT);
+  if (snapshotPatch) snapshotPatch(boardState);
+  let seq = boardState.seq;
   await page.addInitScript(() => {
     class MockEventSource extends EventTarget {
       constructor(url) {
@@ -376,7 +603,65 @@ async function attachMocks(page, unauthenticated = false) {
         return;
       }
       if (p === "/api/v1/snapshot") {
-        await route.fulfill({ json: SNAPSHOT });
+        await route.fulfill({ json: boardState });
+        return;
+      }
+      if (p === "/api/v1/templates") {
+        await route.fulfill({ json: { templates: [] } });
+        return;
+      }
+      if (p === "/api/v1/mutations") {
+        const body = route.request().postDataJSON();
+        const before = structuredClone(boardState);
+        for (const op of body.ops || []) {
+          if (op.type === "create_folder") {
+            boardState.folders[op.folder.id] = {
+              parent_id: "",
+              color: "",
+              icon: "",
+              description: "",
+              sort_mode: "manual",
+              sort_key: "a9",
+              archived: false,
+              hidden_from_next: false,
+              pinned: false,
+              version: 1,
+              ...op.folder,
+            };
+          } else if (op.type === "create_task" || op.type === "update_task") {
+            const prev = boardState.tasks[op.task.id];
+            boardState.tasks[op.task.id] = {
+              folder_id: "",
+              description: "",
+              sort_key: "a9",
+              status: "open",
+              start_date: "",
+              due_from: "",
+              due: "",
+              paused: false,
+              archived: false,
+              number: Object.keys(boardState.tasks).length + 1,
+              created_at: Date.now(),
+              ...prev,
+              ...op.task,
+              version: (prev?.version ?? 0) + 1,
+            };
+          } else if (op.type === "add_dependency") {
+            boardState.edges.push(op.edge);
+          }
+        }
+        seq += 1;
+        boardState.seq = seq;
+        await route.fulfill({
+          json: {
+            id: body.id,
+            seq,
+            actor: "You",
+            created_at: Date.now(),
+            undo_of_seq: 0,
+            effects: { before, after: structuredClone(boardState) },
+          },
+        });
         return;
       }
       if (p === "/api/v1/changes") {
@@ -402,7 +687,7 @@ const browser = await chromium.launch({ headless: true });
 const results = [];
 
 try {
-  for (const frame of FRAMES) {
+  for (const frame of ACTIVE_FRAMES) {
     const pencilPath = path.join(PENCIL_DIR, `${frame.pencilId}.png`);
     if (!fs.existsSync(pencilPath)) {
       results.push({ ...frame, error: `Missing Pencil export: ${pencilPath}` });
@@ -418,7 +703,7 @@ try {
       bypassCSP: true,
     });
     const page = await context.newPage();
-    await attachMocks(page, Boolean(frame.unauthenticated));
+    await attachMocks(page, Boolean(frame.unauthenticated), frame.snapshotPatch);
     await page.goto(`${BASE_URL}${frame.route}`, { waitUntil: "networkidle" });
     if (frame.beforeShot) await frame.beforeShot(page);
     await page.waitForSelector(frame.waitFor, { timeout: 10000 });
