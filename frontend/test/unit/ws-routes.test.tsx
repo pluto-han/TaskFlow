@@ -344,19 +344,21 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
     ),
   );
 
-  // n focuses Quick add; typing single-key shortcuts inside input does not trigger navigation or toggle
-  const quickAdd = screen.getByLabelText("Quick add");
+  // n opens the floating Quick-Add Modal; typing single-key shortcuts inside input does not trigger navigation or toggle
+  expect(screen.getByRole("button", { name: "New task" })).toBeVisible();
   fireEvent.keyDown(document.body, { key: "n" });
-  expect(quickAdd).toHaveFocus();
+  const quickAdd = await screen.findByLabelText("Task title");
+  await waitFor(() => expect(quickAdd).toHaveFocus());
   fireEvent.keyDown(quickAdd, { key: "g" });
   fireEvent.keyDown(quickAdd, { key: "[" });
   expect(screen.getByLabelText("Current route")).not.toHaveTextContent(
     "view=graph",
   );
   expect(screen.getByLabelText("Collapse sidebar")).toBeVisible();
+  fireEvent.keyDown(quickAdd, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByLabelText("Task title")).toBeNull());
 
   // [ collapses and re-opens the desktop sidebar; Cmd/Ctrl+K re-opens and focuses search
-  (document.activeElement as HTMLElement).blur();
   fireEvent.keyDown(document.body, { key: "[" });
   expect(screen.queryByLabelText("Collapse sidebar")).toBeNull();
   expect(screen.getByLabelText("Open sidebar")).toBeVisible();
@@ -396,12 +398,14 @@ it("handles keyboard shortcuts and skips single-key shortcuts while typing", asy
   await waitFor(() => expect(mutateSpy).toHaveBeenCalledOnce());
   await screen.findByRole("button", { name: "Undo" });
 
-  const quick = screen.getByLabelText("Quick add");
+  fireEvent.click(screen.getByRole("button", { name: "New task" }));
+  const quick = await screen.findByLabelText("Task title");
   quick.focus();
   fireEvent.keyDown(quick, { key: "z", ctrlKey: true });
   expect(undoSpy).not.toHaveBeenCalled();
 
-  quick.blur();
+  fireEvent.keyDown(quick, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByLabelText("Task title")).toBeNull());
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
   await waitFor(() => expect(undoSpy).toHaveBeenCalledWith(expect.anything(), 2));
 });
