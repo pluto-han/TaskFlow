@@ -123,3 +123,29 @@ func TestInboxFixture(t *testing.T) {
 		t.Fatal(v, err)
 	}
 }
+
+func TestSkipUnlocksOnlySatisfiedDependencies(t *testing.T) {
+	b := g.Board{Tasks: map[string]g.Task{}, Edges: []g.Edge{
+		{BeforeID: "skip", AfterID: "single"}, {BeforeID: "skip", AfterID: "both"}, {BeforeID: "other", AfterID: "both"},
+	}}
+	for _, id := range []string{"skip", "single", "both", "other"} {
+		b.Tasks[id] = g.Task{ID: id, Status: "open"}
+	}
+	for _, status := range []string{"open", "dropped", "open"} {
+		b.Tasks["skip"] = g.Task{ID: "skip", Status: status}
+		v, err := b.Now(time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, waiting := "waiting", 1
+		if status == "dropped" {
+			want, waiting = "ready", 0
+		}
+		if s := v.Summary["single"]; s.Status != want || s.WaitingOn != waiting {
+			t.Fatal(status, s)
+		}
+		if s := v.Summary["both"]; s.Status != "waiting" || s.WaitingOn != waiting+1 {
+			t.Fatal(status, s)
+		}
+	}
+}
