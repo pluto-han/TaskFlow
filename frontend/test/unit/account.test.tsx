@@ -13,7 +13,7 @@ import { App } from "../../src/App";
 import { api, ApiError } from "../../src/api/client";
 import { accountApi } from "../../src/api/account";
 import { dagApi } from "../../src/api/dag";
-import { discordApi } from "../../src/api/discord";
+import { notificationsApi } from "../../src/api/notifications";
 import { captureLink, type AccountLink } from "../../src/auth/capability";
 import { deriveView, type WorkspaceBoard } from "../../src/workspace/dag";
 
@@ -90,7 +90,7 @@ beforeEach(() => {
   vi.spyOn(accountApi, "requestReset").mockResolvedValue(undefined);
   vi.spyOn(accountApi, "reset").mockResolvedValue(undefined);
   vi.spyOn(accountApi, "confirmEmail").mockResolvedValue(undefined);
-  vi.spyOn(discordApi, "status").mockResolvedValue({
+  vi.spyOn(notificationsApi.discord, "status").mockResolvedValue({
     enabled: false,
     bound: false,
     version: 1,
@@ -98,8 +98,44 @@ beforeEach(() => {
     channel_id: null,
     channel_name: null,
     bound_at: null,
+    channel_enabled: true,
+    pending_count: 0,
+    cooldown_until: null,
+    last_error: "",
   });
-  vi.spyOn(discordApi, "notifications").mockResolvedValue([]);
+  vi.spyOn(notificationsApi.telegram, "status").mockResolvedValue({
+    enabled: false,
+    bound: false,
+    version: 1,
+    chat_id: null,
+    username: null,
+    first_name: null,
+    bound_at: null,
+    channel_enabled: true,
+    pending_count: 0,
+    cooldown_until: null,
+    last_error: "",
+  });
+  vi.spyOn(notificationsApi, "history").mockResolvedValue([]);
+  vi.spyOn(notificationsApi, "getPreferences").mockResolvedValue({
+    prefs_version: 1,
+    notifications: {
+      default_lead_minutes: 15,
+      priority_filter: "all",
+      skip_blocked: true,
+      quiet_hours: {
+        enabled: false,
+        start: "23:00",
+        end: "08:00",
+        policy: "defer",
+      },
+      morning_digest: {
+        enabled: false,
+        time: "08:30",
+        channels: ["discord"],
+      },
+    },
+  });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -403,19 +439,22 @@ it("loads each settings service only when its route opens", async () => {
   mount();
   await screen.findByRole("button", { name: "Send verification email" });
   expect(accountApi.sessions).not.toHaveBeenCalled();
-  expect(discordApi.status).not.toHaveBeenCalled();
+  expect(notificationsApi.discord.status).not.toHaveBeenCalled();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
   await user.click(
     within(nav).getByRole("button", { name: "Security" }),
   );
   await screen.findByText("Current session");
   expect(accountApi.status).toHaveBeenCalledTimes(1);
-  expect(discordApi.status).not.toHaveBeenCalled();
+  expect(notificationsApi.discord.status).not.toHaveBeenCalled();
   await user.click(within(nav).getByRole("button", { name: "Notifications" }));
-  await waitFor(() => expect(discordApi.status).toHaveBeenCalledTimes(1));
-  expect(discordApi.notifications).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: /Recent reminders/ }));
   await waitFor(() =>
-    expect(discordApi.notifications).toHaveBeenCalledTimes(1),
+    expect(notificationsApi.discord.status).toHaveBeenCalledTimes(1),
+  );
+  await waitFor(() =>
+    expect(notificationsApi.telegram.status).toHaveBeenCalledTimes(1),
+  );
+  await waitFor(() =>
+    expect(notificationsApi.history).toHaveBeenCalledTimes(1),
   );
 });

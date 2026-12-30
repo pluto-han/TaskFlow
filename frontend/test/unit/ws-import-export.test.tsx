@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { accountApi } from "../../src/api/account";
 import type { Operation } from "../../src/api/dag";
-import { discordApi } from "../../src/api/discord";
+import { notificationsApi } from "../../src/api/notifications";
 import type { WorkspaceBoard } from "../../src/workspace/dag";
 import {
   exportWorkspaceJSON,
@@ -462,8 +462,8 @@ it("renders Security & sessions tab, opens Change password dialog, and revokes a
   expect(await screen.findByText("Session signed out.")).toBeVisible();
 });
 
-it("renders Plugins tab with Discord binding, one-time code, and reminders toggle", async () => {
-  vi.spyOn(discordApi, "status").mockResolvedValue({
+it("renders Plugins tab with Discord and Telegram bindings, one-time code, and history", async () => {
+  vi.spyOn(notificationsApi.discord, "status").mockResolvedValue({
     enabled: true,
     bound: false,
     version: 1,
@@ -471,30 +471,64 @@ it("renders Plugins tab with Discord binding, one-time code, and reminders toggl
     channel_id: null,
     channel_name: null,
     bound_at: null,
+    channel_enabled: true,
+    pending_count: 0,
+    cooldown_until: null,
+    last_error: "",
   });
-  vi.spyOn(discordApi, "issue").mockResolvedValue({
+  vi.spyOn(notificationsApi.telegram, "status").mockResolvedValue({
+    enabled: true,
+    bound: false,
+    version: 1,
+    chat_id: null,
+    username: null,
+    first_name: null,
+    bound_at: null,
+    channel_enabled: true,
+    pending_count: 0,
+    cooldown_until: null,
+    last_error: "",
+  });
+  vi.spyOn(notificationsApi.discord, "issue").mockResolvedValue({
     code: "ABC-123",
     expires_at: new Date(Date.now() + 300_000).toISOString(),
   });
-  const notificationsSpy = vi
-    .spyOn(discordApi, "notifications")
+  const historySpy = vi
+    .spyOn(notificationsApi, "history")
     .mockResolvedValue([]);
+  vi.spyOn(notificationsApi, "getPreferences").mockResolvedValue({
+    prefs_version: 1,
+    notifications: {
+      default_lead_minutes: 15,
+      priority_filter: "all",
+      skip_blocked: true,
+      quiet_hours: {
+        enabled: false,
+        start: "23:00",
+        end: "08:00",
+        policy: "defer",
+      },
+      morning_digest: {
+        enabled: false,
+        time: "08:30",
+        channels: ["discord"],
+      },
+    },
+  });
 
   mount();
   const nav = screen.getByRole("navigation", { name: "Settings sections" });
   fireEvent.click(within(nav).getByRole("button", { name: "Notifications" }));
 
   expect(await screen.findByRole("heading", { name: "Discord" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Telegram" })).toBeVisible();
   expect(await screen.findAllByText("Not connected")).toHaveLength(2);
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Generate connection code" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Connect Discord" }));
   expect(
     await screen.findByText("/taskflow bind code:ABC-123"),
   ).toBeVisible();
 
-  fireEvent.click(screen.getByRole("button", { name: /Recent reminders/ }));
-  await waitFor(() => expect(notificationsSpy).toHaveBeenCalledOnce());
-  expect(await screen.findByText("No reminders yet.")).toBeVisible();
+  await waitFor(() => expect(historySpy).toHaveBeenCalledOnce());
+  expect(await screen.findByText("No reminders sent yet.")).toBeVisible();
 });
