@@ -12,7 +12,6 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY fixtures /src/fixtures
 COPY frontend/ ./
-ENV VITE_DEFAULT_STORAGE_MODE=remote
 RUN npm run build
 
 # ---- 2. Go API & migrate binaries ------------------------------------------
