@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, CalendarClock, Repeat, X } from "lucide-react";
+import { Bell, CalendarClock, Check, ChevronDown, Repeat, X } from "lucide-react";
 import {
   computePeriodWindow,
   formatWindowRange,
@@ -18,6 +18,17 @@ export interface DateRepeatDialogProps {
   onSave: (result: { date: string; rule: RepeatRule }) => void;
   onClose: () => void;
 }
+
+const REPEAT_OPTIONS: Array<{ id: RepeatRule["kind"]; label: string }> = [
+  { id: "none", label: "Does not repeat" },
+  { id: "daily", label: "Daily" },
+  { id: "weekdays", label: "Weekdays" },
+  { id: "weekly", label: "Weekly" },
+  { id: "biweekly", label: "Biweekly" },
+  { id: "monthly", label: "Monthly" },
+  { id: "end_of_month", label: "End of month" },
+  { id: "within_period", label: "Within period (flexible)" },
+];
 
 const PRESETS: Array<{ id: RepeatRule["kind"]; label: string }> = [
   { id: "weekdays", label: "Weekdays" },
@@ -51,6 +62,31 @@ export function DateRepeatDialog({
       ? (initialRule.reminder_time ?? "09:00")
       : "09:00",
   );
+  const [openDropdown, setOpenDropdown] = useState<"repeat" | "period" | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    function onDocDown(e: MouseEvent) {
+      if (!(e.target as Element | null)?.closest("[data-drd-select]")) {
+        setOpenDropdown(null);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpenDropdown(null);
+      }
+    }
+    document.addEventListener("mousedown", onDocDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDocDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [openDropdown]);
 
   useEffect(() => {
     if (open) {
@@ -147,25 +183,53 @@ export function DateRepeatDialog({
           />
         </label>
 
-        <label className="drd-field">
+        <div className="drd-field">
           <span>
             <Repeat size={13} /> Repeat
           </span>
-          <select
-            aria-label="Repeat rule"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as RepeatRule["kind"])}
-          >
-            <option value="none">Does not repeat</option>
-            <option value="daily">Daily</option>
-            <option value="weekdays">Weekdays</option>
-            <option value="weekly">Weekly</option>
-            <option value="biweekly">Biweekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="end_of_month">End of month</option>
-            <option value="within_period">Within period (flexible)</option>
-          </select>
-        </label>
+          <div className="drd-select-wrap" data-drd-select>
+            <button
+              type="button"
+              className={`drd-select-btn${openDropdown === "repeat" ? " open" : ""}`}
+              aria-label="Repeat rule"
+              aria-haspopup="listbox"
+              aria-expanded={openDropdown === "repeat"}
+              onClick={() =>
+                setOpenDropdown(openDropdown === "repeat" ? null : "repeat")
+              }
+            >
+              <span>
+                {REPEAT_OPTIONS.find((o) => o.id === kind)?.label ??
+                  "Does not repeat"}
+              </span>
+              <ChevronDown size={14} className="drd-select-chev" />
+            </button>
+            {openDropdown === "repeat" && (
+              <div
+                className="menu drd-select-menu"
+                role="listbox"
+                aria-label="Repeat options"
+              >
+                {REPEAT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="option"
+                    aria-selected={kind === opt.id}
+                    className={`menu-item drd-opt${kind === opt.id ? " active" : ""}`}
+                    onClick={() => {
+                      setKind(opt.id);
+                      setOpenDropdown(null);
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {kind === opt.id && <Check size={14} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
 
         <div className="drd-presets" role="group" aria-label="Repeat presets">
           {PRESETS.map((preset) => (
@@ -183,20 +247,62 @@ export function DateRepeatDialog({
         {kind === "within_period" && (
           <div className="drd-within-card">
             <div className="drd-row-2">
-              <label className="drd-field">
+              <div className="drd-field">
                 <span>Period</span>
-                <select
-                  aria-label="Repeat period"
-                  value={period}
-                  onChange={(e) =>
-                    setPeriod(e.target.value as RepeatPeriodUnit)
-                  }
-                >
-                  <option value="week">{weekLabel}</option>
-                  <option value="month">Each month</option>
-                  <option value="quarter">Each quarter</option>
-                </select>
-              </label>
+                <div className="drd-select-wrap" data-drd-select>
+                  <button
+                    type="button"
+                    className={`drd-select-btn${openDropdown === "period" ? " open" : ""}`}
+                    aria-label="Repeat period"
+                    aria-haspopup="listbox"
+                    aria-expanded={openDropdown === "period"}
+                    onClick={() =>
+                      setOpenDropdown(
+                        openDropdown === "period" ? null : "period",
+                      )
+                    }
+                  >
+                    <span>
+                      {period === "week"
+                        ? weekLabel
+                        : period === "month"
+                          ? "Each month"
+                          : "Each quarter"}
+                    </span>
+                    <ChevronDown size={14} className="drd-select-chev" />
+                  </button>
+                  {openDropdown === "period" && (
+                    <div
+                      className="menu drd-select-menu"
+                      role="listbox"
+                      aria-label="Period options"
+                    >
+                      {(
+                        [
+                          ["week", weekLabel],
+                          ["month", "Each month"],
+                          ["quarter", "Each quarter"],
+                        ] as Array<[RepeatPeriodUnit, string]>
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          role="option"
+                          aria-selected={period === val}
+                          className={`menu-item drd-opt${period === val ? " active" : ""}`}
+                          onClick={() => {
+                            setPeriod(val);
+                            setOpenDropdown(null);
+                          }}
+                        >
+                          <span>{label}</span>
+                          {period === val && <Check size={14} />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
 
               <label className="drd-field">
                 <span>Target</span>
