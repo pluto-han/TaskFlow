@@ -31,7 +31,7 @@ func RegisterChannels(r *gin.Engine, auth gin.HandlerFunc, s *app.Channels, disc
 	for _, channel := range []string{"discord", "telegram"} {
 		g := r.Group("/v1/integrations/"+channel, auth)
 		g.Use(func(c *gin.Context) {
-			if s == nil {
+			if s == nil || (channel == "discord" && discord == nil) {
 				httpapi.WriteError(c, 503, "CHANNEL_DISABLED", "Channel unavailable")
 				c.Abort()
 			}

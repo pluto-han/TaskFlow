@@ -2,7 +2,13 @@ package notification_test
 
 import (
 	"context"
+	"github.com/gin-gonic/gin"
 	domain "github.com/pluto-han/taskflow/internal/application/notification"
+	session "github.com/pluto-han/taskflow/internal/domain/session"
+	middleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
+	httpnotification "github.com/pluto-han/taskflow/internal/interfaces/http/notification"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -99,4 +105,28 @@ func TestPreflightRules(t *testing.T) {
 	if ok, err := r.Preflight(ctx, c); err != nil || ok {
 		t.Fatal(ok, err)
 	}
+}
+
+func TestPreferencesHTTP(t *testing.T) {
+	_, repo := channelFixture(t)
+	h := httpnotification.New(domain.New(repo, nil))
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(middleware.WithPrincipal(c.Request.Context(), session.Principal{UserID: owner}))
+	})
+	router.GET("/", h.Preferences)
+	router.PATCH("/", h.Preferences)
+	call := func(method, body string, want int) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(method, "/", strings.NewReader(body)))
+		if rec.Code != want {
+			t.Fatal(rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+	body := call("GET", "", 200)
+	call("PATCH", strings.Replace(body, `"skip_blocked":false`, `"skip_blocked":null`, 1), 400)
+	call("PATCH", body, 200)
+	call("PATCH", body, 409)
 }

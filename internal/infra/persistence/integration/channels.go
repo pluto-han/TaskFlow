@@ -77,11 +77,17 @@ func (s *Repository) ChannelStatus(ctx context.Context, owner account.UserID, ch
  (SELECT max(until_at) FROM notification_cooldowns WHERE until_at>now() AND
  (scope IN ($2||':global',$2||':credential:'||$3,CASE WHEN $2='discord' THEN 'discord:channel:' ELSE 'telegram:chat:' END||b.target)
  OR ($2='discord' AND scope IN ('global','credential:'||$3,'channel:'||b.target)))),
- coalesce((SELECT last_error FROM workspace_notification_outbox WHERE owner_id=$1 AND channel=$2 AND updated_at>=b.bound_at ORDER BY updated_at DESC LIMIT 1),'')
+ coalesce((SELECT last_error FROM (
+ SELECT last_error,updated_at,status FROM workspace_notification_outbox WHERE owner_id=$1 AND channel=$2
+ UNION ALL SELECT last_error,updated_at,status FROM notification_outbox WHERE owner_id=$1 AND $2='discord'
+ ) events WHERE updated_at>=b.bound_at AND status IN ('failed','sent','retrying') ORDER BY updated_at DESC LIMIT 1),'')
  FROM (SELECT 1) seed LEFT JOIN (
  SELECT version,enabled,chat_id,username,first_name,bound_at,chat_id AS target,NULL::text AS mention FROM telegram_bindings WHERE owner_id=$1 AND $2='telegram'
  UNION ALL SELECT version,enabled,NULL,NULL,NULL,bound_at,channel_id,discord_user_id FROM discord_bindings WHERE owner_id=$1 AND $2='discord') b ON true`, owner, channel, credential).Scan(&r.Version, &r.ChannelEnabled, &r.ChatID, &r.Username, &r.FirstName, &r.BoundAt, &r.Target, &r.MentionUser, &r.PendingCount, &r.CooldownUntil, &r.LastError)
 	r.Bound = r.Target != ""
+	if r.CooldownUntil == nil && (r.LastError == "telegram_blocked" || r.LastError == "telegram_chat_missing" || r.LastError == "discord_permission" || r.LastError == "discord_channel_missing" || r.LastError == "rate_limited") {
+		r.LastError = ""
+	}
 	return r, err
 }
 

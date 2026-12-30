@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -17,6 +18,7 @@ type Repository struct {
 	pool       *pgxpool.Pool
 	credential string
 	multi      bool
+	turns      atomic.Uint64
 	telegram   string
 }
 
@@ -62,16 +64,28 @@ func randomUUID() (string, error) {
 
 func (s *Repository) Claim(ctx context.Context) (*applicationnotification.Claim, error) {
 	token, e := randomUUID()
-	if e == nil && s.multi {
-		c, err := s.claimWorkspace(ctx, token)
-		if err != nil || c != nil || s.credential == "" {
-			return c, err
-		}
-	}
 	if e != nil {
 		return nil, e
 	}
+	if !s.multi {
+		return s.claimLegacy(ctx, token)
+	}
+	if s.credential == "" {
+		return s.claimWorkspace(ctx, token)
+	}
+	// Alternate queues so a sustained workspace backlog cannot starve recurring reminders.
+	first, second := s.claimWorkspace, s.claimLegacy
+	if s.turns.Add(1)%2 == 0 {
+		first, second = second, first
+	}
+	c, err := first(ctx, token)
+	if err != nil || c != nil {
+		return c, err
+	}
+	return second(ctx, token)
+}
 
+func (s *Repository) claimLegacy(ctx context.Context, token string) (*applicationnotification.Claim, error) {
 	tx, e := s.pool.Begin(ctx)
 	if e != nil {
 		return nil, e
