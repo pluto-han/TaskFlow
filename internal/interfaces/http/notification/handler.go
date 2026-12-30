@@ -59,3 +59,17 @@ func eventResponseFromResultList(v []applicationnotification.Event) []EventRespo
 
 	return out
 }
+
+func (h *Handler) History(c *gin.Context) {
+	p, _ := interfaceshttpmiddleware.CurrentPrincipal(c.Request.Context())
+	if h.service == nil {
+		httpapi.WriteError(c, 503, "CHANNEL_DISABLED", "Notifications unavailable")
+		return
+	}
+	events, err := h.service.History(c.Request.Context(), string(p.UserID))
+	if err != nil {
+		httpapi.InternalError(c)
+		return
+	}
+	c.JSON(200, events)
+}

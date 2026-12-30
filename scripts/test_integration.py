@@ -23,14 +23,14 @@ SUITES = [
     ("TASKFLOW_TODAY_TEST_DATABASE_URL", 29, 17),
     ("TASKFLOW_RECURRENCE_TEST_DATABASE_URL", 31, 17),
     ("TASKFLOW_SCHEDULER_TEST_DATABASE_URL", 32, 17),
-    ("TASKFLOW_DISCORD_TEST_DATABASE_URL", 33, 17),
-    ("TASKFLOW_NOTIFICATION_TEST_DATABASE_URL", 34, 17),
-    ("TASKFLOW_FLOW_TEST_DATABASE_URL", 35, 17),
-    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 27),
+    ("TASKFLOW_DISCORD_TEST_DATABASE_URL", 33, 28),
+    ("TASKFLOW_NOTIFICATION_TEST_DATABASE_URL", 34, 28),
+    ("TASKFLOW_FLOW_TEST_DATABASE_URL", 35, 28),
+    ("TASKFLOW_BROWSER_TEST_DATABASE_URL", 37, 28),
     ("TASKFLOW_CACHE_INVALIDATION_TEST_DATABASE_URL", 40, 17),
     ("TASKFLOW_BROWSER_SESSION_TEST_DATABASE_URL", 45, 17),
     ("TASKFLOW_ACCOUNT_TEST_DATABASE_URL", 47, 17),
-    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 27),
+    ("TASKFLOW_WORKSPACE_TEST_DATABASE_URL", 48, 28),
     ("TASKFLOW_CHANNEL_TEST_DATABASE_URL", 49, 28),
 ]
 
@@ -99,7 +99,7 @@ def round_tests(number, output, browser=False):
                                   "(column_name='prefs_version' OR (column_name='prefs' AND data_type='jsonb' AND is_nullable='NO'));")
                     if present != ("2" if target == 25 else "0"):
                         raise RuntimeError(f"unexpected preference columns at migration {target}")
-                for target in (26, 25, 26, 27, 26, 27):
+                for target in (26, 25, 26, 27, 26, 27, 28, 27, 28):
                     run(["migrate", "-path", "migrations", "-database", url, "goto", str(target)], capture=True, env=env)
             if lesson in (29, 35):
                 # Upgrade a nonempty v9 database, not just a clean current-schema installation.

@@ -24,28 +24,29 @@ type folder struct {
 }
 
 type task struct {
-	ID                   string `json:"id"`
-	FolderID             string `json:"folder_id"`
-	Title                string `json:"title"`
-	Description          string `json:"description"`
-	SortKey              string `json:"sort_key"`
-	Status               string `json:"status"`
-	StartDate            string `json:"start_date"`
-	DueFrom              string `json:"due_from"`
-	Due                  string `json:"due"`
-	Paused               bool   `json:"paused"`
-	Archived             bool   `json:"archived"`
-	Number               int64  `json:"number"`
-	CreatedAt            int64  `json:"created_at"`
-	CompletedAt          int64  `json:"completed_at"`
-	Version              int64  `json:"version"`
-	Priority             string `json:"priority"`
-	EstimateMin          *int   `json:"estimate_min,omitempty"`
-	ScheduledDate        string `json:"scheduled_date,omitempty"`
-	ScheduledStartMin    *int   `json:"scheduled_start_min,omitempty"`
-	ScheduledDurationMin *int   `json:"scheduled_duration_min,omitempty"`
-	BlockNote            string `json:"block_note"`
-	BlockedAt            int64  `json:"blocked_at"`
+	ID                   string      `json:"id"`
+	FolderID             string      `json:"folder_id"`
+	Title                string      `json:"title"`
+	Description          string      `json:"description"`
+	SortKey              string      `json:"sort_key"`
+	Status               string      `json:"status"`
+	StartDate            string      `json:"start_date"`
+	DueFrom              string      `json:"due_from"`
+	Due                  string      `json:"due"`
+	Paused               bool        `json:"paused"`
+	Archived             bool        `json:"archived"`
+	Number               int64       `json:"number"`
+	CreatedAt            int64       `json:"created_at"`
+	CompletedAt          int64       `json:"completed_at"`
+	Version              int64       `json:"version"`
+	Priority             string      `json:"priority"`
+	EstimateMin          *int        `json:"estimate_min,omitempty"`
+	ScheduledDate        string      `json:"scheduled_date,omitempty"`
+	ScheduledStartMin    *int        `json:"scheduled_start_min,omitempty"`
+	ScheduledDurationMin *int        `json:"scheduled_duration_min,omitempty"`
+	BlockNote            string      `json:"block_note"`
+	BlockedAt            int64       `json:"blocked_at"`
+	Reminder             *g.Reminder `json:"reminder,omitempty"`
 }
 
 // A missing priority defaults to empty, but an explicit null is not a string.

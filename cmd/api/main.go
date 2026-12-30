@@ -292,7 +292,7 @@ func main() {
 	}
 
 	notificationDone := make(chan struct{})
-	if senderEnabled {
+	if len(senders) > 0 {
 		workerConfig, err := infradatabase.WorkerPoolConfig(cfg.DatabaseURL)
 		if err != nil {
 			log.Print("Could not configure notification pool")
@@ -312,18 +312,8 @@ func main() {
 			return
 		}
 
-		sender, err := infradiscord.NewMessageSender(cfg.DiscordBotToken, nil)
-		if err != nil {
-			log.Print("Invalid Discord bot token")
-			workerPool.Close()
-			stop()
-			<-workerDone
-
-			return
-		}
-
 		defer workerPool.Close()
-		worker := applicationnotification.New(infranotification.New(workerPool, sender.CredentialFingerprint()), sender).WithObserver(metrics)
+		worker := applicationnotification.NewService(infranotification.NewMulti(workerPool, senders), senders).WithObserver(metrics)
 		go func() {
 			defer close(notificationDone)
 			interfacesschedulernotification.New(worker, slog.Default(), metrics).Run(shutdownCtx)

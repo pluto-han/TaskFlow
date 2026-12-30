@@ -116,6 +116,9 @@ func (s *Repository) UpdateChannel(ctx context.Context, owner account.UserID, ch
 		err = clearPermanent(ctx, tx, channel, target)
 	} else {
 		err = cancelWorkspace(ctx, tx, owner, channel)
+		if err == nil && channel == "discord" {
+			_, err = tx.Exec(ctx, `UPDATE notification_outbox SET status='canceled',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE owner_id=$1 AND status IN ('pending','retrying','leased')`, owner)
+		}
 	}
 	if err != nil {
 		return err

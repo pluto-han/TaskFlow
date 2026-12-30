@@ -142,6 +142,7 @@ func (s *Service) List(ctx context.Context, owner string) ([]Event, error) {
 }
 
 type Repository interface {
+	History(context.Context, string) ([]HistoryEvent, error)
 	List(context.Context, string) ([]Event, error)
 	Claim(context.Context) (*Claim, error)
 	Preflight(context.Context, *Claim) (bool, error)
@@ -154,4 +155,8 @@ type Delivery struct {
 	Delay         time.Duration
 	CooldownScope string
 	CooldownUntil time.Time
+}
+
+func (s *Service) History(ctx context.Context, owner string) ([]HistoryEvent, error) {
+	return s.repo.History(ctx, owner)
 }

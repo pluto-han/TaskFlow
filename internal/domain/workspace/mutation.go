@@ -60,6 +60,9 @@ func validate(b g.Board) error {
 		}
 	}
 	for _, t := range b.Tasks {
+		if r := t.Reminder; r != nil && (t.Due == "" || (r.LeadMinutes != nil && (*r.LeadMinutes < 0 || *r.LeadMinutes > 40320))) {
+			return ErrInvalid
+		}
 		if strings.TrimSpace(t.Title) == "" || g.ValidateSortKey(t.SortKey) != nil || !slices.Contains([]string{"open", "done", "dropped"}, t.Status) || !validDate(t.StartDate, false) || !validDate(t.DueFrom, true) || !validDate(t.Due, true) {
 			return ErrInvalid
 		}

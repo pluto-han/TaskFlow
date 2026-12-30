@@ -45,7 +45,7 @@ func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
 		b.Folders[f.ID] = f
 	}
 	rows, err = tx.Query(ctx, `SELECT id::text,coalesce(folder_id::text,''),title,description,sort_key,status,start_date,due_from,due,paused,archived,number,created_at,completed_at,version,priority,
- estimate_min,scheduled_date,scheduled_start_min,scheduled_duration_min,block_note,blocked_at FROM workspace_tasks WHERE owner_id=$1`, user)
+ estimate_min,scheduled_date,scheduled_start_min,scheduled_duration_min,block_note,blocked_at,reminder FROM workspace_tasks WHERE owner_id=$1`, user)
 	if err != nil {
 		return b, err
 	}
@@ -268,17 +268,17 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 	}
 	for _, t := range a.Tasks {
 		batch.Queue(`INSERT INTO workspace_tasks AS t(owner_id,id,folder_id,title,description,sort_key,status,start_date,due_from,due,paused,archived,number,created_at,completed_at,version,priority,
- estimate_min,scheduled_date,scheduled_start_min,scheduled_duration_min,block_note,blocked_at)
- VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+ estimate_min,scheduled_date,scheduled_start_min,scheduled_duration_min,block_note,blocked_at,reminder)
+ VALUES($1,$2,nullif($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
  ON CONFLICT(id) DO UPDATE SET folder_id=excluded.folder_id,title=excluded.title,description=excluded.description,
  sort_key=excluded.sort_key,status=excluded.status,start_date=excluded.start_date,due_from=excluded.due_from,due=excluded.due,
  paused=excluded.paused,archived=excluded.archived,number=excluded.number,created_at=excluded.created_at,completed_at=excluded.completed_at,version=excluded.version,priority=excluded.priority,
  estimate_min=excluded.estimate_min,scheduled_date=excluded.scheduled_date,
  scheduled_start_min=excluded.scheduled_start_min,scheduled_duration_min=excluded.scheduled_duration_min,
- block_note=excluded.block_note,blocked_at=excluded.blocked_at
+ block_note=excluded.block_note,blocked_at=excluded.blocked_at,reminder=excluded.reminder
  WHERE t.owner_id=excluded.owner_id`,
 			user, t.ID, t.FolderID, t.Title, t.Description, t.SortKey, t.Status, t.StartDate, t.DueFrom, t.Due, t.Paused, t.Archived, t.Number, t.CreatedAt, t.CompletedAt, t.Version, t.Priority,
-			t.EstimateMin, t.ScheduledDate, t.ScheduledStartMin, t.ScheduledDurationMin, t.BlockNote, t.BlockedAt)
+			t.EstimateMin, t.ScheduledDate, t.ScheduledStartMin, t.ScheduledDurationMin, t.BlockNote, t.BlockedAt, t.Reminder)
 	}
 	upserts := batch.Len()
 	for _, e := range p.Edges {
@@ -323,5 +323,8 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 			return w.ErrConflict
 		}
 	}
-	return results.Close()
+	if err := results.Close(); err != nil {
+		return err
+	}
+	return syncReminders(ctx, tx, user, p, a)
 }

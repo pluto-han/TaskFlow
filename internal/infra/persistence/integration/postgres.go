@@ -159,6 +159,9 @@ func (s *Repository) Bind(
 	if e != nil {
 		return false, e
 	}
+	if _, e = tx.Exec(ctx, "UPDATE discord_bindings SET enabled=true WHERE owner_id=$1", row.OwnerID); e != nil {
+		return false, e
+	}
 	// Successful channel reauthorization releases a permanent channel failure, but never a timed 429.
 	if _, e = tx.Exec(ctx, `UPDATE notification_cooldowns SET until_at=now() WHERE scope IN ('channel:'||$1,'discord:channel:'||$1) AND until_at >= timestamptz '9998-01-01'`, target.ChannelID); e != nil {
 		return false, e
@@ -217,6 +220,9 @@ func rollback(tx pgx.Tx) {
 }
 
 func cancelPending(ctx context.Context, tx pgx.Tx, owner pgtype.UUID) error {
+	if err := cancelWorkspace(ctx, tx, owner, "discord"); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE notification_outbox SET status='canceled',lease_token=NULL,lease_until=NULL,updated_at=now()
  WHERE owner_id=$1 AND status IN ('pending','retrying','leased')`, owner)
 

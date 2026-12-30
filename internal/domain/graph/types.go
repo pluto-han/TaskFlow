@@ -6,6 +6,10 @@ type Folder struct {
 	Version                                                         int64
 }
 
+type Reminder struct {
+	LeadMinutes *int `json:"lead_minutes,omitempty"`
+}
+
 type Task struct {
 	ID, FolderID, Title, Description, SortKey string
 	Status, StartDate, DueFrom, Due           string
@@ -18,6 +22,7 @@ type Task struct {
 	ScheduledDurationMin                      *int
 	BlockNote                                 string
 	BlockedAt                                 int64
+	Reminder                                  *Reminder `json:",omitempty"`
 }
 
 func (t Task) Closed() bool { return t.Status == "done" || t.Status == "dropped" }

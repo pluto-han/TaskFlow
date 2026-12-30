@@ -16,6 +16,8 @@ import (
 type Repository struct {
 	pool       *pgxpool.Pool
 	credential string
+	multi      bool
+	telegram   string
 }
 
 func New(pool *pgxpool.Pool, credential string) *Repository {
@@ -60,6 +62,12 @@ func randomUUID() (string, error) {
 
 func (s *Repository) Claim(ctx context.Context) (*applicationnotification.Claim, error) {
 	token, e := randomUUID()
+	if e == nil && s.multi {
+		c, err := s.claimWorkspace(ctx, token)
+		if err != nil || c != nil || s.credential == "" {
+			return c, err
+		}
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -78,7 +86,7 @@ func (s *Repository) Claim(ctx context.Context) (*applicationnotification.Claim,
  LEFT JOIN discord_bindings b ON b.owner_id=o.owner_id
  WHERE (o.status IN ('pending','retrying') OR (o.status='leased' AND o.lease_until<=now()))
  AND (o.expires_at<=now() OR o.attempts>=8 OR r.id IS NULL OR r.paused OR r.deleted_at IS NOT NULL OR NOT r.reminder_enabled
-      OR b.channel_id IS NULL OR b.channel_id<>o.channel_id OR b.version<>o.binding_version)
+      OR NOT b.enabled OR b.channel_id IS NULL OR b.channel_id<>o.channel_id OR b.version<>o.binding_version)
  ORDER BY o.created_at LIMIT 100 FOR UPDATE OF o SKIP LOCKED)
  UPDATE notification_outbox o SET status=stale.next,lease_token=NULL,lease_until=NULL,updated_at=now()
  FROM stale WHERE o.id=stale.id`)
@@ -118,6 +126,9 @@ func (s *Repository) Preflight(
 	ctx context.Context,
 	c *applicationnotification.Claim,
 ) (bool, error) {
+	if c.Workspace {
+		return s.preflightWorkspace(ctx, c)
+	}
 	// Fencing checks include active lease and current rule/binding generation.
 	var mentioned string
 	e := s.pool.QueryRow(ctx, `SELECT COALESCE((
@@ -125,7 +136,7 @@ func (s *Repository) Preflight(
  JOIN discord_bindings b ON b.owner_id=o.owner_id
  WHERE o.id=$1 AND o.status='leased' AND o.lease_token=$2 AND o.lease_until>now() AND o.expires_at>now()
  AND r.deleted_at IS NULL AND NOT r.paused AND r.reminder_enabled
- AND b.version=o.binding_version AND b.channel_id=o.channel_id), '')`, c.ID, c.Token).Scan(&mentioned)
+ AND b.enabled AND b.version=o.binding_version AND b.channel_id=o.channel_id), '')`, c.ID, c.Token).Scan(&mentioned)
 	if e != nil {
 		return false, e
 	}
@@ -175,7 +186,11 @@ func (s *Repository) Finish(
 
 	defer rollback(tx)
 	// Apply cooldown only for a response belonging to the current unexpired lease.
-	tag, e := tx.Exec(ctx, `UPDATE notification_outbox SET
+	table := "notification_outbox"
+	if c.Workspace {
+		table = "workspace_notification_outbox"
+	}
+	tag, e := tx.Exec(ctx, `UPDATE `+table+` SET
  status=CASE WHEN expires_at<=now() AND $3='retrying' THEN 'expired' ELSE $3 END,
  last_error=$4,next_attempt_at=now()+$5 * interval '1 second',lease_token=NULL,lease_until=NULL,updated_at=now()
  WHERE id=$1 AND status='leased' AND lease_token=$2 AND lease_until>now()`, c.ID, c.Token, out.Status, out.Reason, out.Delay.Seconds())

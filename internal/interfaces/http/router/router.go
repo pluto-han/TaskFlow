@@ -190,6 +190,7 @@ func RegisterNotifications(
 ) {
 	h := interfaceshttpnotification.New(service)
 	router.GET("/integrations/discord/notifications", auth, h.List)
+	router.GET("/v1/notifications", auth, h.History)
 }
 
 func RegisterMails(
