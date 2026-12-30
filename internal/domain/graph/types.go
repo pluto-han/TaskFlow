@@ -16,6 +16,8 @@ type Task struct {
 	ScheduledDate                             string
 	ScheduledStartMin                         *int
 	ScheduledDurationMin                      *int
+	BlockNote                                 string
+	BlockedAt                                 int64
 }
 
 func (t Task) Closed() bool { return t.Status == "done" || t.Status == "dropped" }
