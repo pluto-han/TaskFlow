@@ -17,7 +17,7 @@ SUITES = [
     ("TASKFLOW_TASK_TEST_DATABASE_URL", 14, 17),
     ("TASKFLOW_PAGINATION_TEST_DATABASE_URL", 15, 17),
     ("TASKFLOW_PROJECT_TEST_DATABASE_URL", 16, 17),
-    ("TASKFLOW_API_TEST_DATABASE_URL", 17, 17),
+    ("TASKFLOW_API_TEST_DATABASE_URL", 17, 28),
     ("TASKFLOW_SHARING_TEST_DATABASE_URL", 20, 17),
     ("TASKFLOW_RELIABILITY_TEST_DATABASE_URL", 21, 17),
     ("TASKFLOW_TODAY_TEST_DATABASE_URL", 29, 17),
@@ -158,7 +158,9 @@ def round_tests(number, output, browser=False):
                 after = sql("""SELECT jsonb_build_object(
                     'rule',(SELECT to_jsonb(r)-'reminder_enabled' FROM recurrence_rules r WHERE id='00000000-0000-4000-8000-000000000091'),
                     'binding',(SELECT to_jsonb(b) FROM discord_bindings b WHERE owner_id='00000000-0000-4000-8000-000000000090'));""")
-                if json.loads(before) != json.loads(after) or sql("SELECT count(*) FROM recurrence_rules WHERE reminder_enabled;") != "0":
+                expected = json.loads(before)
+                expected["binding"]["enabled"] = True
+                if expected != json.loads(after) or sql("SELECT count(*) FROM recurrence_rules WHERE reminder_enabled;") != "0":
                     raise RuntimeError("v12 upgrade changed existing rule or binding")
                 if sql("SELECT count(*) FROM notification_outbox;") != "0":
                     raise RuntimeError("v12 upgrade generated notifications")

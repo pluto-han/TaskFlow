@@ -1,9 +1,10 @@
-package interfaceshttptelegram
+package telegram_test
 
 import (
 	"context"
 	"github.com/gin-gonic/gin"
 	app "github.com/pluto-han/taskflow/internal/application/integration"
+	telegram "github.com/pluto-han/taskflow/internal/interfaces/http/telegram"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ func (r *recorder) BindTelegram(_ context.Context, code string, t app.TelegramTa
 func TestWebhook(t *testing.T) {
 	b := new(recorder)
 	router := gin.New()
-	router.POST("/", Webhook("secret", b))
+	router.POST("/", telegram.Webhook("secret", b))
 	for _, secret := range []string{"", "wrong", "secret"} {
 		req := httptest.NewRequest("POST", "/", strings.NewReader(`{"update_id":1,"message":{"chat":{"type":"private","id":123},"text":"/start fixture"}}`))
 		req.Header.Set("X-Telegram-Bot-Api-Secret-Token", secret)

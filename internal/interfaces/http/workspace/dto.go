@@ -46,7 +46,7 @@ type task struct {
 	ScheduledDurationMin *int        `json:"scheduled_duration_min,omitempty"`
 	BlockNote            string      `json:"block_note"`
 	BlockedAt            int64       `json:"blocked_at"`
-	Reminder             *g.Reminder `json:"reminder,omitempty"`
+	Reminder             *g.Reminder `json:"-"`
 }
 
 // A missing priority defaults to empty, but an explicit null is not a string.
@@ -68,7 +68,15 @@ func (d *scheduledDateInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type reminder struct {
+	LeadMinutes *int `json:"lead_minutes,omitempty"`
+}
+type taskOutput struct {
+	task
+	Reminder *reminder `json:"reminder,omitempty"`
+}
 type taskInput struct {
+	Reminder *reminder `json:"reminder,omitempty"`
 	task
 	Priority      priorityInput      `json:"priority"`
 	ScheduledDate scheduledDateInput `json:"scheduled_date"`
@@ -135,6 +143,7 @@ func (r request) operations() []w.Operation {
 	ops := make([]w.Operation, len(r.Ops))
 	for i, o := range r.Ops {
 		t := g.Task(o.Task.task)
+		t.Reminder = (*g.Reminder)(o.Task.Reminder)
 		t.Priority = string(o.Task.Priority)
 		t.ScheduledDate = string(o.Task.ScheduledDate)
 		ops[i] = w.Operation{Type: o.Type, Prefs: o.Prefs.value, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
@@ -144,13 +153,13 @@ func (r request) operations() []w.Operation {
 
 func boardDTO(b g.Board) gin.H {
 	folders := map[string]folder{}
-	tasks := map[string]task{}
+	tasks := map[string]taskOutput{}
 	edges := make([]edge, len(b.Edges))
 	for k, v := range b.Folders {
 		folders[k] = folder(v)
 	}
 	for k, v := range b.Tasks {
-		tasks[k] = task(v)
+		tasks[k] = taskOutput{task(v), (*reminder)(v.Reminder)}
 	}
 	for i, v := range b.Edges {
 		edges[i] = edge(v)

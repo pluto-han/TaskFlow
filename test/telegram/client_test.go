@@ -1,9 +1,10 @@
-package infratelegram
+package telegram_test
 
 import (
 	"context"
 	"errors"
 	notification "github.com/pluto-han/taskflow/internal/application/notification"
+	telegram "github.com/pluto-han/taskflow/internal/infra/telegram"
 	"io"
 	"net/http"
 	"strings"
@@ -18,7 +19,13 @@ func TestClient(t *testing.T) {
 	p := notification.DeliveryPayload{Target: "123", Title: "<plain>"}
 	status := 429
 	data := `{"parameters":{"retry_after":37}}`
-	c, e := New("123:fixture", transport(func(r *http.Request) (*http.Response, error) {
+	c, e := telegram.New("123:fixture", transport(func(r *http.Request) (*http.Response, error) {
+		if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) > 5*time.Second {
+			t.Fatal("missing timeout")
+		}
+		if status == 302 {
+			return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{"https://example.com/"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
+		}
 		if status == 0 {
 			return nil, errors.New("fixture")
 		}
@@ -27,7 +34,7 @@ func TestClient(t *testing.T) {
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(data)), Header: http.Header{}}, nil
 	}))
-	if e != nil || c.client.Timeout != 5*time.Second || c.client.CheckRedirect(nil, nil) != http.ErrUseLastResponse {
+	if e != nil {
 		t.Fatal(e)
 	}
 	r, e := c.Send(context.Background(), p)
@@ -40,6 +47,10 @@ func TestClient(t *testing.T) {
 		if d.Reason != reason {
 			t.Fatal(d)
 		}
+	}
+	status = 302
+	if r, e = c.Send(context.Background(), p); e != nil || r.Status != 302 {
+		t.Fatal("redirect followed")
 	}
 	status = 200
 	data = strings.Repeat("x", 65537)

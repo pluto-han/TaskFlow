@@ -89,13 +89,14 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	type hashTask struct {
 		g.Task
-		Priority             string `json:",omitempty"`
-		EstimateMin          *int   `json:",omitempty"`
-		ScheduledDate        string `json:",omitempty"`
-		ScheduledStartMin    *int   `json:",omitempty"`
-		ScheduledDurationMin *int   `json:",omitempty"`
-		BlockNote            string `json:",omitempty"`
-		BlockedAt            int64  `json:",omitempty"`
+		Priority             string      `json:",omitempty"`
+		EstimateMin          *int        `json:",omitempty"`
+		ScheduledDate        string      `json:",omitempty"`
+		ScheduledStartMin    *int        `json:",omitempty"`
+		ScheduledDurationMin *int        `json:",omitempty"`
+		BlockNote            string      `json:",omitempty"`
+		BlockedAt            int64       `json:",omitempty"`
+		Reminder             *g.Reminder `json:",omitempty"`
 	}
 	type hashOperation struct {
 		Type              string
@@ -123,6 +124,7 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 				ScheduledDate: op.Task.ScheduledDate, ScheduledStartMin: op.Task.ScheduledStartMin,
 				ScheduledDurationMin: op.Task.ScheduledDurationMin,
 				BlockNote:            op.Task.BlockNote, BlockedAt: op.Task.BlockedAt,
+				Reminder: op.Task.Reminder,
 			},
 			Edge: op.Edge, Timezone: op.Timezone, SortKey: op.SortKey,
 			ExpectedVersion: op.ExpectedVersion, Prefs: op.Prefs,
