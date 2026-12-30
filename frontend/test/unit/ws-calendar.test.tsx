@@ -218,3 +218,40 @@ it("prefers completed_at over due date for completion heat tint", async () => {
   expect(dec26.querySelector(".heat-1")).toBeTruthy();
   expect(dec28.querySelector(".heat-1")).toBeNull();
 });
+
+it("switches Week view to 2x4 Board layout and supports inline card quick-add", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-29T10:00:00Z"));
+  const { createIndexedDBDriver, createMemoryRecordStore } = await import(
+    "../../src/workspace/storage/indexeddb"
+  );
+  const driver = createIndexedDBDriver({
+    store: createMemoryRecordStore(),
+    requestPersistence: async () => true,
+  });
+
+  render(
+    <WorkspaceProvider driver={driver}>
+      <CalendarView onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Board" }));
+  const boardRegion = await screen.findByRole("region", { name: "Week board" });
+  expect(boardRegion.querySelectorAll(".cal-board-card")).toHaveLength(8);
+  expect(screen.getByRole("region", { name: "No Date" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: /Add task to No Date/i }));
+  const input = screen.getByLabelText("New task for No Date");
+  fireEvent.change(input, { target: { value: "Review architecture notes" } });
+  fireEvent.submit(input.closest("form")!);
+
+  await waitFor(async () => {
+    const snap = await driver.loadSnapshot();
+    expect(
+      Object.values(snap.board.tasks).some(
+        (t) => t.title === "Review architecture notes",
+      ),
+    ).toBe(true);
+  });
+});
