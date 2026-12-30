@@ -67,10 +67,14 @@ func (c Config) Security() (SecurityOptions, error) {
 			return options, errors.New("wildcard CORS origin is forbidden")
 		}
 		u, err := url.Parse(trimmed)
-		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "http" && u.Scheme != "https") {
+		validScheme := u != nil && (u.Scheme == "http" || u.Scheme == "https" || (u.Scheme == "capacitor" && u.Host == "localhost"))
+		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || !validScheme {
 			return options, errors.New("TASKFLOW_CORS_ALLOWED_ORIGINS must contain exact origins without paths")
 		}
 		options.CORSAllowedOrigins = append(options.CORSAllowedOrigins, trimmed)
+	}
+	if c.Environment == "development" && len(options.CORSAllowedOrigins) == 0 {
+		options.CORSAllowedOrigins = []string{"http://127.0.0.1:5173", "http://localhost:5173"}
 	}
 	for _, raw := range strings.Split(c.TrustedProxies, ",") {
 		if strings.TrimSpace(raw) == "" {

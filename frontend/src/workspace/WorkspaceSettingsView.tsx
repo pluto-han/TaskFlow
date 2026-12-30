@@ -157,7 +157,7 @@ const NAV_GROUPS: Array<{ label: string; tabs: TabDef[] }> = [
       {
         id: "notifications",
         label: "Notifications",
-        description: "Connect Discord reminders and view delivery logs",
+        description: "Discord, Telegram, and reminder rules",
         icon: Bell,
       },
     ],
@@ -975,13 +975,21 @@ export function WorkspaceSettingsView({
                 <div className="row no-hover">
                   <div className="ws-settings-stack">
                     <p className="row-name" style={{ margin: 0 }}>
-                      Notifications &amp; Discord require a TaskFlow server
+                      Notifications require a TaskFlow server
                     </p>
-                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
-                      You are currently running in Local-Only mode. Connect a
-                      self-hosted or cloud TaskFlow server to configure Discord
-                      reminders.
+                    <p className="folder-sub" style={{ margin: "6px 0 12px" }}>
+                      You are in Local-Only mode. Sign in to a TaskFlow server
+                      to configure Discord and Telegram reminders.
                     </p>
+                    <div className="ws-row-actions">
+                      <button
+                        type="button"
+                        className="filled-btn"
+                        onClick={() => selectTab("data")}
+                      >
+                        Connect server
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
