@@ -7,7 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, ApiError, errorMessage } from "../api/client";
+import {
+  api,
+  ApiError,
+  clearRemoteServerConfig,
+  errorMessage,
+  getRemoteServerConfig,
+  request,
+} from "../api/client";
 import type {
   BrowserAuth,
   BrowserSession,
@@ -121,6 +128,28 @@ export function AuthProvider({
         setStartup("loading");
       }
       try {
+        const remote = getRemoteServerConfig();
+        if (remote) {
+          if (!remote.bearerToken) {
+            clear("");
+            return true;
+          }
+          const user = await request<User>(
+            "/auth/me",
+            "GET",
+            undefined,
+            undefined,
+            controller.signal,
+          );
+          controller.signal.throwIfAborted();
+          save({
+            user,
+            expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+            credentials: { csrfToken: "" },
+          });
+          setStartup("ready");
+          return true;
+        }
         const result = await api.session(controller.signal);
         controller.signal.throwIfAborted();
         save(restored(result));
@@ -190,7 +219,19 @@ export function AuthProvider({
     if (!active) return;
     const controller = begin();
     try {
-      await api.logout(active.credentials, controller.signal);
+      const remote = getRemoteServerConfig();
+      if (remote) {
+        await request<void>(
+          "/auth/logout",
+          "POST",
+          undefined,
+          undefined,
+          controller.signal,
+        ).catch(() => undefined);
+        clearRemoteServerConfig();
+      } else {
+        await api.logout(active.credentials, controller.signal);
+      }
       controller.signal.throwIfAborted();
       clear("You have signed out safely.");
       notify();

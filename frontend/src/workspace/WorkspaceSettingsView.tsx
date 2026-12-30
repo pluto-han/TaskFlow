@@ -19,6 +19,7 @@ import {
   ExternalSyncPanel,
   type ExternalSyncController,
 } from "./ExternalSyncPanel";
+import { StorageModePanel } from "./StorageModePanel";
 import { resolveWorkspacePrefs, type WorkspacePrefs } from "./dag";
 import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
 import { AccountSettingsTab } from "./settings/AccountSettingsTab";
@@ -891,6 +892,7 @@ export function WorkspaceSettingsView({
           {activeTab === "data" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {isLocal && <ExternalSyncPanel controller={externalSync} />}
+              <StorageModePanel />
               <div className="group settings">
                 <button type="button" className="row" onClick={download}>
                 <div className="row-inner">
