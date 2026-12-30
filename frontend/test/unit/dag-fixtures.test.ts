@@ -3,9 +3,12 @@ import fixture from "../../../fixtures/dag_board.json";
 import keys from "../../../fixtures/sort_key.json";
 import {
   acyclic,
+  addDaysIso,
   deriveView,
+  extractFolderTemplate,
   findPath,
   folderOpenTasks,
+  instantiateTemplateOps,
   sortKeyAfter,
   sortKeyBefore,
   sortKeyBetween,
@@ -277,4 +280,137 @@ it("ranks Inbox tasks (empty folder_id) ahead of folders and unlocks cross-proje
   const after = deriveView(board, new Date("2026-12-29T00:00Z"));
   expect(after.summary.B.status).toBe("ready");
   expect(after.next_tasks).toEqual(fixture.inbox.afterDone);
+});
+
+it("unlocks single-prerequisite downstream immediately when skipped (dropped), but keeps multi-prerequisite downstream waiting", () => {
+  const board: WorkspaceBoard = {
+    timezone: "UTC",
+    next_order: {},
+    folders: { f1: folder("f1") },
+    tasks: {
+      p1: task("p1", { folder_id: "f1" }),
+      p2: task("p2", { folder_id: "f1" }),
+      sole: task("sole", { folder_id: "f1" }),
+      multi: task("multi", { folder_id: "f1" }),
+    },
+    edges: [edge("p1", "sole"), edge("p1", "multi"), edge("p2", "multi")],
+  };
+
+  const before = deriveView(board, new Date("2026-12-29T00:00Z"));
+  expect(before.summary.sole.status).toBe("waiting");
+  expect(before.summary.sole.waiting_on).toBe(1);
+  expect(before.summary.multi.waiting_on).toBe(2);
+
+  // Skip p1 -> sole unlocks immediately; multi still waits on p2.
+  board.tasks.p1.status = "dropped";
+  const afterSkip = deriveView(board, new Date("2026-12-29T00:00Z"));
+  expect(afterSkip.summary.p1.status).toBe("dropped");
+  expect(afterSkip.summary.sole.status).toBe("ready");
+  expect(afterSkip.summary.sole.waiting_on).toBe(0);
+  expect(afterSkip.summary.multi.status).toBe("waiting");
+  expect(afterSkip.summary.multi.waiting_on).toBe(1);
+
+  // Block p2 with metadata -> status is paused and multi stays waiting.
+  board.tasks.p2.paused = true;
+  board.tasks.p2.block_note = "Waiting on mentor review";
+  board.tasks.p2.blocked_at = 1766995200000;
+  const afterBlock = deriveView(board, new Date("2026-12-29T00:00Z"));
+  expect(afterBlock.summary.p2.status).toBe("paused");
+  expect(afterBlock.summary.multi.status).toBe("waiting");
+  expect(afterBlock.summary.multi.waiting_on).toBe(1);
+});
+
+it("extracts folder DAG template with end/start/none anchor modes and includeDetails toggle", () => {
+  const board: WorkspaceBoard = {
+    timezone: "UTC",
+    next_order: {},
+    folders: {
+      rel: folder("rel", { name: "TaskFlow v1.0", icon: "rocket", color: "#1B7A52" }),
+      other: folder("other", { name: "Other" }),
+    },
+    tasks: {
+      a: task("a", {
+        folder_id: "rel",
+        title: "Verify migration",
+        description: "Check rollback script",
+        estimate_min: 45,
+        priority: "high",
+        due: "2026-01-10",
+      }),
+      b: task("b", {
+        folder_id: "rel",
+        title: "Cut RC",
+        description: "Tag v1.0.0-rc1",
+        estimate_min: 60,
+        due: "2026-01-12",
+      }),
+      c: task("c", {
+        folder_id: "rel",
+        title: "Publish notes",
+        due: "2026-01-13",
+      }),
+      arch: task("arch", {
+        folder_id: "rel",
+        title: "Old archived task",
+        archived: true,
+        due: "2026-01-01",
+      }),
+      ext: task("ext", { folder_id: "other", title: "External", due: "2026-01-09" }),
+    },
+    edges: [edge("a", "b"), edge("b", "c"), edge("ext", "a")],
+  };
+
+  const endTpl = extractFolderTemplate(board, "rel", {
+    id: "tpl-1",
+    name: "Software Release (vX.Y)",
+    anchorMode: "end",
+    includeDetails: true,
+    now: 1000,
+  });
+  expect(endTpl.tasks).toHaveLength(3);
+  expect(endTpl.tasks.map((t) => t.offset_days)).toEqual([-3, -1, 0]);
+  expect(endTpl.tasks[0].description).toBe("Check rollback script");
+  expect(endTpl.tasks[0].estimate_min).toBe(45);
+  expect(endTpl.edges).toEqual([
+    { before_key: "t1", after_key: "t2" },
+    { before_key: "t2", after_key: "t3" },
+  ]);
+
+  const startSkeleton = extractFolderTemplate(board, "rel", {
+    id: "tpl-2",
+    name: "Release Skeleton",
+    anchorMode: "start",
+    includeDetails: false,
+    now: 2000,
+  });
+  expect(startSkeleton.tasks.map((t) => t.offset_days)).toEqual([0, 2, 3]);
+  expect(startSkeleton.tasks[0].description).toBeUndefined();
+  expect(startSkeleton.tasks[0].estimate_min).toBeUndefined();
+
+  const noDates = extractFolderTemplate(board, "rel", {
+    id: "tpl-3",
+    name: "No Dates",
+    anchorMode: "none",
+    includeDetails: false,
+  });
+  expect(noDates.tasks.map((t) => t.offset_days)).toEqual([null, null, null]);
+
+  let seq = 0;
+  const inst = instantiateTemplateOps(endTpl, {
+    folderName: "Release v1.2",
+    targetDate: "2026-02-15",
+    existingFolders: board.folders,
+    createId: () => `id-${++seq}`,
+  });
+  expect(inst.folderId).toBe("id-1");
+  expect(inst.ops).toHaveLength(1 + 3 + 2);
+  const createdTasks = inst.ops
+    .filter((o) => o.type === "create_task")
+    .map((o) => (o.type === "create_task" ? o.task : null)!);
+  expect(createdTasks.map((t) => t.due)).toEqual([
+    addDaysIso("2026-02-15", -3),
+    addDaysIso("2026-02-15", -1),
+    "2026-02-15",
+  ]);
+  expect(createdTasks.every((t) => t.status === "open" && t.folder_id === "id-1")).toBe(true);
 });
