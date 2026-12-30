@@ -24,6 +24,8 @@ export interface DateRepeatDialogProps {
   initialRule?: RepeatRule;
   todayIso: string;
   weekStart?: WeekStart;
+  activeChannels?: ("discord" | "telegram")[];
+  onConfigureChannels?: () => void;
   onSave: (result: { date: string; rule: RepeatRule }) => void;
   onClose: () => void;
 }
@@ -52,6 +54,8 @@ export function DateRepeatDialog({
   initialRule,
   todayIso,
   weekStart = "monday",
+  activeChannels,
+  onConfigureChannels,
   onSave,
   onClose,
 }: DateRepeatDialogProps) {
@@ -522,6 +526,42 @@ export function DateRepeatDialog({
                 ))}
               </div>
             </div>
+          </div>
+        )}
+        {activeChannels !== undefined && (
+          <div
+            className="drd-channels-bar"
+            role="region"
+            aria-label="Reminder channels"
+          >
+            <span className="drd-channels-list">
+              <span>Delivering via</span>
+              {activeChannels.length > 0 ? (
+                activeChannels.map((ch) => (
+                  <span key={ch} className={`pill ch-${ch}`}>
+                    {ch === "telegram" ? "Telegram" : "Discord"}
+                  </span>
+                ))
+              ) : (
+                <span>No channel connected</span>
+              )}
+            </span>
+            {onConfigureChannels ? (
+              <button
+                type="button"
+                className="drd-channels-link"
+                onClick={onConfigureChannels}
+              >
+                Configure →
+              </button>
+            ) : (
+              <a
+                href="/workspace/settings?tab=notifications"
+                className="drd-channels-link"
+              >
+                Configure →
+              </a>
+            )}
           </div>
         )}
       </div>

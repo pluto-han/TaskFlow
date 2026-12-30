@@ -12,6 +12,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { DeliveryHistoryCard } from "./DeliveryHistoryCard";
 import { DisconnectChannelDialog } from "./DisconnectChannelDialog";
 import { DiscordChannelCard } from "./DiscordChannelCard";
+import { ReminderPreferencesSection } from "./ReminderPreferencesSection";
 import { TelegramChannelCard } from "./TelegramChannelCard";
 
 export function PluginsSettingsTab() {
@@ -329,6 +330,8 @@ export function PluginsSettingsTab() {
           setDisconnecting("telegram");
         }}
       />
+
+      <ReminderPreferencesSection />
 
       <DeliveryHistoryCard
         events={history}

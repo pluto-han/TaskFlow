@@ -58,6 +58,25 @@ beforeEach(() => {
     emptyTelegram,
   );
   vi.spyOn(notificationsApi, "history").mockResolvedValue([]);
+  vi.spyOn(notificationsApi, "getPreferences").mockResolvedValue({
+    prefs_version: 1,
+    notifications: {
+      default_lead_minutes: 15,
+      priority_filter: "all",
+      skip_blocked: true,
+      quiet_hours: {
+        enabled: false,
+        start: "23:00",
+        end: "08:00",
+        policy: "defer",
+      },
+      morning_digest: {
+        enabled: false,
+        time: "08:30",
+        channels: ["discord"],
+      },
+    },
+  });
 });
 
 it("issues a Discord code, refreshes binding, and disconnects with impact dialog", async () => {
