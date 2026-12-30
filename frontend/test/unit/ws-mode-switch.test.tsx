@@ -104,7 +104,7 @@ describe("StorageModePanel", () => {
     const onModeChanged = vi.fn();
     render(<StorageModePanel onModeChanged={onModeChanged} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Enable Cloud Sync" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in to sync" }));
     fireEvent.change(screen.getByLabelText("Server URL"), {
       target: { value: "https://tasks.example.com" },
     });
@@ -133,12 +133,8 @@ describe("StorageModePanel", () => {
     const onModeChanged = vi.fn();
     render(<StorageModePanel onModeChanged={onModeChanged} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Switch to Local-Only mode" }),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Confirm switch to Local-Only" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm sign out" }));
 
     await waitFor(() => expect(onModeChanged).toHaveBeenCalledWith("local"));
     expect(logoutMock).toHaveBeenCalledTimes(1);

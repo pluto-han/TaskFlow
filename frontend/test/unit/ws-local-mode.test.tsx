@@ -28,6 +28,11 @@ describe("Web local-only mode", () => {
       </MemoryRouter>,
     );
 
+    // First-visit welcome dialog informs user about local browser storage
+    expect(await screen.findByText("Using local browser storage")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByText("Using local browser storage")).toBeNull();
+
     // Directly enters workspace (header + button opens QuickAddModal without signing in)
     const addBtn = await screen.findByRole("button", { name: "New task" });
     expect(addBtn).toBeVisible();

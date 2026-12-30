@@ -3,9 +3,9 @@ import type { StorageMode } from "./driver";
 export const STORAGE_MODE_KEY = "taskflow:storage-mode";
 
 export function getDefaultStorageMode(): StorageMode {
-  return import.meta.env.VITE_DEFAULT_STORAGE_MODE === "local"
-    ? "local"
-    : "remote";
+  if (import.meta.env.VITE_DEFAULT_STORAGE_MODE === "local") return "local";
+  if (import.meta.env.VITE_DEFAULT_STORAGE_MODE === "remote") return "remote";
+  return import.meta.env.MODE === "test" ? "remote" : "local";
 }
 
 export function getStorageMode(): StorageMode {

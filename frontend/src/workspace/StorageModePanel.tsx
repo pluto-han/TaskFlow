@@ -102,18 +102,16 @@ export function StorageModePanel({
     <div className="ws-sync-card">
       <div className="ws-sync-card-head">
         <div>
-          <h3 className="ws-sync-card-title">Storage &amp; Sync Mode</h3>
+          <h3 className="ws-sync-card-title">Multi-device sync</h3>
           <p className="ws-sync-card-sub">
             {isLocal
-              ? "Currently using Web Local-Only storage in this browser."
+              ? "Need to sync your tasks across multiple devices in real time? Sign in to a TaskFlow server."
               : remoteConfig
-                ? `Connected to ${remoteConfig.origin}`
-                : "Connected to this TaskFlow server."}
+                ? `Signed in · Syncing with ${remoteConfig.origin}`
+                : "Signed in · Syncing with this TaskFlow server."}
           </p>
         </div>
-        <span className={`ws-sync-pill ${isLocal ? "" : "synced"}`}>
-          {isLocal ? "Local-Only" : "Server Sync"}
-        </span>
+        {!isLocal && <span className="ws-sync-pill synced">Signed in</span>}
       </div>
 
       {isLocal ? (
@@ -124,7 +122,7 @@ export function StorageModePanel({
               className="ws-sync-btn primary"
               onClick={() => setConnectOpen(true)}
             >
-              Enable Cloud Sync
+              Sign in to sync
             </button>
           </div>
         ) : (
@@ -218,7 +216,7 @@ export function StorageModePanel({
             className="ws-sync-btn secondary"
             onClick={() => setSwitchLocalOpen(true)}
           >
-            Switch to Local-Only mode
+            Sign out
           </button>
         </div>
       ) : (
@@ -237,7 +235,7 @@ export function StorageModePanel({
               checked={keepLocalCopy}
               onChange={(e) => setKeepLocalCopy(e.target.checked)}
             />
-            Keep a local copy of my current workspace in this browser
+            Keep a local copy of my tasks in this browser after signing out
           </label>
           {error && (
             <p className="ws-alert error" role="alert" style={{ margin: 0 }}>
@@ -262,7 +260,7 @@ export function StorageModePanel({
               disabled={busy}
               onClick={() => void handleSwitchToLocal()}
             >
-              {busy ? "Switching…" : "Confirm switch to Local-Only"}
+              {busy ? "Signing out…" : "Confirm sign out"}
             </button>
           </div>
         </div>

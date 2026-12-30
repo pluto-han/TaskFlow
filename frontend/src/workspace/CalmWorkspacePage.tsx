@@ -19,6 +19,10 @@ import { ExternalSyncConflictDialog } from "./ExternalSyncConflictDialog";
 import { FolderListView, type FolderViewMode } from "./FolderListView";
 import { FolderSplitView } from "./FolderSplitView";
 import { InboxView } from "./InboxView";
+import {
+  hasSeenLocalWelcome,
+  LocalModeWelcomeDialog,
+} from "./LocalModeWelcomeDialog";
 import { NextView } from "./NextView";
 import { QuickAddModal } from "./QuickAddModal";
 import { SchedulePanel } from "./SchedulePanel";
@@ -68,7 +72,10 @@ function Workspace() {
   const [workspaceConflictOpen, setWorkspaceConflictOpen] = useState(false);
   const externalSync = useExternalSync();
   const gChordAt = useRef(0);
-  const { board, undoToast, undo, syncState } = useWorkspace();
+  const { board, storageMode, undoToast, undo, syncState } = useWorkspace();
+  const [localWelcomeOpen, setLocalWelcomeOpen] = useState(
+    () => storageMode === "local" && !hasSeenLocalWelcome(),
+  );
   const today = workspaceDate(board.timezone);
   const syncNotice =
     syncState === "error"
@@ -328,6 +335,17 @@ function Workspace() {
                 onResolve={async (decision) => {
                   await externalSync.resolveConflict(decision);
                   setWorkspaceConflictOpen(false);
+                }}
+              />
+            )}
+          {storageMode === "local" &&
+            localWelcomeOpen &&
+            pathname !== "/workspace/settings" && (
+              <LocalModeWelcomeDialog
+                onDismiss={() => setLocalWelcomeOpen(false)}
+                onOpenSyncSettings={() => {
+                  setLocalWelcomeOpen(false);
+                  navigate("/workspace/settings?tab=data");
                 }}
               />
             )}
