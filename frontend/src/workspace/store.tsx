@@ -15,6 +15,7 @@ import {
   resolveWorkspacePrefs,
   type WorkspaceBoard,
   type WorkspaceEdge,
+  type WorkspaceTemplate,
   type BoardView,
 } from "./dag";
 import type { StorageMode, WorkspaceStorageDriver } from "./storage/driver";
@@ -403,6 +404,13 @@ function createStore(driver: WorkspaceStorageDriver) {
       loadHistory: (limit = 100) => driver.loadHistory(limit),
       loadExamplePlan: () =>
         write(() => driver.loadExamplePlan(), "Loaded Ship v1.0"),
+      listTemplates: () => driver.listTemplates?.() ?? Promise.resolve([]),
+      saveTemplate: (template: WorkspaceTemplate) =>
+        driver.saveTemplate
+          ? driver.saveTemplate(template)
+          : Promise.resolve(template),
+      deleteTemplate: (id: string) =>
+        driver.deleteTemplate ? driver.deleteTemplate(id) : Promise.resolve(),
       refreshSnapshot: () => run(snapshot),
       dismissUndo: () => patch({ undoToast: null }),
       clearError: () => patch({ lastError: null }),
