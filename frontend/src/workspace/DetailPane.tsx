@@ -848,6 +848,20 @@ function Editor({
                       <Calendar size={15} />
                       {hasPlannedDate(task) ? "Change schedule" : "Schedule"}
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        setRepeatModalOpen(true);
+                      }}
+                    >
+                      <Repeat size={15} />
+                      {task.repeat && task.repeat.kind !== "none"
+                        ? "Change repeat"
+                        : "Repeat"}
+                    </button>
                     <div className="menu-line" />
                     {(
                       [
