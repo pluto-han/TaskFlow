@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Calendar,
   Check,
@@ -7,6 +7,7 @@ import {
   Folder,
   Hash,
   Repeat,
+  Timer,
   X,
 } from "lucide-react";
 import { nextTaskSortKey, type TaskPriority } from "./dag";
@@ -16,10 +17,25 @@ import { describeRepeatRule, formatShortDate, type RepeatRule } from "./repeat";
 import {
   folderOptions,
   parseQuickAdd,
+  plusDays,
   workspaceDate,
   type QuickAddToken,
 } from "./shortSyntax";
 import { useWorkspace } from "./store";
+
+interface SuggestionItem {
+  key: string;
+  label: string;
+  hint?: string;
+  icon: ReactNode;
+  insert: string;
+}
+
+const DUE_PRESETS = [
+  { key: "today", label: "Today", offset: 0 },
+  { key: "tomorrow", label: "Tomorrow", offset: 1 },
+  { key: "nextweek", label: "Next week", offset: 7 },
+] as const;
 
 export interface QuickAddModalProps {
   open: boolean;
@@ -74,6 +90,8 @@ export function QuickAddModal({
   const marksRef = useRef<HTMLDivElement>(null);
 
   const [input, setInput] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [suggestIdx, setSuggestIdx] = useState(0);
   const [description, setDescription] = useState("");
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [manualFolderId, setManualFolderId] = useState(defaultFolderId);
@@ -93,6 +111,8 @@ export function QuickAddModal({
   useEffect(() => {
     if (open) {
       setInput("");
+      setCaret(0);
+      setSuggestIdx(0);
       setDescription("");
       setDismissed(new Set());
       setManualFolderId(defaultFolderId);
@@ -146,6 +166,130 @@ export function QuickAddModal({
   const effectiveTitle = parsed.title.trim();
   const activeFolder = folders.find((f) => f.id === effectiveFolderId);
   const hasRepeat = Boolean(effectiveRepeat && effectiveRepeat.kind !== "none");
+
+  const prefix = input.slice(0, Math.min(caret, input.length));
+  const query = /(?<!\S)@(folder:|due:|priority:)?("[^"]*|[^"\s]*)$/i.exec(
+    prefix,
+  );
+  const suggestions: SuggestionItem[] = (() => {
+    if (!query || dismissed.has(`${query.index}:${query[0]}`)) return [];
+    const cmd = (query[1] ?? "").toLowerCase();
+    const arg = (query[2] ?? "").replace(/^"/, "").toLowerCase();
+
+    const folderItems = (prefixStr: string, limit = 6) =>
+      folders
+        .filter((f) => f.path.toLowerCase().includes(arg))
+        .slice(0, limit)
+        .map((f): SuggestionItem => {
+          const meta = board.folders[f.id];
+          const quoted = /\s/.test(f.path) ? `"${f.path}"` : f.path;
+          return {
+            key: `folder:${f.id}`,
+            label: f.path,
+            icon: (
+              <span
+                className="qam-popover-ic"
+                style={meta?.color ? { color: meta.color } : undefined}
+                aria-hidden="true"
+              >
+                <FolderIcon name={meta?.icon} size={13} />
+              </span>
+            ),
+            insert: `${prefixStr}${quoted} `,
+          };
+        });
+
+    if (cmd === "folder:") {
+      return folderItems("@folder:");
+    }
+    if (cmd === "due:") {
+      return DUE_PRESETS.filter(
+        (p) =>
+          p.key.includes(arg) ||
+          p.label.toLowerCase().includes(arg) ||
+          plusDays(today, p.offset).includes(arg),
+      ).map((p): SuggestionItem => ({
+        key: `due:${p.key}`,
+        label: p.label,
+        hint: plusDays(today, p.offset),
+        icon: <Timer size={13} aria-hidden="true" />,
+        insert: `@due:${p.key} `,
+      }));
+    }
+    if (cmd === "priority:") {
+      return PRIORITY_OPTIONS.filter((p) => p.value)
+        .filter(
+          (p) =>
+            p.value.includes(arg) || p.label.toLowerCase().includes(arg),
+        )
+        .map(
+          (p): SuggestionItem => ({
+            key: `priority:${p.value}`,
+            label: p.label,
+            icon: (
+              <Flag
+                size={13}
+                className={`qam-prio-ic ${p.value}`}
+                aria-hidden="true"
+              />
+            ),
+            insert: `@priority:${p.value} `,
+          }),
+        );
+    }
+
+    const commandItems: SuggestionItem[] = (
+      [
+        {
+          key: "cmd:folder",
+          name: "folder",
+          label: "@folder",
+          hint: "Project",
+          icon: <Folder size={13} aria-hidden="true" />,
+          insert: "@folder:",
+        },
+        {
+          key: "cmd:due",
+          name: "due",
+          label: "@due",
+          hint: "Due date",
+          icon: <Timer size={13} aria-hidden="true" />,
+          insert: "@due:",
+        },
+        {
+          key: "cmd:priority",
+          name: "priority",
+          label: "@priority",
+          hint: "Priority",
+          icon: <Flag size={13} aria-hidden="true" />,
+          insert: "@priority:",
+        },
+      ] as const
+    ).filter((c) => !arg || c.name.includes(arg));
+
+    return [...commandItems, ...folderItems("@", arg ? 6 : 5)];
+  })();
+  const activeSuggest = suggestions.length
+    ? Math.min(suggestIdx, suggestions.length - 1)
+    : 0;
+
+  function applySuggestion(item: SuggestionItem) {
+    if (!query) return;
+    const after = input.slice(Math.min(caret, input.length));
+    const trailingSpace = item.insert.endsWith(" ");
+    const nextText =
+      input.slice(0, query.index) +
+      item.insert +
+      (trailingSpace ? after.replace(/^\s+/, "") : after);
+    const nextCaret = query.index + item.insert.length;
+    setInput(nextText);
+    setCaret(nextCaret);
+    setSuggestIdx(0);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(nextCaret, nextCaret);
+    });
+  }
 
   function renderMarks() {
     if (!parsed.tokens.length) return null;
@@ -219,6 +363,8 @@ export function QuickAddModal({
       onCreated?.(id);
       if (createMore) {
         setInput("");
+        setCaret(0);
+        setSuggestIdx(0);
         setDescription("");
         setDismissed(new Set());
         setManualDue(defaultDate);
@@ -228,6 +374,8 @@ export function QuickAddModal({
         queueMicrotask(() => inputRef.current?.focus());
       } else {
         setInput("");
+        setCaret(0);
+        setSuggestIdx(0);
         setDescription("");
         setDismissed(new Set());
         setOpenMenu(null);
@@ -302,13 +450,53 @@ export function QuickAddModal({
                   aria-label="Task title"
                   placeholder="Add a task… try tomorrow 3pm-4pm !high @Frontend"
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    setCaret(e.target.selectionStart ?? e.target.value.length);
+                    setSuggestIdx(0);
+                  }}
+                  onClick={(e) => {
+                    setCaret(e.currentTarget.selectionStart ?? input.length);
+                  }}
+                  onKeyUp={(e) => {
+                    setCaret(e.currentTarget.selectionStart ?? input.length);
+                  }}
+                  onSelect={(e) => {
+                    setCaret(e.currentTarget.selectionStart ?? input.length);
+                  }}
                   onScroll={(e) => {
                     if (marksRef.current) {
                       marksRef.current.scrollLeft = e.currentTarget.scrollLeft;
                     }
                   }}
                   onKeyDown={(e) => {
+                    if (suggestions.length > 0) {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setSuggestIdx((activeSuggest + 1) % suggestions.length);
+                        return;
+                      }
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setSuggestIdx(
+                          (activeSuggest - 1 + suggestions.length) %
+                            suggestions.length,
+                        );
+                        return;
+                      }
+                      if (e.key === "Tab" || e.key === "Enter") {
+                        e.preventDefault();
+                        applySuggestion(suggestions[activeSuggest]);
+                        return;
+                      }
+                      if (e.key === "Escape" && query) {
+                        e.preventDefault();
+                        setDismissed((prev) =>
+                          new Set(prev).add(`${query.index}:${query[0]}`),
+                        );
+                        return;
+                      }
+                    }
                     if (e.key === "Escape") {
                       e.preventDefault();
                       if (openMenu) {
@@ -319,6 +507,32 @@ export function QuickAddModal({
                     }
                   }}
                 />
+                {query && suggestions.length > 0 && (
+                  <div
+                    className="qam-popover qam-suggestions"
+                    role="listbox"
+                    aria-label="Quick add suggestions"
+                  >
+                    {suggestions.map((item, idx) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === activeSuggest}
+                        className={`qam-popover-item${idx === activeSuggest ? " active" : ""}`}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setSuggestIdx(idx)}
+                        onClick={() => applySuggestion(item)}
+                      >
+                        {item.icon}
+                        <span className="qam-popover-label">{item.label}</span>
+                        {item.hint && (
+                          <span className="qam-suggest-hint">{item.hint}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               {parsed.tokens.length === 0 && (
                 <kbd className="qam-esc" aria-hidden="true">

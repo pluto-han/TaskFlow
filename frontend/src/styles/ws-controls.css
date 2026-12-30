@@ -1736,6 +1736,19 @@
   white-space: nowrap;
 }
 
+.tf-ws .qam-suggestions {
+  min-width: 248px;
+  max-width: 320px;
+}
+
+.tf-ws .qam-suggest-hint {
+  margin-left: auto;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 .tf-ws .qam-prio-ic.high {
   color: var(--status-danger);
 }

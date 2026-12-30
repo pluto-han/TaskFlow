@@ -139,4 +139,28 @@ describe("QuickAddModal", () => {
       },
     });
   });
+
+  it("shows @ autocomplete suggestions for commands and folders and inserts selection", async () => {
+    setupModal();
+    const input = await screen.findByLabelText("Task title");
+
+    fireEvent.change(input, {
+      target: { value: "Fix cache @", selectionStart: 11 },
+    });
+
+    const listbox = screen.getByRole("listbox", {
+      name: "Quick add suggestions",
+    });
+    expect(listbox).toBeVisible();
+    expect(screen.getByRole("option", { name: /@folder/i })).toBeVisible();
+    expect(screen.getByRole("option", { name: /@due/i })).toBeVisible();
+    expect(screen.getByRole("option", { name: /@priority/i })).toBeVisible();
+    expect(
+      screen.getByRole("option", { name: /Frontend & DAG/i }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("option", { name: /Frontend & DAG/i }));
+    expect(input).toHaveValue('Fix cache @"Frontend & DAG" ');
+    expect(screen.getByLabelText("Parsed properties")).toBeVisible();
+  });
 });
