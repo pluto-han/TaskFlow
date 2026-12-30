@@ -26,6 +26,8 @@ export interface WorkspaceStorageDriver {
   listTemplates?(): Promise<WorkspaceTemplate[]>;
   saveTemplate?(template: WorkspaceTemplate): Promise<WorkspaceTemplate>;
   deleteTemplate?(id: string): Promise<void>;
+  replaceBoard?(board: WorkspaceBoard): Promise<void>;
+  getMeta?(): Promise<{ revision: number; device_id: string }>;
   subscribe?(
     onWake: (seq: number) => void,
     onState: (state: "synced" | "reconnecting") => void,

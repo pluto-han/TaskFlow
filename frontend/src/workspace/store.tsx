@@ -411,6 +411,15 @@ function createStore(driver: WorkspaceStorageDriver) {
           : Promise.resolve(template),
       deleteTemplate: (id: string) =>
         driver.deleteTemplate ? driver.deleteTemplate(id) : Promise.resolve(),
+      replaceLocalBoard: async (board: WorkspaceBoard) => {
+        if (!driver.replaceBoard) return;
+        await driver.replaceBoard(board);
+        await run(snapshot);
+      },
+      getLocalMeta: async () => {
+        if (driver.getMeta) return driver.getMeta();
+        return { revision: state.seq, device_id: "local" };
+      },
       refreshSnapshot: () => run(snapshot),
       dismissUndo: () => patch({ undoToast: null }),
       clearError: () => patch({ lastError: null }),

@@ -15,6 +15,7 @@ import { DailyStatsPopover } from "./DailyStatsPopover";
 import { resolveWorkspacePrefs } from "./dag";
 import { DetailPane } from "./DetailPane";
 import { DoneView } from "./DoneView";
+import { ExternalSyncConflictDialog } from "./ExternalSyncConflictDialog";
 import { FolderListView, type FolderViewMode } from "./FolderListView";
 import { FolderSplitView } from "./FolderSplitView";
 import { InboxView } from "./InboxView";
@@ -27,6 +28,7 @@ import { useWorkspace, WorkspaceProvider } from "./store";
 import { TemplateGalleryDialog } from "./TemplateGalleryDialog";
 import { TemplateSaveDialog } from "./TemplateSaveDialog";
 import { UndoSnackbar } from "./UndoSnackbar";
+import { useExternalSync } from "./useExternalSync";
 import { WorkspaceSettingsView } from "./WorkspaceSettingsView";
 import { WorkspaceShell } from "./WorkspaceShell";
 import type { useWorkspaceTheme } from "./theme";
@@ -63,6 +65,8 @@ function Workspace() {
     string | null
   >(null);
   const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
+  const [workspaceConflictOpen, setWorkspaceConflictOpen] = useState(false);
+  const externalSync = useExternalSync();
   const gChordAt = useRef(0);
   const { board, undoToast, undo, syncState } = useWorkspace();
   const today = workspaceDate(board.timezone);
@@ -185,7 +189,9 @@ function Workspace() {
       return <DoneView selectedId={taskId} onSelect={select} />;
     if (pathname === "/agent") return <AgentSettingsView />;
     if (pathname === "/workspace/settings")
-      return <WorkspaceSettingsView theme={theme} />;
+      return (
+        <WorkspaceSettingsView theme={theme} externalSync={externalSync} />
+      );
     if (inFolders) {
       if (mode === "graph") {
         return (
@@ -298,7 +304,33 @@ function Workspace() {
     >
       {(theme) => (
         <>
+          {pathname !== "/workspace/settings" &&
+            externalSync.state.status === "conflict" &&
+            externalSync.state.conflict && (
+              <div className="ws-sync-workspace-bar" role="alert">
+                <span>Sync paused · Backup file has newer changes</span>
+                <button
+                  type="button"
+                  className="ws-sync-btn primary"
+                  onClick={() => setWorkspaceConflictOpen(true)}
+                >
+                  Resolve
+                </button>
+              </div>
+            )}
           {view(theme)}
+          {pathname !== "/workspace/settings" &&
+            workspaceConflictOpen &&
+            externalSync.state.conflict && (
+              <ExternalSyncConflictDialog
+                conflict={externalSync.state.conflict}
+                onClose={() => setWorkspaceConflictOpen(false)}
+                onResolve={async (decision) => {
+                  await externalSync.resolveConflict(decision);
+                  setWorkspaceConflictOpen(false);
+                }}
+              />
+            )}
           <QuickAddModal
             open={quickAddOpen}
             defaultFolderId={inFolders ? folderId : ""}
