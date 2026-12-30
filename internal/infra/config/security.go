@@ -12,13 +12,14 @@ import (
 func (c Config) Security() (SecurityOptions, error) {
 	options := SecurityOptions{
 		Production:   c.Environment == "production",
+		Selfhost:     c.Environment == "selfhost",
 		PublicOrigin: c.PublicOrigin,
 	}
-	if c.Environment != "development" && c.Environment != "production" {
-		return options, errors.New("TASKFLOW_ENV must be development or production")
+	if c.Environment != "development" && c.Environment != "selfhost" && c.Environment != "production" {
+		return options, errors.New("TASKFLOW_ENV must be development, selfhost, or production")
 	}
 
-	if !options.Production && c.HTTPAddr != "" {
+	if c.Environment == "development" && c.HTTPAddr != "" {
 		host, _, err := net.SplitHostPort(c.HTTPAddr)
 		ip := net.ParseIP(host)
 		if err != nil || ip == nil || !ip.IsLoopback() {
@@ -41,7 +42,7 @@ func (c Config) Security() (SecurityOptions, error) {
 		if options.Production && u.Scheme != "https" {
 			return options, errors.New("production origin must use HTTPS")
 		}
-		if !options.Production && u.Scheme == "http" {
+		if c.Environment == "development" && u.Scheme == "http" {
 			ip := net.ParseIP(u.Hostname())
 			if u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback()) {
 				return options, errors.New("development HTTP origin must be loopback")
@@ -51,8 +52,11 @@ func (c Config) Security() (SecurityOptions, error) {
 	if options.Production && c.PublicOrigin == "" {
 		return options, errors.New("production requires TASKFLOW_PUBLIC_ORIGIN")
 	}
-	if !options.Production && options.PublicOrigin == "" {
+	if c.Environment == "development" && options.PublicOrigin == "" {
 		options.PublicOrigin = "http://127.0.0.1:5173"
+	}
+	if options.Selfhost && options.PublicOrigin == "" {
+		options.PublicOrigin = "http://localhost:8080"
 	}
 	for _, raw := range strings.Split(c.TrustedProxies, ",") {
 		if strings.TrimSpace(raw) == "" {
@@ -86,6 +90,7 @@ func (c Config) Security() (SecurityOptions, error) {
 
 type SecurityOptions struct {
 	Production     bool
+	Selfhost       bool
 	PublicOrigin   string
 	TrustedProxies []*net.IPNet
 }

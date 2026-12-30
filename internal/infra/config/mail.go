@@ -26,7 +26,7 @@ func (c Config) Mail() (*MailOptions, error) {
 		}
 		return &MailOptions{Driver: "memory"}, nil
 	case "resend":
-		if c.Environment != "development" && c.Environment != "production" {
+		if c.Environment != "development" && c.Environment != "selfhost" && c.Environment != "production" {
 			return nil, errors.New("invalid mail environment")
 		}
 		file, err := os.Open(c.MailSecretFile)
