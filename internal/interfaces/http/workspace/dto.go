@@ -44,6 +44,8 @@ type task struct {
 	ScheduledDate        string `json:"scheduled_date,omitempty"`
 	ScheduledStartMin    *int   `json:"scheduled_start_min,omitempty"`
 	ScheduledDurationMin *int   `json:"scheduled_duration_min,omitempty"`
+	BlockNote            string `json:"block_note"`
+	BlockedAt            int64  `json:"blocked_at"`
 }
 
 // A missing priority defaults to empty, but an explicit null is not a string.
