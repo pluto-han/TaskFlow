@@ -618,6 +618,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTelegramChannel"];
+        put?: never;
+        post?: never;
+        delete: operations["disconnectTelegramChannel"];
+        options?: never;
+        head?: never;
+        /** @description Pause or resume the bound channel using the current binding version. Refresh status after success. */
+        patch: operations["toggleTelegramChannel"];
+        trace?: never;
+    };
+    "/v1/integrations/telegram/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueTelegramChannelCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/telegram/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a synchronous test to the active channel. Limited to once per minute per user and channel, subject to provider cooldowns. */
+        post: operations["testTelegramChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/discord": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDiscordChannel"];
+        put?: never;
+        post?: never;
+        delete: operations["disconnectDiscordChannel"];
+        options?: never;
+        head?: never;
+        /** @description Pause or resume the bound channel using the current binding version. Refresh status after success. */
+        patch: operations["toggleDiscordChannel"];
+        trace?: never;
+    };
+    "/v1/integrations/discord/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueDiscordChannelCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/discord/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a synchronous test to the active channel. Limited to once per minute per user and channel, subject to provider cooldowns. */
+        post: operations["testDiscordChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/telegram/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Telegram callback. Requires the webhook secret header. Only private /start messages consume codes. */
+        post: operations["telegramWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Up to 50 workspace and legacy deliveries ordered by creation time, newest first. */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Replace the complete notifications object using the current shared workspace prefs_version. Returns the incremented version. */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
+    "/v1/integrations/discord/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Most recent 50 notifications for the authenticated user. Authentication accepts either Bearer or the session cookie, never both. Cookie writes require a matching Origin and X-CSRF-Token. */
+        get: operations["listDiscordChannelNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/browser/login": {
         parameters: {
             query?: never;
@@ -876,6 +1044,7 @@ export interface components {
             completed_at?: number;
             /** Format: int64 */
             version?: number;
+            reminder?: components["schemas"]["WorkspaceReminder"];
         };
         WorkspaceTask: WithRequired<components["schemas"]["WorkspaceTaskInput"], "id" | "folder_id" | "title" | "description" | "sort_key" | "status" | "start_date" | "due_from" | "due" | "paused" | "archived" | "number" | "created_at" | "completed_at" | "priority" | "version">;
         WorkspaceEdge: {
@@ -963,7 +1132,7 @@ export interface components {
         };
         ErrorDetail: {
             /** @enum {string} */
-            code: "AUTH_BUSY" | "EMAIL_ALREADY_EXISTS" | "FORBIDDEN" | "READ_ONLY_TOKEN" | "INTERNAL_ERROR" | "INVALID_INVITEE" | "INVALID_PROJECT" | "INVALID_QUERY" | "INVALID_REQUEST" | "INVALID_TASK" | "INVALID_USER" | "INVITATION_INVALID" | "LOGIN_RATE_LIMITED" | "METHOD_NOT_ALLOWED" | "NOT_READY" | "OWNER_REQUIRED" | "PROJECT_NOT_EMPTY" | "PROJECT_NOT_FOUND" | "REGISTRATION_BUSY" | "REQUEST_TIMEOUT" | "REQUEST_TOO_LARGE" | "ROUTE_NOT_FOUND" | "TASK_CONFLICT" | "TASK_NOT_FOUND" | "TOOL_NOT_FOUND" | "UNAUTHORIZED" | "HTTPS_REQUIRED" | "ORIGIN_NOT_ALLOWED" | "RATE_LIMITED" | "PLAN_DAY_CHANGED" | "INVALID_RECURRENCE" | "RECURRENCE_NOT_FOUND" | "RECURRENCE_CONFLICT" | "INVALID_DISCORD_BINDING" | "INVALID_DISCORD_INTERACTION" | "INVALID_DISCORD_SIGNATURE" | "DISCORD_BINDING_CONFLICT" | "DISCORD_CODE_RATE_LIMITED" | "DISCORD_DISABLED" | "AMBIGUOUS_CREDENTIALS" | "CSRF_INVALID" | "INVALID_PASSWORD_CHANGE" | "CURRENT_PASSWORD_INCORRECT" | "SESSION_NOT_FOUND" | "CREDENTIALS_CHANGED" | "EMAIL_DISABLED" | "EMAIL_RATE_LIMITED" | "EMAIL_TOKEN_INVALID" | "INVALID_RESET_EMAIL" | "INVALID_RESET_PASSWORD" | "RESET_TOKEN_INVALID";
+            code: "AUTH_BUSY" | "EMAIL_ALREADY_EXISTS" | "FORBIDDEN" | "READ_ONLY_TOKEN" | "INTERNAL_ERROR" | "INVALID_INVITEE" | "INVALID_PROJECT" | "INVALID_QUERY" | "INVALID_REQUEST" | "INVALID_TASK" | "INVALID_USER" | "INVITATION_INVALID" | "LOGIN_RATE_LIMITED" | "METHOD_NOT_ALLOWED" | "NOT_READY" | "OWNER_REQUIRED" | "PROJECT_NOT_EMPTY" | "PROJECT_NOT_FOUND" | "REGISTRATION_BUSY" | "REQUEST_TIMEOUT" | "REQUEST_TOO_LARGE" | "ROUTE_NOT_FOUND" | "TASK_CONFLICT" | "TASK_NOT_FOUND" | "TOOL_NOT_FOUND" | "UNAUTHORIZED" | "HTTPS_REQUIRED" | "ORIGIN_NOT_ALLOWED" | "RATE_LIMITED" | "PLAN_DAY_CHANGED" | "INVALID_RECURRENCE" | "RECURRENCE_NOT_FOUND" | "RECURRENCE_CONFLICT" | "INVALID_DISCORD_BINDING" | "INVALID_DISCORD_INTERACTION" | "INVALID_DISCORD_SIGNATURE" | "DISCORD_BINDING_CONFLICT" | "DISCORD_CODE_RATE_LIMITED" | "DISCORD_DISABLED" | "AMBIGUOUS_CREDENTIALS" | "CSRF_INVALID" | "INVALID_PASSWORD_CHANGE" | "CURRENT_PASSWORD_INCORRECT" | "SESSION_NOT_FOUND" | "CREDENTIALS_CHANGED" | "EMAIL_DISABLED" | "EMAIL_RATE_LIMITED" | "EMAIL_TOKEN_INVALID" | "INVALID_RESET_EMAIL" | "INVALID_RESET_PASSWORD" | "RESET_TOKEN_INVALID" | "INVALID_CHANNEL" | "INVALID_TELEGRAM_UPDATE" | "INVALID_TELEGRAM_SECRET" | "CHANNEL_CONFLICT" | "CHANNEL_DISABLED" | "DELIVERY_FAILED" | "TELEGRAM_DISABLED" | "INVALID_NOTIFICATION_PREFERENCES" | "PREFERENCES_CONFLICT";
             message: string;
         };
         Error: {
@@ -1219,6 +1388,114 @@ export interface components {
             channel_name: string | null;
             /** Format: date-time */
             bound_at: string | null;
+        };
+        DiscordChannel: {
+            enabled: boolean;
+            /** Format: int64 */
+            version: number;
+            bound: boolean;
+            guild_id: string | null;
+            channel_id: string | null;
+            channel_name: string | null;
+            /** Format: date-time */
+            bound_at: string | null;
+            channel_enabled: boolean;
+            pending_count: number;
+            /** Format: date-time */
+            cooldown_until: string | null;
+            last_error: string;
+        };
+        TelegramChannel: {
+            enabled: boolean;
+            /** Format: int64 */
+            version: number;
+            bound: boolean;
+            chat_id: string | null;
+            username: string | null;
+            first_name: string | null;
+            /** Format: date-time */
+            bound_at: string | null;
+            channel_enabled: boolean;
+            pending_count: number;
+            /** Format: date-time */
+            cooldown_until: string | null;
+            last_error: string;
+        };
+        ChannelToggle: {
+            /** Format: int64 */
+            version: number;
+            enabled: boolean;
+        };
+        ChannelDisconnect: {
+            /** Format: int64 */
+            version: number;
+        };
+        TelegramBindingCode: {
+            code: string;
+            bot_username: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        TelegramUpdate: {
+            /** Format: int64 */
+            update_id?: number;
+            message?: {
+                text?: string;
+                chat?: {
+                    /** Format: int64 */
+                    id?: number;
+                    type?: string;
+                };
+                from?: {
+                    username?: string;
+                    first_name?: string;
+                };
+            };
+        };
+        ChannelNotificationEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "discord" | "telegram";
+            task_title: string;
+            /** @enum {string} */
+            status: "pending" | "leased" | "retrying" | "sent" | "failed" | "expired" | "canceled";
+            attempts: number;
+            last_error: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        NotificationHistory: components["schemas"]["ChannelNotificationEvent"][];
+        /** @description Before due in local time. An empty object uses the configured default lead. Null disables reminders. Date-only deadlines use 23:59. */
+        WorkspaceReminder: {
+            lead_minutes?: number;
+        } | null;
+        QuietHours: {
+            enabled: boolean;
+            start: string;
+            end: string;
+            /** @enum {string} */
+            policy: "defer" | "mute";
+        };
+        MorningDigest: {
+            enabled: boolean;
+            time: string;
+            channels: ("discord" | "telegram")[];
+        };
+        NotificationRules: {
+            default_lead_minutes: number;
+            /** @enum {string} */
+            priority_filter: "all" | "p1_p2" | "p1";
+            skip_blocked: boolean;
+            quiet_hours: components["schemas"]["QuietHours"];
+            morning_digest: components["schemas"]["MorningDigest"];
+        };
+        NotificationPreferences: {
+            /** Format: int64 */
+            prefs_version: number;
+            notifications: components["schemas"]["NotificationRules"];
         };
         DiscordBindingCode: {
             /** @description One-time bearer secret, shown only in this response. Never log or persist in browser storage. */
@@ -2880,6 +3157,411 @@ export interface operations {
         };
     };
     listDiscordNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent notification events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEvent"][];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getTelegramChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramChannel"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    disconnectTelegramChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelDisconnect"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    toggleTelegramChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelToggle"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    issueTelegramChannelCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramBindingCode"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    testTelegramChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDiscordChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscordChannel"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    disconnectDiscordChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelDisconnect"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    toggleDiscordChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelToggle"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    issueDiscordChannelCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscordBindingCode"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    testDiscordChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    telegramWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Telegram-Bot-Api-Secret-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            413: components["responses"]["Error413"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationHistory"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferences"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listDiscordChannelNotifications: {
         parameters: {
             query?: never;
             header?: never;
