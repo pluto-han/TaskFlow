@@ -89,6 +89,7 @@ function GraphCanvas({
   onSelect,
   onViewChange,
   quickAdd,
+  onQuickAdd,
 }: FolderProps) {
   const { board, view, mutate, lastError, clearError } = useWorkspace();
   const flow = useReactFlow();
@@ -318,6 +319,7 @@ function GraphCanvas({
           mode="graph"
           folderId={folderId}
           onViewChange={onViewChange}
+          onQuickAdd={onQuickAdd}
         />
       )}
       {!embedded && quickAdd}
