@@ -6,27 +6,31 @@ import (
 )
 
 type Config struct {
-	MailEnabled          string
-	MailDriver           string
-	MailFrom             string
-	MailSecretFile       string
-	CacheEnabled         string
-	RedisAddr            string
-	RedisUsername        string
-	RedisPasswordFile    string
-	DiscordSender        string
-	DiscordBotToken      string
-	DiscordApplicationID string
-	DiscordPublicKey     string
-	RecurrenceScheduler  string
-	Environment          string
-	PublicOrigin         string
-	CORSAllowedOrigins   string
-	TrustedProxies       string
-	HTTPAddr             string
-	MetricsAddr          string
-	DatabaseURL          string
-	ShutdownTimeout      time.Duration
+	MailEnabled           string
+	MailDriver            string
+	MailFrom              string
+	MailSecretFile        string
+	CacheEnabled          string
+	RedisAddr             string
+	RedisUsername         string
+	RedisPasswordFile     string
+	DiscordSender         string
+	TelegramSender        string
+	TelegramBotToken      string
+	TelegramBotUsername   string
+	TelegramWebhookSecret string
+	DiscordBotToken       string
+	DiscordApplicationID  string
+	DiscordPublicKey      string
+	RecurrenceScheduler   string
+	Environment           string
+	PublicOrigin          string
+	CORSAllowedOrigins    string
+	TrustedProxies        string
+	HTTPAddr              string
+	MetricsAddr           string
+	DatabaseURL           string
+	ShutdownTimeout       time.Duration
 }
 
 func Load() Config {
@@ -51,6 +55,8 @@ func Load() Config {
 		RedisUsername:        os.Getenv("REDIS_USERNAME"),
 		RedisPasswordFile:    os.Getenv("REDIS_PASSWORD_FILE"),
 		DiscordSender:        os.Getenv("TASKFLOW_DISCORD_SENDER_ENABLED"),
+		TelegramSender:       os.Getenv("TASKFLOW_TELEGRAM_SENDER_ENABLED"),
+		TelegramBotUsername:  os.Getenv("TELEGRAM_BOT_USERNAME"),
 		DiscordApplicationID: os.Getenv("DISCORD_APPLICATION_ID"),
 		DiscordPublicKey:     os.Getenv("DISCORD_PUBLIC_KEY"),
 		RecurrenceScheduler:  os.Getenv("TASKFLOW_RECURRENCE_ENABLED"),

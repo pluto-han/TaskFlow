@@ -37,3 +37,28 @@ func TestNotificationTokenOptIn(t *testing.T) {
 		t.Fatal("oversize token")
 	}
 }
+
+func TestTelegramCredentials(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "fixture")
+	if err := os.WriteFile(path, []byte("fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TASKFLOW_TELEGRAM_SENDER_ENABLED", "false")
+	c := infraconfig.Load()
+	if ok, err := c.TelegramCredentials(); ok || err != nil {
+		t.Fatal("disabled", err)
+	}
+	t.Setenv("TASKFLOW_TELEGRAM_SENDER_ENABLED", "true")
+	t.Setenv("TELEGRAM_BOT_USERNAME", "fixture_bot")
+	t.Setenv("TELEGRAM_BOT_TOKEN_FILE", path)
+	t.Setenv("TELEGRAM_WEBHOOK_SECRET_FILE", dir)
+	c = infraconfig.Load()
+	if _, err := c.TelegramCredentials(); err == nil {
+		t.Fatal("accepted directory")
+	}
+	t.Setenv("TELEGRAM_WEBHOOK_SECRET_FILE", path)
+	if ok, err := c.TelegramCredentials(); !ok || err != nil || c.TelegramBotToken != "fixture" || c.TelegramWebhookSecret != "fixture" {
+		t.Fatal("credentials", err)
+	}
+}
