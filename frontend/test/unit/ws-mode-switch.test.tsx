@@ -134,6 +134,89 @@ describe("StorageModePanel", () => {
     );
   });
 
+  it("creates an account on a self-hosted server, signs in with Bearer token, and uploads local tasks", async () => {
+    mockStorageMode = "local";
+    const fetchMock = vi
+      .fn()
+      // 1. POST /auth/register
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            id: "u2",
+            email: "newuser@example.com",
+            created_at: "2026-12-30T00:00:00Z",
+          },
+          { status: 201 },
+        ),
+      )
+      // 2. POST /auth/login
+      .mockResolvedValueOnce(
+        Response.json({
+          token: "bearer_tok_new",
+          expires_at: "2027-01-01T00:00:00Z",
+          user: { id: "u2", email: "newuser@example.com" },
+        }),
+      )
+      // 3. GET /v1/snapshot
+      .mockResolvedValueOnce(
+        Response.json({
+          seq: 0,
+          folders: {},
+          tasks: {},
+          edges: [],
+          next_order: {},
+          timezone: "UTC",
+        }),
+      )
+      // 4. POST /v1/mutations
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "m2",
+          seq: 1,
+          actor: "You",
+          created_at: 2000,
+          undo_of_seq: 0,
+          effects: {
+            before: { folders: {}, tasks: {}, edges: [], next_order: {}, timezone: "" },
+            after: mockBoard,
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const onModeChanged = vi.fn();
+    render(<StorageModePanel onModeChanged={onModeChanged} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in to sync" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use a self-hosted server" }),
+    );
+    fireEvent.change(screen.getByLabelText("Server URL"), {
+      target: { value: "https://tasks.example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "newuser@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "newpassword123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() => expect(onModeChanged).toHaveBeenCalledWith("remote"));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://tasks.example.com/auth/register",
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://tasks.example.com/auth/login",
+    );
+    expect(getRemoteServerConfig()).toEqual({
+      origin: "https://tasks.example.com",
+      bearerToken: "bearer_tok_new",
+    });
+  });
+
   it("switches safely from remote server mode back to local-only mode and disconnects session", async () => {
     mockStorageMode = "remote";
     const onModeChanged = vi.fn();

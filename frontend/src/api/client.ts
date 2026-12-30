@@ -181,6 +181,36 @@ export const api = {
       credentials,
       signal,
     ),
+  remoteRegister: async (
+    origin: string,
+    input: RegisterRequest,
+    signal?: AbortSignal,
+  ) => {
+    const cleanOrigin = normalizeServerOrigin(origin);
+    const res = await fetch(`${cleanOrigin}/auth/register`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(input),
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+    if (!res.ok) {
+      let code = "HTTP_ERROR";
+      try {
+        const payload = (await res.json()) as Partial<ErrorResponse>;
+        if (typeof payload.error?.code === "string") code = payload.error.code;
+      } catch {
+        /* Ignore non-JSON bodies. */
+      }
+      throw new ApiError(code, res.status);
+    }
+    return (await res.json()) as User;
+  },
   tokenLogin: async (
     origin: string,
     input: LoginRequest,

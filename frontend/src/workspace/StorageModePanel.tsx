@@ -29,6 +29,7 @@ export function StorageModePanel({
     remoteConfig?.origin ?? import.meta.env.VITE_DEFAULT_SERVER_URL ?? "";
 
   const [connectOpen, setConnectOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
   const [customServerOpen, setCustomServerOpen] = useState(false);
   const [switchLocalOpen, setSwitchLocalOpen] = useState(false);
   const [serverUrl, setServerUrl] = useState(defaultServerUrl);
@@ -48,17 +49,27 @@ export function StorageModePanel({
     setError("");
     setBusy(true);
     try {
+      const trimmedEmail = email.trim();
       const targetOrigin = (customServerOpen ? serverUrl : defaultServerUrl).trim();
       if (targetOrigin) {
         const origin = normalizeServerOrigin(targetOrigin);
+        if (authMode === "register") {
+          await api.remoteRegister(origin, {
+            email: trimmedEmail,
+            password,
+          });
+        }
         const auth = await api.tokenLogin(origin, {
-          email: email.trim(),
+          email: trimmedEmail,
           password,
         });
         setRemoteServerConfig({ origin, bearerToken: auth.token });
       } else {
         clearRemoteServerConfig();
-        await login({ email: email.trim(), password });
+        if (authMode === "register") {
+          await api.register({ email: trimmedEmail, password });
+        }
+        await login({ email: trimmedEmail, password });
       }
 
       if (uploadLocal && hasLocalData) {
@@ -141,6 +152,32 @@ export function StorageModePanel({
             style={{ gap: 10 }}
             onSubmit={(e) => void handleConnectRemote(e)}
           >
+            <div className="ws-sync-seg" role="tablist" aria-label="Account mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === "signin"}
+                className={authMode === "signin" ? "active" : ""}
+                onClick={() => {
+                  setAuthMode("signin");
+                  setError("");
+                }}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === "register"}
+                className={authMode === "register" ? "active" : ""}
+                onClick={() => {
+                  setAuthMode("register");
+                  setError("");
+                }}
+              >
+                Create account
+              </button>
+            </div>
             <div className="ws-sync-form-grid">
               <div className="ws-sync-field">
                 <label htmlFor="storage-email">Email</label>
@@ -148,6 +185,7 @@ export function StorageModePanel({
                   id="storage-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -158,6 +196,15 @@ export function StorageModePanel({
                   id="storage-password"
                   type="password"
                   required
+                  minLength={authMode === "register" ? 8 : undefined}
+                  autoComplete={
+                    authMode === "register"
+                      ? "new-password"
+                      : "current-password"
+                  }
+                  placeholder={
+                    authMode === "register" ? "At least 8 characters" : undefined
+                  }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -219,6 +266,7 @@ export function StorageModePanel({
                   disabled={busy}
                   onClick={() => {
                     setConnectOpen(false);
+                    setAuthMode("signin");
                     setCustomServerOpen(false);
                     setError("");
                   }}
@@ -230,7 +278,13 @@ export function StorageModePanel({
                   className="ws-sync-btn primary"
                   disabled={busy}
                 >
-                  {busy ? "Signing in…" : "Sign in"}
+                  {busy
+                    ? authMode === "register"
+                      ? "Creating account…"
+                      : "Signing in…"
+                    : authMode === "register"
+                      ? "Create account"
+                      : "Sign in"}
                 </button>
               </div>
             </div>
