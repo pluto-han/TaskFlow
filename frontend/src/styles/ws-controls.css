@@ -1424,6 +1424,8 @@
 }
 
 .tf-ws .quick-add-modal {
+  --qam-prio-low: #2563eb;
+  --qam-prio-low-bg: #eff6ff;
   width: min(620px, calc(100vw - 32px));
   margin: auto;
   padding: 0;
@@ -1433,6 +1435,11 @@
   color: var(--on-surface);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16);
   overflow: visible;
+}
+
+:root[data-scheme="dark"] .tf-ws .quick-add-modal {
+  --qam-prio-low: #60a5fa;
+  --qam-prio-low-bg: rgba(59, 130, 246, 0.16);
 }
 
 .tf-ws .quick-add-modal::backdrop,
@@ -1487,9 +1494,20 @@
   color: var(--accent-primary);
 }
 
-.tf-ws .qam-chip.priority {
+.tf-ws .qam-chip.priority,
+.tf-ws .qam-chip.priority.prio-high {
   background: var(--status-danger-bg);
   color: var(--status-danger);
+}
+
+.tf-ws .qam-chip.priority.prio-medium {
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+
+.tf-ws .qam-chip.priority.prio-low {
+  background: var(--qam-prio-low-bg);
+  color: var(--qam-prio-low);
 }
 
 .tf-ws .qam-chip-x {
@@ -1558,8 +1576,17 @@
   background: var(--accent-soft);
 }
 
-.tf-ws .qam-title-marks .qam-tok.priority {
+.tf-ws .qam-title-marks .qam-tok.priority,
+.tf-ws .qam-title-marks .qam-tok.priority.prio-high {
   background: var(--status-danger-bg);
+}
+
+.tf-ws .qam-title-marks .qam-tok.priority.prio-medium {
+  background: var(--status-warn-bg);
+}
+
+.tf-ws .qam-title-marks .qam-tok.priority.prio-low {
+  background: var(--qam-prio-low-bg);
 }
 
 .tf-ws .quick-add-modal input.qam-title-input {
@@ -1679,6 +1706,18 @@
   background: var(--status-danger-bg);
 }
 
+.tf-ws .qam-tool-btn.on.prio-medium {
+  border-color: color-mix(in srgb, var(--status-warn) 38%, var(--outline-variant));
+  color: var(--status-warn);
+  background: var(--status-warn-bg);
+}
+
+.tf-ws .qam-tool-btn.on.prio-low {
+  border-color: color-mix(in srgb, var(--qam-prio-low) 38%, var(--outline-variant));
+  color: var(--qam-prio-low);
+  background: var(--qam-prio-low-bg);
+}
+
 .tf-ws .qam-popover {
   position: absolute;
   left: 0;
@@ -1754,11 +1793,11 @@
 }
 
 .tf-ws .qam-prio-ic.medium {
-  color: #d97706;
+  color: var(--status-warn);
 }
 
 .tf-ws .qam-prio-ic.low {
-  color: var(--text-muted);
+  color: var(--qam-prio-low);
 }
 
 .tf-ws .qam-create-more {

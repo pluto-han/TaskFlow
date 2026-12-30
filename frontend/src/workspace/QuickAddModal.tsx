@@ -309,7 +309,7 @@ export function QuickAddModal({
       parts.push(
         <mark
           key={token.id}
-          className={`qam-tok ${token.kind}`}
+          className={`qam-tok ${token.kind}${token.kind === "priority" ? ` prio-${token.value.toLowerCase()}` : ""}`}
           data-t={input.slice(token.start, token.start + token.raw.length)}
         />,
       );
@@ -410,7 +410,10 @@ export function QuickAddModal({
               <div className="qam-top-row">
                 <div className="qam-chips" aria-label="Parsed properties">
                   {parsed.tokens.map((tok) => (
-                    <span key={tok.id} className={`qam-chip ${tok.kind}`}>
+                    <span
+                      key={tok.id}
+                      className={`qam-chip ${tok.kind}${tok.kind === "priority" ? ` prio-${tok.value.toLowerCase()}` : ""}`}
+                    >
                       {chipIcon(tok.kind)}
                       <span>{tok.value}</span>
                       <button
