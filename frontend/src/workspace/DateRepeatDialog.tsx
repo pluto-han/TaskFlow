@@ -231,17 +231,20 @@ export function DateRepeatDialog({
           </div>
         </div>
 
-        <div className="drd-presets" role="group" aria-label="Repeat presets">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`chip${kind === preset.id ? " on" : ""}`}
-              onClick={() => setKind(preset.id)}
-            >
-              {preset.label}
-            </button>
-          ))}
+        <div className="drd-field">
+          <span>Common</span>
+          <div className="drd-presets" role="group" aria-label="Repeat presets">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`chip${kind === preset.id ? " on" : ""}`}
+                onClick={() => setKind(preset.id)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {kind === "within_period" && (
