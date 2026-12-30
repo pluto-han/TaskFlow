@@ -1,0 +1,54 @@
+{
+  "within_period": [
+    {
+      "date": "2025-12-31", "period": "week", "week_start": "monday",
+      "target_count": 1, "progress": 0,
+      "window_start": "2025-12-29", "window_end": "2026-01-04",
+      "next_windows": [
+        {"window_start": "2026-01-05", "window_end": "2026-01-11"},
+        {"window_start": "2026-01-12", "window_end": "2026-01-18"}
+      ],
+      "after_completion": {"due": "2026-01-11", "progress": 0}
+    },
+    {
+      "date": "2026-01-04", "period": "week", "week_start": "sunday",
+      "target_count": 3, "progress": 1,
+      "window_start": "2026-01-04", "window_end": "2026-01-10",
+      "next_windows": [
+        {"window_start": "2026-01-11", "window_end": "2026-01-17"},
+        {"window_start": "2026-01-18", "window_end": "2026-01-24"}
+      ],
+      "after_completion": {"due": "2026-01-10", "progress": 2}
+    },
+    {
+      "date": "2026-01-04", "period": "week", "week_start": "monday",
+      "target_count": 3, "progress": 2,
+      "window_start": "2025-12-29", "window_end": "2026-01-04",
+      "next_windows": [
+        {"window_start": "2026-01-05", "window_end": "2026-01-11"},
+        {"window_start": "2026-01-12", "window_end": "2026-01-18"}
+      ],
+      "after_completion": {"due": "2026-01-11", "progress": 0}
+    },
+    {
+      "date": "2028-01-31", "period": "month", "week_start": "monday",
+      "target_count": 31, "progress": 30,
+      "window_start": "2028-01-01", "window_end": "2028-01-31",
+      "next_windows": [
+        {"window_start": "2028-02-01", "window_end": "2028-02-29"},
+        {"window_start": "2028-03-01", "window_end": "2028-03-31"}
+      ],
+      "after_completion": {"due": "2028-02-29", "progress": 0}
+    },
+    {
+      "date": "2026-11-15", "period": "quarter", "week_start": "sunday",
+      "target_count": 2, "progress": 1,
+      "window_start": "2026-10-01", "window_end": "2026-12-31",
+      "next_windows": [
+        {"window_start": "2027-01-01", "window_end": "2027-03-31"},
+        {"window_start": "2027-04-01", "window_end": "2027-06-30"}
+      ],
+      "after_completion": {"due": "2027-03-31", "progress": 0}
+    }
+  ]
+}
