@@ -160,7 +160,7 @@ func (s *Repository) Bind(
 		return false, e
 	}
 	// Successful channel reauthorization releases a permanent channel failure, but never a timed 429.
-	if _, e = tx.Exec(ctx, `UPDATE notification_cooldowns SET until_at=now() WHERE scope='channel:'||$1 AND until_at >= timestamptz '9998-01-01'`, target.ChannelID); e != nil {
+	if _, e = tx.Exec(ctx, `UPDATE notification_cooldowns SET until_at=now() WHERE scope IN ('channel:'||$1,'discord:channel:'||$1) AND until_at >= timestamptz '9998-01-01'`, target.ChannelID); e != nil {
 		return false, e
 	}
 	if e = cancelPending(ctx, tx, row.OwnerID); e != nil {

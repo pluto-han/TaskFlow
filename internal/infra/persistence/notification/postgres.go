@@ -91,7 +91,7 @@ func (s *Repository) Claim(ctx context.Context) (*applicationnotification.Claim,
  SELECT o.id, o.status='leased' AS reclaimed FROM notification_outbox o
  WHERE (o.status IN ('pending','retrying') OR (o.status='leased' AND o.lease_until<=now()))
  AND o.next_attempt_at<=now() AND o.expires_at>now()
- AND NOT EXISTS(SELECT 1 FROM notification_cooldowns cd WHERE cd.scope IN ('global','channel:'||o.channel_id,'credential:'||$2) AND cd.until_at>now())
+ AND NOT EXISTS(SELECT 1 FROM notification_cooldowns cd WHERE cd.scope IN ('discord:global','discord:channel:'||o.channel_id,'discord:credential:'||$2,'global','channel:'||o.channel_id,'credential:'||$2) AND cd.until_at>now())
  ORDER BY o.next_attempt_at,o.id LIMIT 1 FOR UPDATE SKIP LOCKED)
  UPDATE notification_outbox o SET status='leased',lease_token=$1,lease_until=now()+interval '30 seconds',
  attempts=attempts+1,updated_at=now()
@@ -136,7 +136,7 @@ func (s *Repository) Preflight(
 		// Another worker may have received a rate limit after this lease was taken.
 		var cooled bool
 		e = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM notification_cooldowns
-    WHERE scope IN ('global','channel:'||$1,'credential:'||$2) AND until_at>now())`, c.Channel, s.credential).Scan(&cooled)
+    WHERE scope IN ('discord:global','discord:channel:'||$1,'discord:credential:'||$2,'global','channel:'||$1,'credential:'||$2) AND until_at>now())`, c.Channel, s.credential).Scan(&cooled)
 		if e != nil {
 			return false, e
 		}
