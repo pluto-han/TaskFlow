@@ -9,6 +9,7 @@ import {
   Crosshair,
   Ellipsis,
   FolderPlus,
+  LayoutTemplate,
   Palette,
   Pencil,
   Pin,
@@ -29,12 +30,16 @@ import { TASK_DRAG_MIME } from "./TaskRow";
 interface SidebarProps {
   onOpenCommandPalette?: () => void;
   onCollapse?: () => void;
+  onSaveAsTemplate?: (folderId: string) => void;
+  onOpenTemplateGallery?: () => void;
   selectedTaskId?: string;
 }
 
 export function Sidebar({
   onOpenCommandPalette,
   onCollapse,
+  onSaveAsTemplate,
+  onOpenTemplateGallery,
   selectedTaskId = "",
 }: SidebarProps) {
   const { board, view, mutate } = useWorkspace();
@@ -439,6 +444,20 @@ export function Sidebar({
                   <FolderPlus size={14} />
                   New subfolder
                 </button>
+                {onSaveAsTemplate && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuFolderId(null);
+                      onSaveAsTemplate(folder.id);
+                    }}
+                  >
+                    <LayoutTemplate size={14} />
+                    Save as template
+                  </button>
+                )}
                 <div className="menu-line" />
                 <button
                   type="button"
@@ -592,6 +611,17 @@ export function Sidebar({
         <div className="sb-label">
           <span>Projects</span>
           <div className="sb-label-actions">
+            {onOpenTemplateGallery && (
+              <button
+                type="button"
+                className="sb-fold"
+                aria-label="New from template…"
+                title="New from template…"
+                onClick={onOpenTemplateGallery}
+              >
+                <LayoutTemplate size={14} />
+              </button>
+            )}
             <button
               type="button"
               className="sb-fold"
