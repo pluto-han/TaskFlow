@@ -1,4 +1,4 @@
-import { request } from "./client";
+import { getRemoteServerConfig, request } from "./client";
 import type { BrowserAuth } from "./types";
 import type {
   WorkspaceBoard,
@@ -120,6 +120,12 @@ export function openSyncStream(
   onState: (state: "synced" | "reconnecting") => void,
 ) {
   if (typeof EventSource === "undefined") return () => {};
+  // Cross-origin Bearer mode cannot attach Authorization headers to EventSource;
+  // report synced and let explicit mutations/refreshes drive updates.
+  if (getRemoteServerConfig()) {
+    onState("synced");
+    return () => {};
+  }
   let source: EventSource;
   let timer: number | undefined;
   let delay = 1000;

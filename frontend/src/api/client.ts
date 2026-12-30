@@ -19,8 +19,70 @@ export class ApiError extends Error {
   }
 }
 
-// Fixed same-origin prefix: credentials cannot be redirected to a configured
-// third-party origin. Dev proxy and production reverse proxy own the mapping.
+export const REMOTE_SERVER_CONFIG_KEY = "taskflow:remote-server";
+
+export interface RemoteServerConfig {
+  origin: string;
+  bearerToken: string;
+}
+
+export function normalizeServerOrigin(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new ApiError("INVALID_REQUEST", 400);
+  }
+  if (
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new ApiError("INVALID_REQUEST", 400);
+  }
+  return parsed.origin;
+}
+
+export function getRemoteServerConfig(): RemoteServerConfig | null {
+  try {
+    const raw = window.localStorage.getItem(REMOTE_SERVER_CONFIG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RemoteServerConfig>;
+    if (typeof parsed.origin !== "string" || !parsed.origin) return null;
+    return {
+      origin: parsed.origin,
+      bearerToken:
+        typeof parsed.bearerToken === "string" ? parsed.bearerToken : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setRemoteServerConfig(config: RemoteServerConfig): void {
+  const origin = normalizeServerOrigin(config.origin);
+  try {
+    window.localStorage.setItem(
+      REMOTE_SERVER_CONFIG_KEY,
+      JSON.stringify({ origin, bearerToken: config.bearerToken }),
+    );
+  } catch {
+    /* Ignore storage failures. */
+  }
+}
+
+export function clearRemoteServerConfig(): void {
+  try {
+    window.localStorage.removeItem(REMOTE_SERVER_CONFIG_KEY);
+  } catch {
+    /* Ignore storage failures. */
+  }
+}
+
+// Same-origin requests use `/api` + HttpOnly cookies + CSRF token.
+// Cross-origin static web clients use an explicitly configured origin + Bearer token.
 export async function request<T>(
   path: string,
   method: string,
@@ -29,17 +91,24 @@ export async function request<T>(
   signal?: AbortSignal,
   onResponse?: (response: Response) => void,
 ): Promise<T> {
+  const remote = getRemoteServerConfig();
   const headers = new Headers({ Accept: "application/json" });
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (credentials && !["GET", "HEAD", "OPTIONS"].includes(method))
+  if (remote) {
+    if (remote.bearerToken) {
+      headers.set("Authorization", `Bearer ${remote.bearerToken}`);
+    }
+  } else if (credentials && !["GET", "HEAD", "OPTIONS"].includes(method)) {
     headers.set("X-CSRF-Token", credentials.csrfToken);
+  }
+  const url = remote ? `${remote.origin}${path}` : `/api${path}`;
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(url, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: "same-origin",
+      credentials: remote ? "omit" : "same-origin",
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.any([
@@ -112,6 +181,40 @@ export const api = {
       credentials,
       signal,
     ),
+  tokenLogin: async (
+    origin: string,
+    input: LoginRequest,
+    signal?: AbortSignal,
+  ) => {
+    const cleanOrigin = normalizeServerOrigin(origin);
+    const res = await fetch(`${cleanOrigin}/auth/login`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(input),
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+    if (!res.ok) {
+      let code = "HTTP_ERROR";
+      try {
+        const payload = (await res.json()) as Partial<ErrorResponse>;
+        if (typeof payload.error?.code === "string") code = payload.error.code;
+      } catch {
+        /* Ignore non-JSON bodies. */
+      }
+      throw new ApiError(code, res.status);
+    }
+    return (await res.json()) as {
+      token: string;
+      expires_at: string;
+      user: User;
+    };
+  },
 };
 
 export function errorMessage(error: unknown): string {

@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, errorMessage } from "../../../src/api/client";
+import {
+  api,
+  ApiError,
+  clearRemoteServerConfig,
+  errorMessage,
+  setRemoteServerConfig,
+} from "../../../src/api/client";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  clearRemoteServerConfig();
+  vi.unstubAllGlobals();
+});
 describe("API transport", () => {
   it("uses only same-origin cookies without exposing login credentials or using browser storage", async () => {
     const fetcher = vi
@@ -87,4 +96,24 @@ it("accepts bodyless 202 responses without exposing a capability in the URL", as
   ).resolves.toBeUndefined();
   expect(fetcher.mock.calls[0][0]).toBe("/api/auth/password/reset/request");
   expect(fetcher.mock.calls[0][1].headers.has("X-CSRF-Token")).toBe(false);
+});
+
+it("sends cross-origin requests with Authorization Bearer and omits cookies when remote server is configured", async () => {
+  setRemoteServerConfig({
+    origin: "https://tasks.example.com/",
+    bearerToken: "tok_abc123",
+  });
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+  vi.stubGlobal("fetch", fetcher);
+
+  const { dagApi } = await import("../../../src/api/dag");
+  await dagApi.snapshot();
+
+  const [url, options] = fetcher.mock.calls[0];
+  expect(url).toBe("https://tasks.example.com/v1/snapshot");
+  expect(options.credentials).toBe("omit");
+  expect(options.headers.get("Authorization")).toBe("Bearer tok_abc123");
+  expect(options.headers.has("X-CSRF-Token")).toBe(false);
 });
