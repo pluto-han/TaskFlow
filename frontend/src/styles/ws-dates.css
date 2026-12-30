@@ -120,14 +120,14 @@
 }
 
 .tf-ws .date-repeat-dlg {
-  width: min(440px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   margin: auto;
   padding: 0;
   overflow: visible;
-  border-radius: 12px;
-  border: 1px solid var(--outline-variant);
-  background: var(--surface);
-  color: var(--on-surface);
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16);
 }
 
@@ -139,49 +139,116 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--outline-variant);
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .tf-ws .drd-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .tf-ws .drd-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 14px;
+  padding: 18px 20px;
 }
 
 .tf-ws .drd-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--on-surface-variant);
+  color: var(--text-secondary);
 }
 
 .tf-ws .drd-field > span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.tf-ws .drd-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tf-ws .drd-overdue-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
 }
 
 .tf-ws .drd-field input,
 .tf-ws .drd-field select {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--outline-variant);
-  background: var(--group-bg);
-  color: var(--on-surface);
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-size: 13px;
+}
+
+.tf-ws .drd-date-input {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+}
+
+.tf-ws .drd-date-input.overdue {
+  border-color: var(--status-danger);
+}
+
+.tf-ws .drd-date-input.overdue:focus-visible {
+  outline: none;
+  border-color: var(--status-danger);
+  box-shadow: 0 0 0 2px var(--status-danger-bg);
+}
+
+.tf-ws .drd-quick-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tf-ws .drd-qchip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.tf-ws .drd-qchip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.tf-ws .drd-qchip.on {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .tf-ws .drd-select-wrap {
@@ -191,11 +258,11 @@
 .tf-ws .drd-select-btn {
   width: 100%;
   height: 36px;
-  padding: 0 10px 0 12px;
+  padding: 0 12px;
   border-radius: 8px;
-  border: 1px solid var(--outline-variant);
-  background: var(--group-bg);
-  color: var(--on-surface);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
   display: flex;
@@ -218,7 +285,7 @@
 }
 
 .tf-ws .drd-select-chev {
-  color: var(--on-surface-variant);
+  color: var(--text-muted);
   flex-shrink: 0;
   transition: transform 0.15s;
 }
@@ -235,8 +302,8 @@
   z-index: 40;
   padding: 4px;
   border-radius: 10px;
-  border: 1px solid var(--outline-variant);
-  background: var(--surface);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 }
 
@@ -260,14 +327,157 @@
   gap: 6px;
 }
 
+.tf-ws .drd-presets .chip {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tf-ws .drd-presets .chip.on {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.tf-ws .drd-fixed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.tf-ws .drd-seg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tf-ws .drd-seg-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.tf-ws .drd-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 7px;
+  background: var(--bg-selected);
+}
+
+.tf-ws .drd-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tf-ws .drd-seg-btn.active {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.tf-ws .drd-helper {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.tf-ws .drd-until-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 12px;
+}
+
+.tf-ws .drd-occ-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.tf-ws .drd-occ-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tf-ws .drd-occ-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tf-ws .drd-occ-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.tf-ws .drd-occ-pill.current {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.tf-ws .drd-occ-pill.overdue {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.tf-ws .drd-occ-arrow {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
 .tf-ws .drd-within-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid var(--outline-variant);
-  background: var(--surface-container);
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
 }
 
 .tf-ws .drd-row-2 {
@@ -288,7 +498,7 @@
 
 .tf-ws .drd-unit {
   font-size: 12px;
-  color: var(--on-surface-variant);
+  color: var(--text-secondary);
 }
 
 .tf-ws .drd-reminder {
@@ -296,16 +506,16 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--on-surface-variant);
+  color: var(--text-secondary);
 }
 
 .tf-ws .drd-reminder input[type="time"] {
   height: 28px;
   padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid var(--outline-variant);
-  background: var(--surface);
-  color: var(--on-surface);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-size: 12px;
 }
 
@@ -316,9 +526,9 @@
 }
 
 .tf-ws .drd-windows-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--on-surface-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .tf-ws .drd-windows-list {
@@ -331,14 +541,14 @@
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 12px;
-  background: var(--surface);
-  border: 1px solid var(--outline-variant);
-  color: var(--on-surface-variant);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
 }
 
 .tf-ws .drd-win-pill.current {
-  border-color: var(--primary);
-  color: var(--primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
   font-weight: 500;
 }
 
@@ -346,13 +556,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-top: 1px solid var(--outline-variant);
+  height: 54px;
+  padding: 0 20px;
+  border-top: 1px solid var(--border-hairline);
+  border-radius: 0 0 14px 14px;
+  background: var(--bg-sidebar);
 }
 
 .tf-ws .drd-foot-right {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+.tf-ws .drd-foot .btn {
+  height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tf-ws .drd-foot .btn.primary {
+  padding: 0 16px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
 }
 
 /* 4-step completion heatmap tint */
