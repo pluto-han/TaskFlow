@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM build-api AS build-selfhost
 ARG TARGETOS
 ARG TARGETARCH
-COPY --from=web /src/frontend/dist ./internal/web/dist
+COPY --from=web /src/frontend/dist ./internal/interfaces/http/web/dist
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
       go build -trimpath -ldflags='-s -w' -o /out/taskflow ./cmd/api

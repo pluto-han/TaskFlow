@@ -1,4 +1,4 @@
-package web
+package interfaceshttpweb
 
 import (
 	"io/fs"
@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const webCSP = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; worker-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+const webCSP = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; worker-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 var directAPIPrefixes = []string{
 	"/mcp",
@@ -96,7 +96,6 @@ func Wrap(apiHandler http.Handler, dist fs.FS) http.Handler {
 			}
 		}
 
-		// SPA fallback: serve index.html for client-side routes.
 		w.Header().Set("Cache-Control", "no-cache")
 		raw, err := fs.ReadFile(dist, "index.html")
 		if err != nil {

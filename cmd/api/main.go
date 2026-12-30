@@ -41,10 +41,10 @@ import (
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
 	interfaceshttprouter "github.com/pluto-han/taskflow/internal/interfaces/http/router"
+	interfaceshttpweb "github.com/pluto-han/taskflow/internal/interfaces/http/web"
 	interfacesschedulermail "github.com/pluto-han/taskflow/internal/interfaces/scheduler/mail"
 	interfacesschedulernotification "github.com/pluto-han/taskflow/internal/interfaces/scheduler/notification"
 	interfacesschedulerrecurrence "github.com/pluto-han/taskflow/internal/interfaces/scheduler/recurrence"
-	"github.com/pluto-han/taskflow/internal/web"
 )
 
 func main() {
@@ -199,7 +199,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           web.Wrap(router, web.DistFS()),
+		Handler:           interfaceshttpweb.Wrap(router, interfaceshttpweb.DistFS()),
 		BaseContext:       func(net.Listener) context.Context { return shutdownCtx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

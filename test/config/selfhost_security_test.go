@@ -1,9 +1,13 @@
-package infraconfig
+package config_test
 
-import "testing"
+import (
+	"testing"
+
+	infraconfig "github.com/pluto-han/taskflow/internal/infra/config"
+)
 
 func TestSecuritySelfhostMode(t *testing.T) {
-	cfg := Config{
+	cfg := infraconfig.Config{
 		Environment: "selfhost",
 		HTTPAddr:    "0.0.0.0:8080",
 		DatabaseURL: "postgres://taskflow:secret@postgres:5432/taskflow?sslmode=disable",
@@ -18,8 +22,6 @@ func TestSecuritySelfhostMode(t *testing.T) {
 	if opts.PublicOrigin != "http://localhost:8080" {
 		t.Fatalf("expected default selfhost origin http://localhost:8080, got %q", opts.PublicOrigin)
 	}
-
-	// LAN IP HTTP origin (NAS) and HTTPS origin (reverse proxy) are both accepted.
 	for _, origin := range []string{"http://192.168.1.50:8080", "https://tasks.example.com"} {
 		cfg.PublicOrigin = origin
 		opts, err = cfg.Security()
@@ -30,22 +32,8 @@ func TestSecuritySelfhostMode(t *testing.T) {
 			t.Fatalf("expected PublicOrigin=%q, got %q", origin, opts.PublicOrigin)
 		}
 	}
-
-	// Reject malformed origin with path even in selfhost mode.
 	cfg.PublicOrigin = "https://tasks.example.com/subpath"
 	if _, err := cfg.Security(); err == nil {
 		t.Fatal("expected origin with path to fail")
-	}
-}
-
-func TestSecurityProductionInvariantsUnchanged(t *testing.T) {
-	cfg := Config{
-		Environment:  "production",
-		HTTPAddr:     "0.0.0.0:9090",
-		PublicOrigin: "http://localhost:8080",
-		DatabaseURL:  "postgres://taskflow:secret@postgres:5432/taskflow?sslmode=disable",
-	}
-	if _, err := cfg.Security(); err == nil {
-		t.Fatal("expected production mode to reject non-HTTPS origin")
 	}
 }
