@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	app "github.com/pluto-han/taskflow/internal/application/notification"
+	"time"
 )
 
 func NewMulti(pool *pgxpool.Pool, senders app.Dispatcher) *Repository {
@@ -53,20 +54,39 @@ func (s *Repository) claimWorkspace(ctx context.Context, token string) (*app.Cla
 
 func (s *Repository) preflightWorkspace(ctx context.Context, c *app.Claim) (bool, error) {
 	var valid, cooled bool
-	err := s.pool.QueryRow(ctx, `SELECT coalesce(d.channel_id,t.chat_id) IS NOT NULL AND coalesce(d.channel_id,t.chat_id,'')=$5 AND o.expires_at>now()
- AND (o.task_id IS NULL OR EXISTS(SELECT FROM workspace_tasks w WHERE w.owner_id=o.owner_id AND w.id=o.task_id AND w.status='open' AND NOT w.paused AND NOT w.archived AND w.reminder IS NOT NULL AND w.due=o.scheduled_due)),
- `+cooling+` FROM workspace_notification_outbox o `+bindings+` WHERE o.id=$1 AND o.lease_token=$4 AND o.status='leased' AND o.lease_until>now()`, c.ID, s.credential, s.telegram, c.Token, c.Channel).Scan(&valid, &cooled)
+	var rules *app.Rules
+	var priority, zone string
+	var blocked bool
+	err := s.pool.QueryRow(ctx, `SELECT coalesce(d.channel_id,t.chat_id,'')<>'' AND coalesce(d.channel_id,t.chat_id,'')=$5 AND o.expires_at>now()
+ AND (o.task_id IS NULL OR (w.id IS NOT NULL AND w.status='open' AND NOT w.paused AND NOT w.archived AND w.reminder IS NOT NULL AND w.due=o.scheduled_due)),
+ `+cooling+`,p.prefs->'notifications',coalesce(p.timezone,'UTC'),coalesce(w.priority,''),`+blockedTask+`
+ FROM workspace_notification_outbox o `+bindings+`
+ LEFT JOIN workspace_tasks w ON w.owner_id=o.owner_id AND w.id=o.task_id
+ LEFT JOIN user_prefs p ON p.user_id=o.owner_id
+ WHERE o.id=$1 AND o.lease_token=$4 AND o.status='leased' AND o.lease_until>now()`, c.ID, s.credential, s.telegram, c.Token, c.Channel).Scan(&valid, &cooled, &rules, &zone, &priority, &blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
+	now := time.Now()
+	next := now
+	if valid && rules != nil {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			return false, err
+		}
+		next, valid = rules.QuietHours.Next(now.In(loc))
+		if c.TaskID != "" {
+			valid = valid && rules.Allows(priority, blocked)
+		}
+	}
 	if !valid {
 		return false, s.Finish(ctx, c, app.Delivery{Status: "canceled"})
 	}
-	if cooled {
-		_, err = s.pool.Exec(ctx, `UPDATE workspace_notification_outbox SET status='retrying',attempts=attempts-1,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2 AND lease_until>now()`, c.ID, c.Token)
+	if cooled || next.After(now) {
+		_, err = s.pool.Exec(ctx, `UPDATE workspace_notification_outbox SET status='retrying',next_attempt_at=$3,attempts=attempts-1,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND lease_token=$2 AND lease_until>now()`, c.ID, c.Token, next)
 		return false, err
 	}
 	return true, nil

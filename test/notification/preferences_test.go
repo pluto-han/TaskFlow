@@ -4,6 +4,7 @@ import (
 	"context"
 	domain "github.com/pluto-han/taskflow/internal/application/notification"
 	"testing"
+	"time"
 )
 
 func TestRules(t *testing.T) {
@@ -46,5 +47,56 @@ func TestPreferences(t *testing.T) {
 	var density string
 	if err = pool.QueryRow(ctx, "SELECT prefs->>'list_density' FROM user_prefs WHERE user_id=$1", owner).Scan(&density); err != nil || density != "compact" {
 		t.Fatal(density, err)
+	}
+}
+
+func TestQuietHours(t *testing.T) {
+	zone, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := domain.Defaults().QuietHours
+	q.Enabled = true
+	for _, tc := range []struct{ start, end, at, want string }{
+		{"23:00", "08:00", "2026-03-28T23:30", "2026-03-29T08:00+02:00"},
+		{"23:00", "08:00", "2026-10-24T23:30", "2026-10-25T08:00+01:00"},
+		{"23:00", "02:30", "2026-03-28T23:30", "2026-03-29T03:00+02:00"},
+		{"12:00", "14:00", "2026-06-01T12:00", "2026-06-01T14:00+02:00"},
+		{"12:00", "14:00", "2026-06-01T14:00", "2026-06-01T14:00+02:00"},
+	} {
+		q.Start, q.End = tc.start, tc.end
+		at, err := time.ParseInLocation("2006-01-02T15:04", tc.at, zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := q.Next(at)
+		if !ok || got.Format("2006-01-02T15:04Z07:00") != tc.want {
+			t.Fatal(tc, got)
+		}
+	}
+	q.Policy = "mute"
+	if _, ok := q.Next(time.Date(2026, 1, 1, 13, 0, 0, 0, zone)); ok {
+		t.Fatal("muted")
+	}
+}
+func TestPreflightRules(t *testing.T) {
+	pool, r := channelFixture(t)
+	ctx := context.Background()
+	createReminder(t, pool)
+	c, err := r.Claim(ctx)
+	if err != nil || c == nil {
+		t.Fatal(c, err)
+	}
+	prefs := domain.Defaults()
+	prefs.PriorityFilter = "p1_p2"
+	prefs.SkipBlocked = true
+	if prefs.Allows("high", true) || !prefs.Allows("medium", false) || prefs.Allows("low", false) {
+		t.Fatal("filters")
+	}
+	if _, err = pool.Exec(ctx, `INSERT INTO user_prefs(user_id,prefs,updated_at) VALUES($1,jsonb_build_object('notifications',$2::jsonb),0)`, owner, prefs); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := r.Preflight(ctx, c); err != nil || ok {
+		t.Fatal(ok, err)
 	}
 }

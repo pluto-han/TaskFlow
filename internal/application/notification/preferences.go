@@ -54,3 +54,39 @@ func (r Rules) Valid() bool {
 	}
 	return true
 }
+
+func (r Rules) Allows(priority string, blocked bool) bool {
+	if r.SkipBlocked && blocked {
+		return false
+	}
+	return r.PriorityFilter == "all" || priority == "high" || r.PriorityFilter == "p1_p2" && priority == "medium"
+}
+
+// Next uses local wall-clock boundaries. Advancing real minutes also handles
+// a missing end time in spring and repeated minutes in autumn.
+func (q QuietHours) Next(at time.Time) (time.Time, bool) {
+	if !q.Enabled {
+		return at, true
+	}
+	inside := func(t time.Time) bool {
+		current := t.Format("15:04")
+		if q.Start < q.End {
+			return current >= q.Start && current < q.End
+		}
+		return current >= q.Start || current < q.End
+	}
+	if !inside(at) {
+		return at, true
+	}
+	if q.Policy == "mute" {
+		return time.Time{}, false
+	}
+	t := at.Truncate(time.Minute)
+	for range 26 * 60 {
+		t = t.Add(time.Minute)
+		if !inside(t) {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}

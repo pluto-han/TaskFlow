@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	domain "github.com/pluto-han/taskflow/internal/application/notification"
+	g "github.com/pluto-han/taskflow/internal/domain/graph"
 )
 
 func (s *Repository) Preferences(ctx context.Context, owner string) (domain.Preferences, error) {
@@ -38,6 +39,9 @@ func (s *Repository) SavePreferences(ctx context.Context, owner string, p domain
 		return p, domain.ErrConflict
 	}
 	if err != nil {
+		return p, err
+	}
+	if err = SyncReminders(ctx, tx, owner, g.Board{}, g.Board{}, true); err != nil {
 		return p, err
 	}
 	return p, tx.Commit(ctx)

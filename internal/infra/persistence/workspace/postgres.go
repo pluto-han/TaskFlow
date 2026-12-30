@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	g "github.com/pluto-han/taskflow/internal/domain/graph"
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+	notifications "github.com/pluto-han/taskflow/internal/infra/persistence/notification"
 )
 
 type workspacePrefs struct {
@@ -326,5 +327,5 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 	if err := results.Close(); err != nil {
 		return err
 	}
-	return syncReminders(ctx, tx, user, p, a)
+	return notifications.SyncReminders(ctx, tx, user, p, a, a.Timezone != "")
 }
