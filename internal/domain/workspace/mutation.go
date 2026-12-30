@@ -128,7 +128,7 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		}
 		removeFolder(b, f.ID)
 	case "create_task", "update_task":
-		if !ValidID(t.ID) {
+		if !ValidID(t.ID) || t.BlockedAt < 0 || strings.ContainsRune(t.BlockNote, 0) {
 			return ErrInvalid
 		}
 		if hasTask != (op.Type == "update_task") {
@@ -136,6 +136,9 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		}
 		if hasTask && op.ExpectedVersion > 0 && oldTask.Version != op.ExpectedVersion {
 			return ErrConflict
+		}
+		if !t.Paused {
+			t.BlockNote, t.BlockedAt = "", 0
 		}
 		t.Number, t.CreatedAt = oldTask.Number, oldTask.CreatedAt
 		if !hasTask {
