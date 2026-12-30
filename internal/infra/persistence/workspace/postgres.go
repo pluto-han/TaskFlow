@@ -65,7 +65,7 @@ func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
 	if err != nil {
 		return b, err
 	}
-	rows, err = tx.Query(ctx, `SELECT task_id::text,sort_key FROM next_order WHERE owner_id=$1`, user)
+	rows, err = tx.Query(ctx, `SELECT task_id::text,sort_key FROM next_order WHERE user_id=$1`, user)
 	if err != nil {
 		return b, err
 	}
@@ -289,10 +289,10 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 		batch.Queue("INSERT INTO task_dependencies(owner_id,before_id,after_id) VALUES($1,$2,$3)", user, e.BeforeID, e.AfterID)
 	}
 	for id := range p.NextOrder {
-		batch.Queue("DELETE FROM next_order WHERE owner_id=$1 AND task_id=$2", user, id)
+		batch.Queue("DELETE FROM next_order WHERE user_id=$1 AND task_id=$2", user, id)
 	}
 	for id, key := range a.NextOrder {
-		batch.Queue("INSERT INTO next_order(owner_id,task_id,sort_key) VALUES($1,$2,$3)", user, id, key)
+		batch.Queue("INSERT INTO next_order(user_id,task_id,sort_key) VALUES($1,$2,$3)", user, id, key)
 	}
 	for id := range p.Tasks {
 		if _, ok := a.Tasks[id]; !ok {
