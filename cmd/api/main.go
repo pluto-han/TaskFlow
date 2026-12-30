@@ -44,6 +44,7 @@ import (
 	interfacesschedulermail "github.com/pluto-han/taskflow/internal/interfaces/scheduler/mail"
 	interfacesschedulernotification "github.com/pluto-han/taskflow/internal/interfaces/scheduler/notification"
 	interfacesschedulerrecurrence "github.com/pluto-han/taskflow/internal/interfaces/scheduler/recurrence"
+	"github.com/pluto-han/taskflow/internal/web"
 )
 
 func main() {
@@ -124,6 +125,14 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	if security.Selfhost && os.Getenv("TASKFLOW_AUTO_MIGRATE") != "false" {
+		if err := infradatabase.MigrateUp(cfg.DatabaseURL); err != nil {
+			dbCancel()
+			pool.Close()
+			log.Fatalf("Selfhost database migration failed: %v", err)
+		}
+		log.Print("Selfhost database migrations complete")
+	}
 	dbCancel()
 	defer pool.Close()
 
@@ -189,7 +198,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           router,
+		Handler:           web.Wrap(router, web.DistFS()),
 		BaseContext:       func(net.Listener) context.Context { return shutdownCtx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
