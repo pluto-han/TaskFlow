@@ -1,3 +1,4 @@
+import { generateUUID } from "../lib/uuid";
 import { getRemoteServerConfig, request } from "./client";
 import type { BrowserAuth } from "./types";
 import type {
@@ -71,7 +72,7 @@ export const dagApi = {
     request<Batch>(
       `/v1/undo/${seq}`,
       "POST",
-      { id: crypto.randomUUID() },
+      { id: generateUUID() },
       auth,
     ),
   history: (limit = 100) =>
@@ -80,7 +81,7 @@ export const dagApi = {
     request<Batch>(
       "/v1/example-plan",
       "POST",
-      { id: crypto.randomUUID() },
+      { id: generateUUID() },
       auth,
     ),
   tokens: () => request<{ tokens: WorkspaceToken[] }>("/v1/tokens", "GET"),

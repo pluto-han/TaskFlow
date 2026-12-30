@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
+import { generateUUID } from "../lib/uuid";
 import { useWorkspace } from "./store";
 import { nextTaskSortKey, sortKeyAfter, type WorkspaceFolder } from "./dag";
 import { FolderIcon } from "./folderIcons";
@@ -185,7 +186,7 @@ export function Sidebar({
     const parent_id = creatingIn;
     const last = children.get(parent_id)?.at(-1)?.sort_key ?? "";
     const folder = {
-      id: crypto.randomUUID(),
+      id: generateUUID(),
       parent_id,
       name: newName.trim(),
       sort_key: sortKeyAfter(last),

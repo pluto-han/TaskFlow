@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { nextTaskSortKey, type TaskPriority } from "./dag";
+import { generateUUID } from "../lib/uuid";
 import { DateRepeatDialog } from "./DateRepeatDialog";
 import { FolderIcon } from "./folderIcons";
 import { describeRepeatRule, formatShortDate, type RepeatRule } from "./repeat";
@@ -332,7 +333,7 @@ export function QuickAddModal({
     if (!effectiveTitle || submitting) return;
     setSubmitting(true);
     try {
-      const id = crypto.randomUUID();
+      const id = generateUUID();
       const sort_key = nextTaskSortKey(board.tasks, effectiveFolderId);
       const scheduled_date =
         parsed.scheduledDate || (defaultDate ? defaultDate : undefined);

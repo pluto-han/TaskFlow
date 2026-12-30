@@ -16,6 +16,7 @@ import {
   type WorkspaceTask,
 } from "./dag";
 import { buildCompleteTaskPatch } from "./repeat";
+import { generateUUID } from "../lib/uuid";
 import { QuickAddBar } from "./QuickAddBar";
 import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, resolveTimezone, workspaceDate } from "./shortSyntax";
@@ -465,7 +466,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
     e.preventDefault();
     const title = boardAddText.trim();
     if (!title) return;
-    const id = crypto.randomUUID();
+    const id = generateUUID();
     const ok = await mutate(
       [
         {

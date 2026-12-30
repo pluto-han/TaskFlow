@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Clock, Flag, Folder, Hash, Plus, Timer, X } from "lucide-react";
+import { generateUUID } from "../lib/uuid";
 import { nextTaskSortKey } from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { useWorkspace } from "./store";
@@ -195,7 +196,7 @@ export function QuickAddBar({
             {
               type: "create_task",
               task: {
-                id: crypto.randomUUID(),
+                id: generateUUID(),
                 title,
                 due: effectiveDue,
                 ...(priority ? { priority } : {}),

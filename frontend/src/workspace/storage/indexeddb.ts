@@ -1,5 +1,6 @@
 import { ApiError } from "../../api/client";
 import type { Batch, Operation } from "../../api/dag";
+import { generateUUID } from "../../lib/uuid";
 import {
   DEFAULT_WORKSPACE_PREFS,
   resolveWorkspacePrefs,
@@ -94,7 +95,7 @@ function createInitialMeta(): LocalWorkspaceMeta {
     seq: 0,
     next_task_number: 1,
     revision: 0,
-    device_id: crypto.randomUUID(),
+    device_id: generateUUID(),
   };
 }
 
@@ -422,7 +423,7 @@ export function createIndexedDBDriver(
           revision: current.meta.revision + 1,
         };
         const batch: Batch = {
-          id: crypto.randomUUID(),
+          id: generateUUID(),
           seq: nextSeq,
           actor: "You",
           created_at: ts,
@@ -456,7 +457,7 @@ export function createIndexedDBDriver(
 
     loadExamplePlan() {
       return serialize(async () => {
-        const folderId = crypto.randomUUID();
+        const folderId = generateUUID();
         const titles = [
           "Plan release",
           "Reserve domain",
@@ -464,7 +465,7 @@ export function createIndexedDBDriver(
           "QA",
           "Launch",
         ];
-        const taskIds = titles.map(() => crypto.randomUUID());
+        const taskIds = titles.map(() => generateUUID());
         const ops: Operation[] = [
           {
             type: "create_folder",
@@ -490,7 +491,7 @@ export function createIndexedDBDriver(
             edge: { before_id: taskIds[a], after_id: taskIds[b] },
           })),
         ];
-        return commitMutation(crypto.randomUUID(), ops);
+        return commitMutation(generateUUID(), ops);
       });
     },
 
@@ -510,7 +511,7 @@ export function createIndexedDBDriver(
         const ts = now();
         const normalized: WorkspaceTemplate = {
           ...structuredClone(template),
-          id: template.id || crypto.randomUUID(),
+          id: template.id || generateUUID(),
           name: template.name.trim(),
           created_at: template.created_at || ts,
           updated_at: ts,
@@ -530,7 +531,7 @@ export function createIndexedDBDriver(
       return serialize(async () => {
         const current = await ensureLoaded();
         const ops = parseTaskFlowImport(rawJson, current.board);
-        return commitMutation(crypto.randomUUID(), ops);
+        return commitMutation(generateUUID(), ops);
       });
     },
 

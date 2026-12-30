@@ -9,6 +9,7 @@ import {
 import { ApiError } from "../api/client";
 import type { Batch, Operation } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
+import { generateUUID } from "../lib/uuid";
 import {
   DEFAULT_WORKSPACE_PREFS,
   deriveView,
@@ -395,7 +396,7 @@ function createStore(driver: WorkspaceStorageDriver) {
     actions: {
       mutate: (ops: Operation[], label = "Workspace updated") =>
         write(
-          () => driver.applyMutations(crypto.randomUUID(), ops),
+          () => driver.applyMutations(generateUUID(), ops),
           label,
           ops,
         ),

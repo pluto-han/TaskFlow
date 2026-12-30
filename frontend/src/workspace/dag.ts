@@ -1,4 +1,5 @@
 import { generateKeyBetween } from "fractional-indexing";
+import { generateUUID } from "../lib/uuid";
 import type { RepeatRule } from "./repeat";
 
 export interface WorkspaceFolder {
@@ -579,7 +580,7 @@ export function extractFolderTemplate(
 
   const now = options.now ?? Date.now();
   return {
-    id: options.id ?? crypto.randomUUID(),
+    id: options.id ?? generateUUID(),
     name: options.name.trim() || folder.name,
     icon: folder.icon || "folder",
     color: folder.color || "#1B7A52",
@@ -618,7 +619,7 @@ export function instantiateTemplateOps(
   template: WorkspaceTemplate,
   options: InstantiateTemplateOptions,
 ): InstantiateTemplateResult {
-  const createId = options.createId ?? (() => crypto.randomUUID());
+  const createId = options.createId ?? (() => generateUUID());
   const folderId = createId();
   const rootLastKey = Object.values(options.existingFolders ?? {})
     .filter((f) => !f.parent_id)

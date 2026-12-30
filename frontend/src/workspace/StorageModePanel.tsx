@@ -9,6 +9,7 @@ import {
 } from "../api/client";
 import { dagApi } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
+import { generateUUID } from "../lib/uuid";
 import { exportWorkspaceJSON, ImportError, parseTaskFlowImport } from "./importExport";
 import { createIndexedDBDriver } from "./storage/indexeddb";
 import { setStorageMode } from "./storage/mode";
@@ -64,7 +65,7 @@ export function StorageModePanel({
         const remoteSnap = await dagApi.snapshot();
         try {
           const ops = parseTaskFlowImport(exportWorkspaceJSON(board), remoteSnap);
-          await dagApi.mutate({ csrfToken: "" }, crypto.randomUUID(), ops);
+          await dagApi.mutate({ csrfToken: "" }, generateUUID(), ops);
         } catch (err) {
           if (!(err instanceof ImportError)) throw err;
         }

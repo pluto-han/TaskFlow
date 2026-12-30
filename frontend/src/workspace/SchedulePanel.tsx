@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from "react";
 import { AlertTriangle, Lock, X } from "lucide-react";
+import { generateUUID } from "../lib/uuid";
 import {
   nextTaskSortKey,
   resolveWorkspacePrefs,
@@ -135,7 +136,7 @@ export function SchedulePanel({
     const parsed = parseQuickAdd(raw, { folders, today }, "en");
     const title = parsed.title.trim() || raw;
     const folderId = parsed.folderId || "";
-    const id = crypto.randomUUID();
+    const id = generateUUID();
     const ok = await mutate(
       [
         {
