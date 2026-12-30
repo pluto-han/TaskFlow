@@ -1,4 +1,5 @@
 import { generateKeyBetween } from "fractional-indexing";
+import type { RepeatRule } from "./repeat";
 
 export interface WorkspaceFolder {
   id: string;
@@ -32,7 +33,10 @@ export interface WorkspaceTask {
   start_date: string;
   due_from: string;
   due: string;
+  repeat?: RepeatRule;
   paused: boolean;
+  block_note?: string;
+  blocked_at?: number;
   archived: boolean;
   number: number;
   created_at: number;
@@ -442,3 +446,372 @@ export function countTodayReadyTasks(
   }
   return count;
 }
+
+export type TemplateAnchorMode = "end" | "start" | "none";
+
+export interface WorkspaceTemplateTask {
+  key: string;
+  title: string;
+  description?: string;
+  estimate_min?: number | null;
+  priority?: TaskPriority;
+  offset_days?: number | null;
+}
+
+export interface WorkspaceTemplateEdge {
+  before_key: string;
+  after_key: string;
+}
+
+export interface WorkspaceTemplate {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  anchor_mode: TemplateAnchorMode;
+  tasks: WorkspaceTemplateTask[];
+  edges: WorkspaceTemplateEdge[];
+  built_in?: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseIsoDateUtc(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+export function addDaysIso(iso: string, deltaDays: number): string {
+  if (!ISO_DATE_RE.test(iso)) return "";
+  const ms = parseIsoDateUtc(iso) + deltaDays * 86_400_000;
+  const d = new Date(ms);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function diffDaysIso(dateA: string, dateB: string): number {
+  return Math.round((parseIsoDateUtc(dateA) - parseIsoDateUtc(dateB)) / 86_400_000);
+}
+
+export interface ExtractFolderTemplateOptions {
+  id?: string;
+  name: string;
+  anchorMode: TemplateAnchorMode;
+  includeDetails: boolean;
+  now?: number;
+}
+
+export function extractFolderTemplate(
+  board: WorkspaceBoard,
+  folderId: string,
+  options: ExtractFolderTemplateOptions,
+): WorkspaceTemplate {
+  const folder = board.folders[folderId];
+  if (!folder) throw new Error(`folder not found: ${folderId}`);
+
+  const rawTasks = Object.values(board.tasks).filter(
+    (t) => t.folder_id === folderId && !t.archived,
+  );
+  const taskIdSet = new Set(rawTasks.map((t) => t.id));
+  const internalEdges = board.edges.filter(
+    (e) => taskIdSet.has(e.before_id) && taskIdSet.has(e.after_id),
+  );
+  const graph = index(
+    internalEdges,
+    rawTasks.map((t) => t.id),
+  );
+  const topoIds = topo(graph);
+  const orderedIds =
+    topoIds.length === rawTasks.length
+      ? topoIds
+      : rawTasks
+          .slice()
+          .sort((a, b) => compare(a.sort_key, b.sort_key) || compare(a.id, b.id))
+          .map((t) => t.id);
+
+  const taskDates = new Map<string, string>();
+  for (const id of orderedIds) {
+    const t = board.tasks[id];
+    const d = (t.due || t.scheduled_date || "").slice(0, 10);
+    if (ISO_DATE_RE.test(d)) taskDates.set(id, d);
+  }
+
+  let anchorDate = "";
+  if (options.anchorMode !== "none" && taskDates.size > 0) {
+    const sortedDates = Array.from(taskDates.values()).sort();
+    anchorDate =
+      options.anchorMode === "end"
+        ? sortedDates[sortedDates.length - 1]
+        : sortedDates[0];
+  }
+
+  const keyByTaskId = new Map<string, string>();
+  const templateTasks: WorkspaceTemplateTask[] = orderedIds.map((id, idx) => {
+    const key = `t${idx + 1}`;
+    keyByTaskId.set(id, key);
+    const t = board.tasks[id];
+    const d = taskDates.get(id);
+    const offset_days =
+      options.anchorMode === "none" || !anchorDate || !d
+        ? null
+        : diffDaysIso(d, anchorDate);
+    const item: WorkspaceTemplateTask = {
+      key,
+      title: t.title,
+      offset_days,
+    };
+    if (options.includeDetails) {
+      if (t.description) item.description = t.description;
+      if (t.estimate_min != null) item.estimate_min = t.estimate_min;
+      if (t.priority) item.priority = t.priority;
+    }
+    return item;
+  });
+
+  const templateEdges: WorkspaceTemplateEdge[] = internalEdges.map((e) => ({
+    before_key: keyByTaskId.get(e.before_id)!,
+    after_key: keyByTaskId.get(e.after_id)!,
+  }));
+
+  const now = options.now ?? Date.now();
+  return {
+    id: options.id ?? crypto.randomUUID(),
+    name: options.name.trim() || folder.name,
+    icon: folder.icon || "folder",
+    color: folder.color || "#1B7A52",
+    anchor_mode: options.anchorMode,
+    tasks: templateTasks,
+    edges: templateEdges,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+export interface InstantiateTemplateOptions {
+  folderName: string;
+  targetDate?: string;
+  existingFolders?: Record<string, WorkspaceFolder>;
+  createId?: () => string;
+}
+
+export interface InstantiateTemplateResult {
+  folderId: string;
+  taskIdsByKey: Record<string, string>;
+  ops: Array<
+    | {
+        type: "create_folder";
+        folder: Pick<WorkspaceFolder, "id" | "name"> & Partial<WorkspaceFolder>;
+      }
+    | {
+        type: "create_task";
+        task: Pick<WorkspaceTask, "id" | "title"> & Partial<WorkspaceTask>;
+      }
+    | { type: "add_dependency"; edge: WorkspaceEdge }
+  >;
+}
+
+export function instantiateTemplateOps(
+  template: WorkspaceTemplate,
+  options: InstantiateTemplateOptions,
+): InstantiateTemplateResult {
+  const createId = options.createId ?? (() => crypto.randomUUID());
+  const folderId = createId();
+  const rootLastKey = Object.values(options.existingFolders ?? {})
+    .filter((f) => !f.parent_id)
+    .reduce((max, f) => (f.sort_key > max ? f.sort_key : max), "");
+  const folderSortKey = sortKeyAfter(rootLastKey);
+
+  const ops: InstantiateTemplateResult["ops"] = [
+    {
+      type: "create_folder",
+      folder: {
+        id: folderId,
+        parent_id: "",
+        name: options.folderName.trim() || template.name,
+        color: template.color || "#1B7A52",
+        icon: template.icon || "folder",
+        description: "",
+        sort_mode: "manual",
+        sort_key: folderSortKey,
+        archived: false,
+        hidden_from_next: false,
+        pinned: false,
+      },
+    },
+  ];
+
+  const validTarget =
+    template.anchor_mode !== "none" &&
+    Boolean(options.targetDate && ISO_DATE_RE.test(options.targetDate));
+
+  const taskIdsByKey: Record<string, string> = {};
+  let prevTaskKey = "";
+  for (const item of template.tasks) {
+    const taskId = createId();
+    taskIdsByKey[item.key] = taskId;
+    prevTaskKey = sortKeyAfter(prevTaskKey);
+    const computedDate =
+      validTarget && item.offset_days != null
+        ? addDaysIso(options.targetDate!, item.offset_days)
+        : "";
+    ops.push({
+      type: "create_task",
+      task: {
+        id: taskId,
+        folder_id: folderId,
+        title: item.title,
+        description: item.description ?? "",
+        sort_key: prevTaskKey,
+        status: "open",
+        priority: item.priority ?? "",
+        estimate_min: item.estimate_min ?? null,
+        scheduled_date: computedDate || undefined,
+        due: computedDate,
+        due_from: "",
+        start_date: "",
+        paused: false,
+        archived: false,
+      },
+    });
+  }
+
+  for (const e of template.edges) {
+    const before_id = taskIdsByKey[e.before_key];
+    const after_id = taskIdsByKey[e.after_key];
+    if (before_id && after_id && before_id !== after_id) {
+      ops.push({
+        type: "add_dependency",
+        edge: { before_id, after_id },
+      });
+    }
+  }
+
+  return { folderId, taskIdsByKey, ops };
+}
+
+export const BUILT_IN_TEMPLATES: WorkspaceTemplate[] = [
+  {
+    id: "builtin-software-release",
+    name: "Software Release (vX.Y)",
+    icon: "rocket",
+    color: "#1B7A52",
+    anchor_mode: "end",
+    built_in: true,
+    created_at: 0,
+    updated_at: 0,
+    tasks: [
+      {
+        key: "t1",
+        title: "Verify DB migration rollback",
+        estimate_min: 45,
+        priority: "high",
+        offset_days: -3,
+      },
+      {
+        key: "t2",
+        title: "Finalize SSE reconnect backoff",
+        estimate_min: 90,
+        priority: "high",
+        offset_days: -2,
+      },
+      {
+        key: "t3",
+        title: "Run staging smoke suite & cut RC",
+        estimate_min: 60,
+        priority: "medium",
+        offset_days: -1,
+      },
+      {
+        key: "t4",
+        title: "Publish release notes & changelog",
+        estimate_min: 30,
+        priority: "medium",
+        offset_days: 0,
+      },
+    ],
+    edges: [
+      { before_key: "t1", after_key: "t2" },
+      { before_key: "t2", after_key: "t3" },
+      { before_key: "t3", after_key: "t4" },
+    ],
+  },
+  {
+    id: "builtin-weekly-sprint",
+    name: "Weekly Sprint Cycle",
+    icon: "layers",
+    color: "#2563EB",
+    anchor_mode: "start",
+    built_in: true,
+    created_at: 0,
+    updated_at: 0,
+    tasks: [
+      {
+        key: "t1",
+        title: "Triage backlog & lock sprint scope",
+        estimate_min: 45,
+        offset_days: 0,
+      },
+      {
+        key: "t2",
+        title: "Implement core milestone PRs",
+        estimate_min: 180,
+        offset_days: 2,
+      },
+      {
+        key: "t3",
+        title: "Run QA pass & demo walkthrough",
+        estimate_min: 60,
+        offset_days: 4,
+      },
+    ],
+    edges: [
+      { before_key: "t1", after_key: "t2" },
+      { before_key: "t2", after_key: "t3" },
+    ],
+  },
+  {
+    id: "builtin-paper-submission",
+    name: "Research Paper Submission",
+    icon: "book-open",
+    color: "#7C3AED",
+    anchor_mode: "end",
+    built_in: true,
+    created_at: 0,
+    updated_at: 0,
+    tasks: [
+      {
+        key: "t1",
+        title: "Finalize benchmark experiments & tables",
+        estimate_min: 180,
+        offset_days: -5,
+      },
+      {
+        key: "t2",
+        title: "Draft methodology & evaluation sections",
+        estimate_min: 150,
+        offset_days: -3,
+      },
+      {
+        key: "t3",
+        title: "Advisor review & camera-ready polish",
+        estimate_min: 90,
+        offset_days: -1,
+      },
+      {
+        key: "t4",
+        title: "Upload PDF & artifact bundle",
+        estimate_min: 30,
+        offset_days: 0,
+      },
+    ],
+    edges: [
+      { before_key: "t1", after_key: "t2" },
+      { before_key: "t2", after_key: "t3" },
+      { before_key: "t3", after_key: "t4" },
+    ],
+  },
+];
