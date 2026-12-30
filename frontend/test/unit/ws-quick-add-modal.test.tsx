@@ -108,4 +108,35 @@ describe("QuickAddModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /Add task/i }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+
+  it("supports custom Folder and Priority popovers and unified Due dialog without native selects", async () => {
+    const { getLastOps } = setupModal();
+    const input = await screen.findByLabelText("Task title");
+
+    // No native selects or date inputs inside the toolbar
+    expect(document.querySelector(".qam-toolbar select")).toBeNull();
+    expect(document.querySelector('.qam-toolbar input[type="date"]')).toBeNull();
+
+    // Pick folder from styled popover
+    fireEvent.click(screen.getByRole("button", { name: "Task folder" }));
+    fireEvent.click(screen.getByRole("option", { name: "Frontend & DAG" }));
+
+    // Pick priority from styled popover
+    fireEvent.click(screen.getByRole("button", { name: "Task priority" }));
+    fireEvent.click(screen.getByRole("option", { name: "High" }));
+
+    // Submit
+    fireEvent.change(input, { target: { value: "Ship quick add redesign" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add task/i }));
+
+    await waitFor(() => expect(getLastOps()).toHaveLength(1));
+    expect(getLastOps()[0]).toMatchObject({
+      type: "create_task",
+      task: {
+        title: "Ship quick add redesign",
+        folder_id: "f-front",
+        priority: "high",
+      },
+    });
+  });
 });
