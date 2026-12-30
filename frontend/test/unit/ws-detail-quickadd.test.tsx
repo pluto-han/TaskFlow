@@ -209,10 +209,10 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   );
   expect(screen.getByLabelText("Priority: high")).toBeVisible();
 
-  // More menu must not duplicate Pause
+  // More menu must not duplicate Pause and offers instant Skip task
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   expect(screen.queryByRole("menuitem", { name: /Pause/i })).toBeNull();
-  expect(screen.getByRole("menuitem", { name: "Drop" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Skip task" })).toBeVisible();
   expect(screen.getByRole("menuitem", { name: "Delete" })).toBeVisible();
 
   // Esc discards unsaved Markdown edit; Cmd/Ctrl+Enter saves
@@ -237,6 +237,42 @@ it("renders GFM, edits with the current version, omits legacy #N/actor noise, an
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(screen.queryByLabelText("Description")).toBeNull();
   expect(await screen.findByText("Saved via Done")).toBeVisible();
+});
+
+it("supports Custom defer by days (start_date only) and Block (until resumed) with note", async () => {
+  const { op } = await setup();
+
+  // Open Defer -> Custom… -> Defer by days (3 days)
+  fireEvent.click(screen.getByRole("button", { name: "Defer" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Custom…/i }));
+  const daysInput = screen.getByLabelText("Defer by days count");
+  fireEvent.change(daysInput, { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Defer task" }));
+  await waitFor(() =>
+    expect(op()).toMatchObject({
+      type: "update_task",
+      task: { start_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+    }),
+  );
+  expect((op() as { task: { paused?: boolean } }).task.paused).not.toBe(true);
+
+  // Open Defer -> Custom… -> Block (until resumed) with optional note
+  fireEvent.click(screen.getByRole("button", { name: "Defer" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Custom…/i }));
+  fireEvent.click(
+    screen.getByRole("radio", { name: /Block \(until resumed\)/i }),
+  );
+  fireEvent.change(screen.getByLabelText("Block note"), {
+    target: { value: "Mentor reviewing PR #412" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Block task" }));
+  await waitFor(() =>
+    expect(op()).toMatchObject({
+      type: "update_task",
+      task: { paused: true, block_note: "Mentor reviewing PR #412" },
+    }),
+  );
+  expect(screen.getByRole("button", { name: "Resume task" })).toBeVisible();
 });
 it("defers on the workspace calendar via scheduled_date and only deletes on confirmation", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
