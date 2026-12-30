@@ -4,10 +4,20 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FormEvent,
 } from "react";
-import { AlertTriangle, Lock } from "lucide-react";
-import { resolveWorkspacePrefs, type WorkspaceTask } from "./dag";
-import { resolveTimezone, workspaceDate } from "./shortSyntax";
+import { AlertTriangle, Lock, X } from "lucide-react";
+import {
+  nextTaskSortKey,
+  resolveWorkspacePrefs,
+  type WorkspaceTask,
+} from "./dag";
+import {
+  folderOptions,
+  parseQuickAdd,
+  resolveTimezone,
+  workspaceDate,
+} from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TASK_DRAG_MIME } from "./TaskRow";
 import {
@@ -103,7 +113,55 @@ export function SchedulePanel({
   const [shiftPrompt, setShiftPrompt] = useState<DownstreamShift[] | null>(
     null,
   );
+  const [dragSlot, setDragSlot] = useState<{
+    day: string;
+    anchorMin: number;
+    currentMin: number;
+  } | null>(null);
+  const [createSlot, setCreateSlot] = useState<{
+    day: string;
+    startMin: number;
+    durationMin: number;
+  } | null>(null);
+  const [createInput, setCreateInput] = useState("");
   const hoverTimer = useRef<number | undefined>(undefined);
+  const folders = useMemo(() => folderOptions(board.folders), [board.folders]);
+
+  async function submitDragCreate(e: FormEvent) {
+    e.preventDefault();
+    if (!createSlot) return;
+    const raw = createInput.trim();
+    if (!raw) return;
+    const parsed = parseQuickAdd(raw, { folders, today }, "en");
+    const title = parsed.title.trim() || raw;
+    const folderId = parsed.folderId || "";
+    const id = crypto.randomUUID();
+    const ok = await mutate(
+      [
+        {
+          type: "create_task",
+          task: {
+            id,
+            folder_id: folderId,
+            title,
+            sort_key: nextTaskSortKey(board.tasks, folderId),
+            status: "open",
+            priority: parsed.priority,
+            estimate_min: parsed.estimateMin ?? createSlot.durationMin,
+            due: parsed.due,
+            scheduled_date: createSlot.day,
+            scheduled_start_min: createSlot.startMin,
+            scheduled_duration_min: createSlot.durationMin,
+          },
+        },
+      ],
+      `Scheduled "${title}"`,
+    );
+    if (ok) {
+      setCreateSlot(null);
+      setCreateInput("");
+    }
+  }
 
   useEffect(() => {
     const id = window.setInterval(
@@ -339,6 +397,52 @@ export function SchedulePanel({
                     defaultDur;
                   void commitSchedule(task, day, startMin, dur);
                 }}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  if (
+                    (e.target as HTMLElement).closest(
+                      ".sched-block, .sched-drag-create-pop",
+                    )
+                  ) {
+                    return;
+                  }
+                  if (createSlot) {
+                    setCreateSlot(null);
+                    setCreateInput("");
+                    return;
+                  }
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  const startMin = pointerToStartMin(e, e.currentTarget);
+                  setDragSlot({
+                    day,
+                    anchorMin: startMin,
+                    currentMin: startMin + snapStep,
+                  });
+                }}
+                onPointerMove={(e) => {
+                  if (!dragSlot || dragSlot.day !== day) return;
+                  const cur = pointerToStartMin(e, e.currentTarget);
+                  setDragSlot((prev) =>
+                    prev && prev.day === day ? { ...prev, currentMin: cur } : prev,
+                  );
+                }}
+                onPointerUp={(e) => {
+                  if (!dragSlot || dragSlot.day !== day) return;
+                  e.currentTarget.releasePointerCapture?.(e.pointerId);
+                  const cur = pointerToStartMin(e, e.currentTarget);
+                  const startMin = Math.min(dragSlot.anchorMin, cur);
+                  const endMin = Math.max(dragSlot.anchorMin, cur);
+                  const durationMin = Math.max(
+                    snapStep,
+                    Math.min(endHour * 60 - startMin, endMin - startMin || defaultDur),
+                  );
+                  setDragSlot(null);
+                  setCreateSlot({ day, startMin, durationMin });
+                  setCreateInput("");
+                }}
+                onPointerCancel={() => {
+                  setDragSlot(null);
+                }}
               >
                 {hours.map((h, i) => (
                   <div
@@ -357,6 +461,95 @@ export function SchedulePanel({
                     <span className="sched-now-dot" />
                   </div>
                 )}
+
+                {(() => {
+                  const activeSel =
+                    dragSlot?.day === day
+                      ? {
+                          startMin: Math.min(dragSlot.anchorMin, dragSlot.currentMin),
+                          durationMin: Math.max(
+                            snapStep,
+                            Math.abs(dragSlot.currentMin - dragSlot.anchorMin),
+                          ),
+                        }
+                      : createSlot?.day === day
+                        ? {
+                            startMin: createSlot.startMin,
+                            durationMin: createSlot.durationMin,
+                          }
+                        : null;
+                  if (!activeSel) return null;
+                  const topPx =
+                    ((activeSel.startMin - startHour * 60) / 60) * PX_PER_HOUR;
+                  const heightPx = Math.max(
+                    24,
+                    (activeSel.durationMin / 60) * PX_PER_HOUR,
+                  );
+                  return (
+                    <>
+                      <div
+                        className="sched-drag-select"
+                        style={{ top: topPx, height: heightPx }}
+                        aria-hidden="true"
+                      >
+                        <span>
+                          {formatMinuteOfDay(activeSel.startMin, use12h)} –{" "}
+                          {formatMinuteOfDay(
+                            activeSel.startMin + activeSel.durationMin,
+                            use12h,
+                          )}{" "}
+                          ({formatDurationShort(activeSel.durationMin)})
+                        </span>
+                      </div>
+                      {createSlot?.day === day && (
+                        <form
+                          className="sched-drag-create-pop"
+                          role="dialog"
+                          aria-label="Quick create scheduled task"
+                          style={{ top: topPx + heightPx + 6 }}
+                          onSubmit={submitDragCreate}
+                          onPointerDown={(e) => e.stopPropagation()}
+                        >
+                          <div className="sdc-head">
+                            <span>
+                              {formatMinuteOfDay(createSlot.startMin, use12h)} –{" "}
+                              {formatMinuteOfDay(
+                                createSlot.startMin + createSlot.durationMin,
+                                use12h,
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-btn sm"
+                              aria-label="Cancel quick create"
+                              onClick={() => {
+                                setCreateSlot(null);
+                                setCreateInput("");
+                              }}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                          <input
+                            autoFocus
+                            type="text"
+                            aria-label="Scheduled task title"
+                            placeholder="Task title… (@folder !high)"
+                            value={createInput}
+                            onChange={(e) => setCreateInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                e.preventDefault();
+                                setCreateSlot(null);
+                                setCreateInput("");
+                              }
+                            }}
+                          />
+                        </form>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {placed.map((p) => {
                   const blockStyle: CSSProperties = {
