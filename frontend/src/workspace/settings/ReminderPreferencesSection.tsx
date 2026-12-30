@@ -11,23 +11,6 @@ interface ReminderPreferencesSectionProps {
   timezone?: string;
 }
 
-const LEAD_OPTIONS = [
-  { value: 5, label: "5 min before" },
-  { value: 15, label: "15 min before" },
-  { value: 30, label: "30 min before" },
-  { value: 60, label: "1 hour before" },
-  { value: 1440, label: "1 day before" },
-];
-
-const PRIORITY_OPTIONS: Array<{
-  value: NotificationRules["priority_filter"];
-  label: string;
-}> = [
-  { value: "all", label: "All tasks" },
-  { value: "p1_p2", label: "P1 & P2" },
-  { value: "p1", label: "P1 only" },
-];
-
 export function ReminderPreferencesSection({
   timezone,
 }: ReminderPreferencesSectionProps) {
@@ -122,54 +105,6 @@ export function ReminderPreferencesSection({
                   <h3 id="reminder-rules-heading" className="row-name">
                     Reminder Rules
                   </h3>
-                </div>
-              </div>
-
-              <div className="ws-pref-row">
-                <label htmlFor="pref-lead-time" className="row-name">
-                  Default lead time
-                </label>
-                <select
-                  id="pref-lead-time"
-                  className="ws-pref-select"
-                  value={rules.default_lead_minutes}
-                  disabled={busy}
-                  onChange={(e) =>
-                    void save({
-                      ...rules,
-                      default_lead_minutes: Number(e.target.value),
-                    })
-                  }
-                >
-                  {LEAD_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ws-pref-row">
-                <span className="row-name">Priority</span>
-                <div
-                  className="ws-seg-control"
-                  role="group"
-                  aria-label="Priority"
-                >
-                  {PRIORITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={`ws-seg-btn${rules.priority_filter === opt.value ? " active" : ""}`}
-                      aria-pressed={rules.priority_filter === opt.value}
-                      disabled={busy}
-                      onClick={() =>
-                        void save({ ...rules, priority_filter: opt.value })
-                      }
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
                 </div>
               </div>
 

@@ -51,14 +51,18 @@ it("loads and updates reminder rules, quiet hours, and morning digest preference
   render(<ReminderPreferencesSection timezone="Europe/Berlin" />);
   await screen.findByRole("heading", { name: "Reminder Rules" });
   expect(screen.getByText("Europe/Berlin")).toBeVisible();
+  expect(screen.queryByLabelText("Default lead time")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Priority" }),
+  ).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "P1 & P2" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Skip blocked tasks" }));
   await waitFor(() =>
     expect(update).toHaveBeenCalledWith(
       { csrfToken: "test" },
       expect.objectContaining({
         prefs_version: 3,
-        notifications: expect.objectContaining({ priority_filter: "p1_p2" }),
+        notifications: expect.objectContaining({ skip_blocked: false }),
       }),
     ),
   );

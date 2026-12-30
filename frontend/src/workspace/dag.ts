@@ -19,6 +19,10 @@ export interface WorkspaceFolder {
 
 export type TaskPriority = "" | "low" | "medium" | "high";
 
+export interface TaskReminder {
+  lead_minutes?: number;
+}
+
 export interface WorkspaceTask {
   id: string;
   folder_id: string;
@@ -35,6 +39,7 @@ export interface WorkspaceTask {
   due_from: string;
   due: string;
   repeat?: RepeatRule;
+  reminder?: TaskReminder | null;
   paused: boolean;
   block_note?: string;
   blocked_at?: number;
