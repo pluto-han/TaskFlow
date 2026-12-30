@@ -7,7 +7,7 @@ import {
 } from "react";
 import { AlertTriangle, Lock } from "lucide-react";
 import { resolveWorkspacePrefs, type WorkspaceTask } from "./dag";
-import { workspaceDate } from "./shortSyntax";
+import { resolveTimezone, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TASK_DRAG_MIME } from "./TaskRow";
 import {
@@ -85,7 +85,7 @@ export function SchedulePanel({
   const use12h = prefs.time_format === "12h";
   const snapStep = prefs.snap_minutes;
   const defaultDur = prefs.default_duration_min;
-  const timezone = board.timezone || "UTC";
+  const timezone = resolveTimezone(board.timezone);
   const today = workspaceDate(timezone);
 
   const [nowMin, setNowMin] = useState(() => nowMinutesInZone(timezone));

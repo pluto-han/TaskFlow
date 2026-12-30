@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DailyStatsPopover } from "../../src/workspace/DailyStatsPopover";
 import { DetailPane } from "../../src/workspace/DetailPane";
 import { SchedulePanel } from "../../src/workspace/SchedulePanel";
@@ -13,7 +13,13 @@ vi.mock("../../src/auth/AuthProvider", () => ({
   }),
 }));
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 

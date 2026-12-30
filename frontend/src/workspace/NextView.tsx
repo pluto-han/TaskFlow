@@ -14,7 +14,7 @@ import {
   type WorkspaceBoard,
   type WorkspaceTask,
 } from "./dag";
-import { plusDays } from "./shortSyntax";
+import { plusDays, resolveTimezone } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
 import { TaskRow, useListKeyboardNav } from "./TaskRow";
 import {
@@ -46,7 +46,7 @@ function folderPath(board: WorkspaceBoard, id: string) {
 function formatTodayHeader(timezone: string) {
   try {
     return new Intl.DateTimeFormat(undefined, {
-      timeZone: timezone || "UTC",
+      timeZone: resolveTimezone(timezone),
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -189,7 +189,7 @@ export function NextView({
   const hydratedSeq = useRef<number | null>(null);
 
   const todayFormat = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: board.timezone || "UTC",
+    timeZone: resolveTimezone(board.timezone),
   });
   const today = todayFormat.format(new Date());
   const nextWeek = plusDays(today, 7);

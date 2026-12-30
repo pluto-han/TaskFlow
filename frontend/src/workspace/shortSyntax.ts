@@ -1,8 +1,20 @@
 import type { TaskPriority, WorkspaceBoard } from "./dag";
 
+export function browserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function resolveTimezone(timezone?: string): string {
+  return timezone || browserTimezone();
+}
+
 export function workspaceDate(timezone: string) {
   return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: timezone || "UTC",
+    timeZone: resolveTimezone(timezone),
   }).format(new Date());
 }
 export function plusDays(today: string, days: number) {

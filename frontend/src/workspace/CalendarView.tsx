@@ -13,7 +13,7 @@ import {
 } from "./dag";
 import { QuickAddBar } from "./QuickAddBar";
 import { SchedulePanel } from "./SchedulePanel";
-import { plusDays, workspaceDate } from "./shortSyntax";
+import { plusDays, resolveTimezone, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
 import { TaskRow } from "./TaskRow";
@@ -155,7 +155,7 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const prefs = resolveWorkspacePrefs(board.prefs);
   const sundayStart = prefs.week_start === "sunday";
   const weekdays = sundayStart ? WEEKDAYS_SUN : WEEKDAYS_MON;
-  const timezone = board.timezone || "UTC";
+  const timezone = resolveTimezone(board.timezone);
   const today = workspaceDate(timezone);
   const [todayY, todayM] = parseIso(today);
 

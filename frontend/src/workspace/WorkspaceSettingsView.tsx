@@ -20,6 +20,7 @@ import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
 import { AccountSettingsTab } from "./settings/AccountSettingsTab";
 import { PluginsSettingsTab } from "./settings/PluginsSettingsTab";
 import { SecuritySettingsTab } from "./settings/SecuritySettingsTab";
+import { resolveTimezone } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { ACCENT_PRESETS, type useWorkspaceTheme } from "./theme";
 import { formatDurationShort, formatMinuteOfDay } from "./timeGrid";
@@ -227,7 +228,7 @@ export function WorkspaceSettingsView({
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const file = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const timezone = board.timezone || "UTC";
+  const timezone = resolveTimezone(board.timezone);
   const prefs = resolveWorkspacePrefs(board.prefs);
   const schemeIndex = schemes.findIndex(([id]) => id === theme.scheme);
   const densityIndex = DENSITY_OPTIONS.findIndex(

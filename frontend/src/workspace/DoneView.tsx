@@ -36,6 +36,7 @@ import {
   type DoneItem,
 } from "./doneModel";
 import { plusDays, workspaceDate } from "./shortSyntax";
+import { resolveTimezone } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
 import { UndoButton } from "./UndoSnackbar";
@@ -97,7 +98,7 @@ export function DoneView({
   const { board, seq, mutate, taskActors, completedAt, syncState } =
     useWorkspace();
   const { authorize } = useAuth();
-  const timezone = board.timezone || "UTC";
+  const timezone = resolveTimezone(board.timezone);
   const today = workspaceDate(timezone);
 
   const [history, setHistory] = useState<Batch[] | null>();

@@ -15,6 +15,7 @@ import { folderOpenTasks, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
 import { FolderIcon } from "./folderIcons";
 import { plainRail, railLayout } from "./rail";
+import { resolveTimezone } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskRow } from "./TaskRow";
 
@@ -124,7 +125,7 @@ export function FolderListView({
   const [completed, setCompleted] = useState(false);
   const folder = inbox ? undefined : board.folders[folderId];
   const today = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: board.timezone || "UTC",
+    timeZone: resolveTimezone(board.timezone),
   }).format(new Date());
 
   const subfolders = inbox
