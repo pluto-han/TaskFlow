@@ -212,6 +212,7 @@
   gap: 8px;
 }
 
+.tf-ws .ws-sync-btn,
 .ws-sync-btn {
   display: inline-flex;
   align-items: center;
@@ -232,21 +233,25 @@
   cursor: not-allowed;
 }
 
+.tf-ws .ws-sync-btn.primary,
 .ws-sync-btn.primary {
   background: var(--on-surface, #141517);
   color: var(--group-bg, #ffffff);
 }
 
+.tf-ws .ws-sync-btn.secondary,
 .ws-sync-btn.secondary {
   background: var(--bg-subtle, #f3f4f6);
   color: var(--on-surface, #141517);
 }
 
+.tf-ws .ws-sync-btn.danger,
 .ws-sync-btn.danger {
   background: var(--status-danger-bg, #feecec);
   color: var(--status-danger, #dc2626);
 }
 
+.tf-ws .ws-sync-btn.danger-outline,
 .ws-sync-btn.danger-outline {
   background: var(--status-danger-bg, #feecec);
   border-color: var(--status-danger, #dc2626);
@@ -262,6 +267,7 @@
   background: var(--bg-subtle, #f3f4f6);
 }
 
+.tf-ws .ws-sync-seg button,
 .ws-sync-seg button {
   height: 26px;
   padding: 0 10px;
@@ -274,6 +280,7 @@
   cursor: pointer;
 }
 
+.tf-ws .ws-sync-seg button[aria-pressed="true"],
 .ws-sync-seg button[aria-pressed="true"] {
   background: var(--group-bg, #ffffff);
   color: var(--on-surface, #141517);
@@ -304,7 +311,9 @@
   color: var(--on-surface-variant, #525866);
 }
 
+.tf-ws .ws-sync-field input,
 .ws-sync-field input {
+  width: 100%;
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
