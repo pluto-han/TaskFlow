@@ -230,6 +230,59 @@ it("sizes drag-over ghost to match the dragged task duration", async () => {
   setActiveDraggedTaskId(null);
 });
 
+it("supports drag-to-create on an empty time slot with inline quick-create popover", async () => {
+  const { createIndexedDBDriver, createMemoryRecordStore } = await import(
+    "../../src/workspace/storage/indexeddb"
+  );
+  const driver = createIndexedDBDriver({
+    store: createMemoryRecordStore(),
+    requestPersistence: async () => true,
+  });
+
+  const { container } = render(
+    <WorkspaceProvider driver={driver}>
+      <SchedulePanel days={[today]} onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+  const col = await waitFor(() => {
+    const el = container.querySelector(`.sched-day-col[data-day="${today}"]`);
+    expect(el).not.toBeNull();
+    return el as HTMLElement;
+  });
+  vi.spyOn(col, "getBoundingClientRect").mockReturnValue({
+    top: 0,
+    left: 0,
+    right: 300,
+    bottom: 888,
+    width: 300,
+    height: 888,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+
+  // Drag from 15:00 (6h after 09:00 = 444px) to 16:30 (7.5h = 555px)
+  fireEvent.pointerDown(col, { button: 0, clientY: 444 });
+  fireEvent.pointerMove(col, { clientY: 555 });
+  fireEvent.pointerUp(col, { clientY: 555 });
+
+  const input = await screen.findByLabelText("Scheduled task title");
+  fireEvent.change(input, { target: { value: "Draft v1.0 migration guide" } });
+  fireEvent.submit(input.closest("form")!);
+
+  await waitFor(async () => {
+    const snap = await driver.loadSnapshot();
+    const created = Object.values(snap.board.tasks).find(
+      (t) => t.title === "Draft v1.0 migration guide",
+    );
+    expect(created).toMatchObject({
+      scheduled_date: today,
+      scheduled_start_min: 900,
+      scheduled_duration_min: 90,
+    });
+  });
+});
+
 it("allows adding, editing, and clearing schedule and estimate from DetailPane", async () => {
   vi.stubGlobal("EventSource", undefined);
   const fetchMock = vi
