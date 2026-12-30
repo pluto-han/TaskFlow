@@ -52,6 +52,16 @@ export function createRemoteServerDriver(
     loadExamplePlan() {
       return authorize(dagApi.examplePlan);
     },
+    async listTemplates() {
+      const res = await authorize(dagApi.listTemplates);
+      return Array.isArray(res?.templates) ? res.templates : [];
+    },
+    saveTemplate(template) {
+      return authorize((auth) => dagApi.saveTemplate(auth, template));
+    },
+    deleteTemplate(id) {
+      return authorize((auth) => dagApi.deleteTemplate(auth, id));
+    },
     subscribe(onWake, onState) {
       return openSyncStream(onWake, onState);
     },
