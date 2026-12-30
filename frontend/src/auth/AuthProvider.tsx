@@ -14,10 +14,13 @@ import type {
   LoginRequest,
   User,
 } from "../api/types";
+import type { StorageMode } from "../workspace/storage/driver";
+import { getStorageMode } from "../workspace/storage/mode";
 
 type Session = { credentials: BrowserAuth; user: User; expiresAt: number };
 type Auth = {
   authorize<T>(operation: (credentials: BrowserAuth) => Promise<T>): Promise<T>;
+  storageMode: StorageMode;
   user: User | null;
   expiresAt: number | null;
   startup: "loading" | "ready" | "error";
@@ -45,11 +48,21 @@ function restored(value: BrowserSession): Session {
   };
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({
+  children,
+  storageMode: storageModeProp,
+}: {
+  children: ReactNode;
+  storageMode?: StorageMode;
+}) {
+  const storageMode = storageModeProp ?? getStorageMode();
+  const isLocal = storageMode === "local";
   // The login credential is in an HttpOnly cookie. Only CSRF/user data live here.
   const [session, setSession] = useState<Session | null>(null);
   const current = useRef<Session | null>(null);
-  const [startup, setStartup] = useState<Auth["startup"]>("loading");
+  const [startup, setStartup] = useState<Auth["startup"]>(
+    isLocal ? "ready" : "loading",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -198,6 +211,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [begin, clear, notify, restore]);
 
   useEffect(() => {
+    if (isLocal) {
+      // Local-only mode does not contact a remote auth server.
+      return;
+    }
     // Bootstrap synchronizes React with the server session; loading starts true.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void restore(true);
@@ -218,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       channel.current = null;
       window.removeEventListener("focus", focus);
     };
-  }, [restore, refresh]);
+  }, [isLocal, restore, refresh]);
 
   useEffect(() => {
     if (!session) return;
@@ -277,6 +294,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         authorize,
+        storageMode,
         user: session?.user ?? null,
         expiresAt: session?.expiresAt ?? null,
         startup,

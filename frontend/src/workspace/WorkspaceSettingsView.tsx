@@ -219,7 +219,8 @@ export function WorkspaceSettingsView({
 }: {
   theme: ReturnType<typeof useWorkspaceTheme>;
 }) {
-  const { board, mutate } = useWorkspace();
+  const { board, mutate, storageMode } = useWorkspace();
+  const isLocal = storageMode === "local";
   const [params, setParams] = useSearchParams();
   const activeTab = resolveTab(params.get("tab"));
   const activeMeta = ALL_TABS.find((t) => t.id === activeTab) ?? ALL_TABS[0];
@@ -883,6 +884,20 @@ export function WorkspaceSettingsView({
 
           {activeTab === "data" && (
             <div className="group settings">
+              {isLocal && (
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p className="row-name" style={{ margin: 0 }}>
+                      Local-Only browser storage (IndexedDB)
+                    </p>
+                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
+                      Your tasks and dependencies stay strictly in this browser.
+                      Clearing browser site data will erase your workspace—export
+                      a JSON backup regularly.
+                    </p>
+                  </div>
+                </div>
+              )}
               <button type="button" className="row" onClick={download}>
                 <div className="row-inner">
                   <Download size={18} color="var(--on-surface-variant)" />
@@ -957,10 +972,61 @@ export function WorkspaceSettingsView({
             </div>
           )}
 
-          {activeTab === "notifications" && <PluginsSettingsTab />}
+          {activeTab === "notifications" &&
+            (isLocal ? (
+              <div className="group settings">
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p className="row-name" style={{ margin: 0 }}>
+                      Notifications &amp; Discord require a TaskFlow server
+                    </p>
+                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
+                      You are currently running in Local-Only mode. Connect a
+                      self-hosted or cloud TaskFlow server to configure Discord
+                      reminders.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <PluginsSettingsTab />
+            ))}
           {activeTab === "developer" && <AgentSettingsView embedded />}
-          {activeTab === "profile" && <AccountSettingsTab />}
-          {activeTab === "security" && <SecuritySettingsTab />}
+          {activeTab === "profile" &&
+            (isLocal ? (
+              <div className="group settings">
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p className="row-name" style={{ margin: 0 }}>
+                      No account required in Local-Only mode
+                    </p>
+                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
+                      Your workspace is stored directly in this browser without
+                      signing in.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <AccountSettingsTab />
+            ))}
+          {activeTab === "security" &&
+            (isLocal ? (
+              <div className="group settings">
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p className="row-name" style={{ margin: 0 }}>
+                      Password &amp; sessions require a TaskFlow server
+                    </p>
+                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
+                      Local-Only mode has no remote account sessions to manage.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <SecuritySettingsTab />
+            ))}
           </section>
         </div>
       </div>

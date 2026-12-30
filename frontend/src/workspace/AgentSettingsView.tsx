@@ -57,7 +57,8 @@ export function AgentSettingsView({
 }: {
   embedded?: boolean;
 }) {
-  const { authorize } = useAuth();
+  const { authorize, storageMode } = useAuth();
+  const isLocal = storageMode === "local";
   const [tokens, setTokens] = useState<WorkspaceToken[]>();
   const [config, setConfig] = useState<Awaited<
     ReturnType<typeof dagApi.mcpConfig>
@@ -73,6 +74,7 @@ export function AgentSettingsView({
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    if (isLocal) return;
     let active = true;
     authorize(dagApi.tokens).then(
       ({ tokens }) => {
@@ -93,7 +95,26 @@ export function AgentSettingsView({
     return () => {
       active = false;
     };
-  }, [authorize]);
+  }, [authorize, isLocal]);
+
+  if (isLocal) {
+    return (
+      <div className={embedded ? "group settings" : "ws-page"}>
+        <div className="row no-hover">
+          <div className="ws-settings-stack">
+            <p className="row-name" style={{ margin: 0 }}>
+              Agent &amp; MCP requires a TaskFlow server
+            </p>
+            <p className="folder-sub" style={{ margin: "6px 0 0" }}>
+              You are running in Web Local-Only mode (IndexedDB). Connect a
+              self-hosted or cloud TaskFlow server to issue API tokens and use
+              MCP endpoints.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   async function create() {
     if (!name.trim() || busy || secret || !tokens) return;

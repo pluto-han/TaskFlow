@@ -334,9 +334,10 @@ function Workspace() {
 }
 
 export function CalmWorkspacePage() {
-  const { user } = useAuth();
+  const { user, storageMode } = useAuth();
   const { pathname, search } = useLocation();
-  if (!user) return <Navigate to={loginTarget(pathname + search)} replace />;
+  if (storageMode !== "local" && !user)
+    return <Navigate to={loginTarget(pathname + search)} replace />;
   return (
     <WorkspaceProvider>
       <Workspace />

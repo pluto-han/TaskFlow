@@ -18,6 +18,7 @@ import {
   type BoardView,
 } from "./dag";
 import type { StorageMode, WorkspaceStorageDriver } from "./storage/driver";
+import { createIndexedDBDriver } from "./storage/indexeddb";
 import { createRemoteServerDriver } from "./storage/remote";
 
 const empty: WorkspaceBoard = {
@@ -435,9 +436,14 @@ export function WorkspaceProvider({
   children: ReactNode;
   driver?: WorkspaceStorageDriver;
 }) {
-  const { authorize } = useAuth();
+  const { authorize, storageMode } = useAuth();
   const [store] = useState(() =>
-    createStore(driver ?? createRemoteServerDriver(authorize)),
+    createStore(
+      driver ??
+        (storageMode === "local"
+          ? createIndexedDBDriver()
+          : createRemoteServerDriver(authorize)),
+    ),
   );
   const state = useSyncExternalStore(store.subscribe, store.read);
   useEffect(() => store.start(), [store]);
