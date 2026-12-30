@@ -333,3 +333,81 @@ it("filters to overdue, due-today, and scheduled-today tasks in today mode", asy
   expect(screen.queryByText("Soon")).toBeNull();
   expect(screen.queryByText("Free")).toBeNull();
 });
+
+it("renders collapsible Blocked section for paused tasks in Today view", async () => {
+  setup({
+    ...empty,
+    tasks: {
+      ReadyOne: task("ReadyOne"),
+      BlockedOne: {
+        ...task("BlockedOne"),
+        paused: true,
+        block_note: "Mentor reviewing PR #412",
+        blocked_at: 1766995200000,
+      },
+    },
+  });
+  await screen.findByText("ReadyOne");
+  const blockedSection = screen.getByRole("region", { name: "Blocked" });
+  expect(blockedSection).toBeVisible();
+  expect(screen.getByText("BlockedOne")).toBeVisible();
+});
+
+it("shows DAG-aware Rollover banner for yesterday unfinished tasks and surfaces downstream conflict shift", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-30T10:00Z"));
+  vi.stubGlobal("EventSource", undefined);
+
+  const { createIndexedDBDriver, createMemoryRecordStore } = await import(
+    "../../src/workspace/storage/indexeddb"
+  );
+  const driver = createIndexedDBDriver({
+    store: createMemoryRecordStore(),
+    requestPersistence: async () => true,
+  });
+  const t1 = "11111111-1111-4111-8111-111111111101";
+  const t2 = "11111111-1111-4111-8111-111111111102";
+  await driver.applyMutations(crypto.randomUUID(), [
+    {
+      type: "create_task",
+      task: {
+        id: t1,
+        title: "Finalize SSE",
+        scheduled_date: "2026-12-29",
+      },
+    },
+    {
+      type: "create_task",
+      task: {
+        id: t2,
+        title: "Run staging smoke suite",
+        scheduled_date: "2026-12-30",
+      },
+    },
+    { type: "add_dependency", edge: { before_id: t1, after_id: t2 } },
+  ]);
+
+  render(
+    <WorkspaceProvider driver={driver}>
+      <NextView mode="today" onSelect={vi.fn()} />
+    </WorkspaceProvider>,
+  );
+
+  expect(
+    await screen.findByText(/1 unfinished task from Tue, Dec 29/i),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Move all to Today" }));
+
+  expect(
+    await screen.findByText(/Downstream schedule conflict detected/i),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Shift to Thu, Dec 31/i }));
+  await waitFor(() =>
+    expect(
+      screen.queryByText(/Downstream schedule conflict detected/i),
+    ).toBeNull(),
+  );
+  const snap = await driver.loadSnapshot();
+  expect(snap.board.tasks[t1].scheduled_date).toBe("2026-12-30");
+  expect(snap.board.tasks[t2].scheduled_date).toBe("2026-12-31");
+});
