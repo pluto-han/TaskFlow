@@ -91,4 +91,22 @@ describe("Web local-only mode", () => {
     ).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("redirects /login straight to the workspace in local mode", async () => {
+    setStorageMode("local");
+    const fetchMock = vi.fn(() => {
+      throw new Error("Unexpected network request in local mode");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("EventSource", undefined);
+
+    render(
+      <MemoryRouter initialEntries={["/login?returnTo=%2Ftoday"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByPlaceholderText(/Add a task/i)).toBeVisible();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

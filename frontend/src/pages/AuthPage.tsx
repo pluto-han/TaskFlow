@@ -25,7 +25,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const pending = useRef<AbortController | null>(null);
   const locked = useRef(false);
   useEffect(() => () => pending.current?.abort(), []);
-  if (auth.user) return <Navigate to={destination} replace />;
+  if (auth.storageMode === "local" || auth.user)
+    return <Navigate to={destination} replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
