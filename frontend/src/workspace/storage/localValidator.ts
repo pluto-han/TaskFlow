@@ -254,6 +254,16 @@ function normalizeTask(
       ? now
       : prev.completed_at ?? 0;
 
+  const paused = Boolean(input.paused);
+  const block_note = paused ? (input.block_note ?? "").trim() : "";
+  const blocked_at = !paused
+    ? undefined
+    : input.blocked_at !== undefined && input.blocked_at > 0
+      ? input.blocked_at
+      : prev?.paused && prev.blocked_at
+        ? prev.blocked_at
+        : now;
+
   const task: WorkspaceTask = {
     id: input.id,
     folder_id: input.folder_id ?? "",
@@ -265,13 +275,23 @@ function normalizeTask(
     start_date: input.start_date ?? "",
     due_from: input.due_from ?? "",
     due: input.due ?? "",
-    paused: Boolean(input.paused),
+    paused,
     archived: Boolean(input.archived),
     number: prev ? prev.number : allocateNumber(),
     created_at: prev ? prev.created_at : now,
     completed_at,
     version: (prev?.version ?? 0) + 1,
   };
+
+  if (input.repeat && input.repeat.kind !== "none") {
+    task.repeat = structuredClone(input.repeat);
+  }
+  if (block_note) {
+    task.block_note = block_note;
+  }
+  if (blocked_at !== undefined) {
+    task.blocked_at = blocked_at;
+  }
 
   if (input.estimate_min !== undefined && input.estimate_min !== null) {
     task.estimate_min = input.estimate_min;
@@ -346,6 +366,18 @@ export function validateBoard(board: WorkspaceBoard): void {
       throw new ApiError("INVALID_INPUT", 400);
     }
     if (!isValidTimeboxing(t)) {
+      throw new ApiError("INVALID_INPUT", 400);
+    }
+    if (
+      t.block_note !== undefined &&
+      (typeof t.block_note !== "string" || t.block_note.length > 500)
+    ) {
+      throw new ApiError("INVALID_INPUT", 400);
+    }
+    if (
+      t.blocked_at !== undefined &&
+      (!Number.isInteger(t.blocked_at) || t.blocked_at < 0)
+    ) {
       throw new ApiError("INVALID_INPUT", 400);
     }
     if (t.folder_id !== "" && !board.folders[t.folder_id]) {
