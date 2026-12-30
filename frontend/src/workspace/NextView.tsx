@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router";
 import {
+  AlertTriangle,
   ChevronDown,
   FolderTree,
+  Plus,
+  RotateCcw,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useWorkspace } from "./store";
 import {
@@ -52,6 +56,17 @@ function formatTodayHeader(timezone: string) {
   } catch {
     return "";
   }
+}
+
+function formatDayLabel(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(d);
 }
 
 function formatDueDisplay(deadline: string) {
@@ -154,6 +169,7 @@ interface NextProps {
   selectedId?: string;
   query?: string;
   quickAdd?: ReactNode;
+  onQuickAdd?: () => void;
 }
 
 export function NextView({
@@ -163,6 +179,7 @@ export function NextView({
   selectedId = "",
   query = "",
   quickAdd,
+  onQuickAdd,
 }: NextProps) {
   const inRouter = useInRouterContext();
   const {
@@ -181,6 +198,9 @@ export function NextView({
   const [byFolder, setByFolder] = useState(false);
   const [loading, setLoading] = useState(false);
   const [doneTodayOpen, setDoneTodayOpen] = useState(false);
+  const [rolloverDismissed, setRolloverDismissed] = useState(false);
+  const [rolloverMovedIds, setRolloverMovedIds] = useState<string[]>([]);
+  const [conflictDismissed, setConflictDismissed] = useState(false);
   const [historyCompletedAt, setHistoryCompletedAt] = useState<
     Record<string, number>
   >({});
@@ -190,6 +210,8 @@ export function NextView({
     timeZone: resolveTimezone(board.timezone),
   });
   const today = todayFormat.format(new Date());
+  const yesterday = plusDays(today, -1);
+  const tomorrow = plusDays(today, 1);
   const nextWeek = plusDays(today, 7);
   const filter = query.trim().toLowerCase();
 
@@ -253,7 +275,12 @@ export function NextView({
 
   const doneToday = Object.values(board.tasks)
     .filter((task) => {
-      if (task.status !== "done" || task.archived) return false;
+      if (
+        (task.status !== "done" && task.status !== "dropped") ||
+        task.archived
+      ) {
+        return false;
+      }
       if (folderHiddenOrArchived(task.folder_id)) return false;
       const ms =
         task.completed_at || completedAt[task.id] || historyCompletedAt[task.id];
@@ -279,7 +306,24 @@ export function NextView({
     childrenById.get(before_id)!.push(after_id);
   }
 
+  const yesterdayIdSet = new Set(
+    !rolloverDismissed
+      ? Object.values(board.tasks)
+          .filter(
+            (t) =>
+              t.status === "open" &&
+              !t.paused &&
+              !t.archived &&
+              !folderHiddenOrArchived(t.folder_id) &&
+              t.scheduled_date === yesterday &&
+              (!filter || t.title.toLowerCase().includes(filter)),
+          )
+          .map((t) => t.id)
+      : [],
+  );
+
   const filteredIds = view.next_tasks.filter((id) => {
+    if (yesterdayIdSet.has(id)) return false;
     if (mode === "today" && !isTodayFocusTask(board, view, id, today)) {
       return false;
     }
@@ -417,6 +461,123 @@ export function NextView({
     );
   }
 
+  function skipTask(task: WorkspaceTask) {
+    const unlockCount = view.summary[task.id]?.unlocks ?? 0;
+    const shortTitle =
+      task.title.length > 26 ? `${task.title.slice(0, 26)}…` : task.title;
+    const label =
+      unlockCount > 0
+        ? `Skipped "${shortTitle}" · Unlocked ${unlockCount} ${unlockCount === 1 ? "task" : "tasks"}`
+        : `Skipped "${shortTitle}"`;
+    void mutate(
+      [
+        {
+          type: "update_task",
+          expected_version: task.version,
+          task: { ...task, status: "dropped" },
+        },
+      ],
+      label,
+    );
+  }
+
+  const blockedIds = Object.values(board.tasks)
+    .filter(
+      (t) =>
+        t.status === "open" &&
+        t.paused &&
+        !t.archived &&
+        !folderHiddenOrArchived(t.folder_id) &&
+        (!filter ||
+          t.title.toLowerCase().includes(filter) ||
+          (t.block_note ?? "").toLowerCase().includes(filter)),
+    )
+    .sort((a, b) => (b.blocked_at ?? 0) - (a.blocked_at ?? 0))
+    .map((t) => t.id);
+
+  const yesterdayTasks = Object.values(board.tasks).filter(
+    (t) =>
+      t.status === "open" &&
+      !t.paused &&
+      !t.archived &&
+      !folderHiddenOrArchived(t.folder_id) &&
+      t.scheduled_date === yesterday &&
+      (!filter || t.title.toLowerCase().includes(filter)),
+  );
+
+  const activeConflictIds = (() => {
+    if (conflictDismissed || !rolloverMovedIds.length) return [];
+    const movedSet = new Set(
+      rolloverMovedIds.filter((id) => {
+        const t = board.tasks[id];
+        return t && t.status === "open" && !t.archived && t.scheduled_date === today;
+      }),
+    );
+    if (!movedSet.size) return [];
+    const conflicts = new Set<string>();
+    for (const edge of board.edges) {
+      if (!movedSet.has(edge.before_id)) continue;
+      const child = board.tasks[edge.after_id];
+      if (
+        child &&
+        child.status === "open" &&
+        !child.archived &&
+        child.scheduled_date &&
+        child.scheduled_date <= today
+      ) {
+        conflicts.add(child.id);
+      }
+    }
+    return Array.from(conflicts);
+  })();
+
+  async function moveAllYesterdayToToday() {
+    if (!yesterdayTasks.length) return;
+    const ops = yesterdayTasks.map((t) => ({
+      type: "update_task" as const,
+      expected_version: t.version,
+      task: { ...t, scheduled_date: today },
+    }));
+    const ok = await mutate(
+      ops,
+      `Moved ${yesterdayTasks.length} ${yesterdayTasks.length === 1 ? "task" : "tasks"} to Today`,
+    );
+    if (!ok) return;
+    setConflictDismissed(false);
+    setRolloverMovedIds(yesterdayTasks.map((t) => t.id));
+  }
+
+  async function shiftConflictingDownstream() {
+    const targets = activeConflictIds
+      .map((id) => board.tasks[id])
+      .filter(
+        (t): t is WorkspaceTask =>
+          Boolean(
+            t &&
+              t.status === "open" &&
+              !t.archived &&
+              t.scheduled_date &&
+              t.scheduled_date <= today,
+          ),
+      );
+    if (!targets.length) {
+      setConflictDismissed(true);
+      return;
+    }
+    const ok = await mutate(
+      targets.map((t) => ({
+        type: "update_task" as const,
+        expected_version: t.version,
+        task: { ...t, scheduled_date: tomorrow },
+      })),
+      `Shifted ${targets.length} downstream ${targets.length === 1 ? "task" : "tasks"} to ${formatDayLabel(tomorrow)}`,
+    );
+    if (ok) {
+      setConflictDismissed(true);
+      setRolloverMovedIds([]);
+    }
+  }
+
   const visibleIds = sections.flatMap((s) => (folded.has(s.key) ? [] : s.ids));
   const [cursorId, setCursorId] = useListKeyboardNav(
     visibleIds,
@@ -433,7 +594,7 @@ export function NextView({
       <TaskRow
         key={task.id}
         task={task}
-        status="done"
+        status={task.status === "dropped" ? "dropped" : "done"}
         today={today}
         folder={folder}
         showFolder={Boolean(folder)}
@@ -506,6 +667,7 @@ export function NextView({
         chainOpen={chainOpen}
         onToggleChain={() => toggleChain(id)}
         onToggleDone={() => complete(task)}
+        onSkip={() => skipTask(task)}
         onSelect={() => {
           setCursorId(id);
           onSelect(id);
@@ -535,6 +697,17 @@ export function NextView({
           </div>
         </div>
         <div className="head-actions">
+          {onQuickAdd && (
+            <button
+              type="button"
+              className="icon-btn sm header-add-btn"
+              aria-label="New task"
+              title="New task (N)"
+              onClick={onQuickAdd}
+            >
+              <Plus size={16} />
+            </button>
+          )}
           <button
             type="button"
             className={`chip${byFolder ? " on" : ""}`}
@@ -548,6 +721,90 @@ export function NextView({
       </header>
       {quickAdd}
       <div className="main-scroll">
+        {yesterdayTasks.length > 0 && !rolloverDismissed && (
+          <div className="rollover-banner" role="region" aria-label="Unfinished tasks from yesterday">
+            <div className="rollover-banner-main">
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>
+                {yesterdayTasks.length} unfinished{" "}
+                {yesterdayTasks.length === 1 ? "task" : "tasks"} from{" "}
+                {formatDayLabel(yesterday)}
+              </span>
+            </div>
+            <div className="rollover-banner-actions">
+              <button
+                type="button"
+                className="chip on"
+                onClick={() => void moveAllYesterdayToToday()}
+              >
+                Move all to Today
+              </button>
+              <button
+                type="button"
+                className="icon-btn sm"
+                aria-label="Dismiss rollover banner"
+                onClick={() => setRolloverDismissed(true)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeConflictIds.length > 0 && (
+          <div className="rollover-conflict-banner" role="status">
+            <div className="rollover-banner-main">
+              <AlertTriangle size={14} aria-hidden="true" />
+              <span>
+                Downstream schedule conflict detected
+                {board.tasks[activeConflictIds[0]]
+                  ? ` · "${board.tasks[activeConflictIds[0]].title}"`
+                  : ""}
+              </span>
+            </div>
+            <div className="rollover-banner-actions">
+              <button
+                type="button"
+                className="chip on"
+                onClick={() => void shiftConflictingDownstream()}
+              >
+                Shift to {formatDayLabel(tomorrow)}
+              </button>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setConflictDismissed(true)}
+              >
+                Keep
+              </button>
+            </div>
+          </div>
+        )}
+
+        {yesterdayTasks.length > 0 && !rolloverDismissed && (
+          <section aria-label="From yesterday">
+            <h2 className="group-title muted">
+              <button
+                type="button"
+                className="fold-title"
+                aria-expanded={!folded.has("from-yesterday")}
+                onClick={() => toggleFold("from-yesterday")}
+              >
+                <span className="chev" aria-hidden="true">
+                  <ChevronDown size={14} />
+                </span>
+                <span>From yesterday</span>
+                <span className="fold-count">{yesterdayTasks.length}</span>
+              </button>
+            </h2>
+            <Fold open={!folded.has("from-yesterday")}>
+              <div className="group">
+                {yesterdayTasks.map((t) => renderRow(t.id))}
+              </div>
+            </Fold>
+          </section>
+        )}
+
         {sections.map((section) => {
           const isFolded = folded.has(section.key);
           return (
@@ -617,6 +874,63 @@ export function NextView({
               </p>
             )}
           </>
+        )}
+
+        {blockedIds.length > 0 && (
+          <section aria-label="Blocked">
+            <h2 className="group-title muted">
+              <button
+                type="button"
+                className="fold-title"
+                aria-expanded={!folded.has("blocked")}
+                onClick={() => toggleFold("blocked")}
+              >
+                <span className="chev" aria-hidden="true">
+                  <ChevronDown size={14} />
+                </span>
+                <span>Blocked</span>
+                <span className="fold-count">{blockedIds.length}</span>
+              </button>
+            </h2>
+            <Fold open={!folded.has("blocked")}>
+              <div className="group">
+                {blockedIds.map((id) => {
+                  const task = board.tasks[id];
+                  const folder = board.folders[task.folder_id];
+                  return (
+                    <TaskRow
+                      key={id}
+                      task={task}
+                      status="paused"
+                      today={today}
+                      deadline={task.due}
+                      folder={folder}
+                      showFolder={!byFolder && Boolean(folder)}
+                      showTimeSpine
+                      selected={selectedId === id}
+                      onToggleDone={() =>
+                        void mutate(
+                          [
+                            {
+                              type: "update_task",
+                              task: {
+                                ...task,
+                                paused: false,
+                                block_note: "",
+                              },
+                              expected_version: task.version,
+                            },
+                          ],
+                          "Task resumed",
+                        )
+                      }
+                      onSelect={() => onSelect(id)}
+                    />
+                  );
+                })}
+              </div>
+            </Fold>
+          </section>
         )}
 
         {doneToday.length > 0 && (
