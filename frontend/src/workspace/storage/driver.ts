@@ -1,0 +1,30 @@
+import type { Batch, Operation } from "../../api/dag";
+import type { WorkspaceBoard } from "../dag";
+
+export type StorageMode = "local" | "remote";
+
+export interface WorkspaceSnapshot {
+  board: WorkspaceBoard;
+  seq: number;
+}
+
+export interface WorkspaceChangesPage {
+  seq: number;
+  latest_seq: number;
+  batches: Batch[];
+  has_more: boolean;
+}
+
+export interface WorkspaceStorageDriver {
+  readonly mode: StorageMode;
+  loadSnapshot(): Promise<WorkspaceSnapshot>;
+  loadChanges?(since: number, limit?: number): Promise<WorkspaceChangesPage>;
+  applyMutations(id: string, ops: Operation[]): Promise<Batch>;
+  undo(seq: number): Promise<Batch>;
+  loadHistory(limit?: number): Promise<Batch[]>;
+  loadExamplePlan(): Promise<Batch>;
+  subscribe?(
+    onWake: (seq: number) => void,
+    onState: (state: "synced" | "reconnecting") => void,
+  ): () => void;
+}

@@ -15,8 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { dagApi, type Batch } from "../api/dag";
-import { useAuth } from "../auth/AuthProvider";
+import type { Batch } from "../api/dag";
 import { Fold, RowFold } from "./Fold";
 import { FolderIcon } from "./folderIcons";
 import {
@@ -95,9 +94,8 @@ export function DoneView({
   onSelect: (id: string) => void;
   selectedId?: string;
 }) {
-  const { board, seq, mutate, taskActors, completedAt, syncState } =
+  const { board, seq, mutate, loadHistory, taskActors, completedAt, syncState } =
     useWorkspace();
-  const { authorize } = useAuth();
   const timezone = resolveTimezone(board.timezone);
   const today = workspaceDate(timezone);
 
@@ -130,8 +128,8 @@ export function DoneView({
   useEffect(() => {
     if (loading) return;
     let active = true;
-    authorize(() => dagApi.history(100)).then(
-      ({ batches }) => {
+    loadHistory(100).then(
+      (batches) => {
         if (active) setHistory(batches);
       },
       () => {
@@ -141,7 +139,7 @@ export function DoneView({
     return () => {
       active = false;
     };
-  }, [authorize, seq, loading]);
+  }, [loadHistory, seq, loading]);
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 

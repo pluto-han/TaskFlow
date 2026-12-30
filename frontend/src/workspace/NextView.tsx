@@ -5,8 +5,6 @@ import {
   FolderTree,
   Sparkles,
 } from "lucide-react";
-import { dagApi } from "../api/dag";
-import { useAuth } from "../auth/AuthProvider";
 import { useWorkspace } from "./store";
 import {
   isTodayFocusTask,
@@ -166,7 +164,6 @@ export function NextView({
   query = "",
   quickAdd,
 }: NextProps) {
-  const { authorize } = useAuth();
   const inRouter = useInRouterContext();
   const {
     board,
@@ -175,6 +172,7 @@ export function NextView({
     unlockedIds,
     completedAt,
     mutate,
+    loadHistory,
     loadExamplePlan,
     syncState,
   } = useWorkspace();
@@ -221,10 +219,10 @@ export function NextView({
     if (hydratedSeq.current === seq) return;
     hydratedSeq.current = seq;
     let active = true;
-    Promise.resolve(authorize(() => dagApi.history(100)))
-      .then((res) => {
-        if (!active || !Array.isArray(res?.batches)) return;
-        const sorted = [...res.batches].sort((a, b) => a.seq - b.seq);
+    Promise.resolve(loadHistory(100))
+      .then((batches) => {
+        if (!active || !Array.isArray(batches)) return;
+        const sorted = [...batches].sort((a, b) => a.seq - b.seq);
         const derived: Record<string, number> = {};
         for (const batch of sorted) {
           for (const id of Object.keys(batch.effects?.before?.tasks ?? {})) {
@@ -251,7 +249,7 @@ export function NextView({
     return () => {
       active = false;
     };
-  }, [authorize, needsHistory, seq, storeReady]);
+  }, [loadHistory, needsHistory, seq, storeReady]);
 
   const doneToday = Object.values(board.tasks)
     .filter((task) => {

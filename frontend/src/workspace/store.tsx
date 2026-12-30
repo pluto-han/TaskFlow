@@ -7,8 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError } from "../api/client";
-import { dagApi, openSyncStream, type Batch, type Operation } from "../api/dag";
-import type { BrowserAuth } from "../api/types";
+import type { Batch, Operation } from "../api/dag";
 import { useAuth } from "../auth/AuthProvider";
 import {
   DEFAULT_WORKSPACE_PREFS,
@@ -18,6 +17,8 @@ import {
   type WorkspaceEdge,
   type BoardView,
 } from "./dag";
+import type { StorageMode, WorkspaceStorageDriver } from "./storage/driver";
+import { createRemoteServerDriver } from "./storage/remote";
 
 const empty: WorkspaceBoard = {
   folders: {},
@@ -144,6 +145,7 @@ interface State {
   board: WorkspaceBoard;
   view: BoardView;
   seq: number;
+  storageMode: StorageMode;
   syncState: "loading" | "synced" | "reconnecting" | "error";
   undoToast: { seq: number; actor: string; label: string } | null;
   unlockedIds: ReadonlySet<string>;
@@ -152,11 +154,12 @@ interface State {
   lastError: ApiError | null;
 }
 
-function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
+function createStore(driver: WorkspaceStorageDriver) {
   let state: State = {
     board: empty,
     view: deriveView(empty),
     seq: 0,
+    storageMode: driver.mode,
     syncState: "loading",
     undoToast: null,
     unlockedIds: new Set(),
@@ -207,16 +210,8 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     return result;
   }
   async function snapshot() {
-    const {
-      seq,
-      folders,
-      tasks,
-      edges,
-      next_order,
-      timezone,
-      prefs,
-      prefs_version,
-    } = await authorize(dagApi.snapshot);
+    const { seq, board } = await driver.loadSnapshot();
+    const tasks = board.tasks;
     const completedAt: Record<string, number> = {};
     for (const [id, ms] of Object.entries(state.completedAt)) {
       if (tasks[id]?.status === "done" || tasks[id]?.status === "dropped")
@@ -233,13 +228,9 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     }
     patch({
       ...display({
-        folders,
-        tasks,
-        edges,
-        next_order,
-        timezone,
-        prefs: resolveWorkspacePrefs(prefs),
-        prefs_version: prefs_version ?? 0,
+        ...board,
+        prefs: resolveWorkspacePrefs(board.prefs),
+        prefs_version: board.prefs_version ?? 0,
       }),
       seq,
       taskActors: {},
@@ -276,10 +267,14 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     });
   }
   async function catchUp() {
+    if (!driver.loadChanges) {
+      await snapshot();
+      return;
+    }
     try {
       for (;;) {
         const since = state.seq;
-        const page = await authorize(() => dagApi.changes(since));
+        const page = await driver.loadChanges(since);
         for (const batch of page.batches)
           if (batch.seq > state.seq) apply(batch);
         // The global clock may advance without a delivery for this user.
@@ -295,7 +290,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     }
   }
   function write(
-    send: (auth: BrowserAuth) => Promise<Batch>,
+    send: () => Promise<Batch>,
     label: string,
     ops?: Operation[],
     undoSeq?: number,
@@ -329,7 +324,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       }
       let batch: Batch;
       try {
-        batch = await authorize(send);
+        batch = await send();
       } catch (err) {
         patch({
           board: base.board,
@@ -372,7 +367,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     start() {
       active = true;
       void run(snapshot);
-      const close = openSyncStream(
+      const close = driver.subscribe?.(
         (seq) => {
           if (seq > state.seq)
             void run(async () => {
@@ -389,7 +384,7 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
       );
       return () => {
         active = false;
-        close();
+        close?.();
       };
     },
     midnight() {
@@ -398,13 +393,15 @@ function createStore(authorize: ReturnType<typeof useAuth>["authorize"]) {
     actions: {
       mutate: (ops: Operation[], label = "Workspace updated") =>
         write(
-          (auth) => dagApi.mutate(auth, crypto.randomUUID(), ops),
+          () => driver.applyMutations(crypto.randomUUID(), ops),
           label,
           ops,
         ),
       undo: (seq: number) =>
-        write((auth) => dagApi.undo(auth, seq), "", undefined, seq),
-      loadExamplePlan: () => write(dagApi.examplePlan, "Loaded Ship v1.0"),
+        write(() => driver.undo(seq), "", undefined, seq),
+      loadHistory: (limit = 100) => driver.loadHistory(limit),
+      loadExamplePlan: () =>
+        write(() => driver.loadExamplePlan(), "Loaded Ship v1.0"),
       refreshSnapshot: () => run(snapshot),
       dismissUndo: () => patch({ undoToast: null }),
       clearError: () => patch({ lastError: null }),
@@ -431,9 +428,17 @@ function untilMidnight(timeZone: string) {
 const Context = createContext<
   (State & ReturnType<typeof createStore>["actions"]) | null
 >(null);
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider({
+  children,
+  driver,
+}: {
+  children: ReactNode;
+  driver?: WorkspaceStorageDriver;
+}) {
   const { authorize } = useAuth();
-  const [store] = useState(() => createStore(authorize));
+  const [store] = useState(() =>
+    createStore(driver ?? createRemoteServerDriver(authorize)),
+  );
   const state = useSyncExternalStore(store.subscribe, store.read);
   useEffect(() => store.start(), [store]);
   const zone = state.board.timezone;

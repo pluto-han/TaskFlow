@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceProvider, useWorkspace } from "../../src/workspace/store";
+import type { WorkspaceStorageDriver } from "../../src/workspace/storage/driver";
 import { ApiError } from "../../src/api/client";
+import { DEFAULT_WORKSPACE_PREFS } from "../../src/workspace/dag";
 
 vi.mock("../../src/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -186,4 +189,101 @@ it("tracks per-write success across queued mutations", async () => {
   expect(results).toEqual([false, true]);
   expect(ws.current.lastError).toBeNull();
   expect(ws.current.board.tasks.a.title).toBe("Updated");
+});
+
+it("runs entirely through an injected WorkspaceStorageDriver without network calls", async () => {
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+  vi.stubGlobal("EventSource", undefined);
+
+  const localTask = {
+    id: "t-local",
+    folder_id: "",
+    title: "Offline task",
+    description: "",
+    sort_key: "a0",
+    status: "open" as const,
+    start_date: "",
+    due_from: "",
+    due: "",
+    paused: false,
+    archived: false,
+    number: 1,
+    created_at: 1000,
+    completed_at: 0,
+    version: 1,
+  };
+  const emptyBoard = {
+    folders: {},
+    tasks: {},
+    edges: [],
+    next_order: {},
+    timezone: "UTC",
+    prefs: DEFAULT_WORKSPACE_PREFS,
+    prefs_version: 0,
+  };
+  const historyBatch = {
+    id: "b-1",
+    seq: 2,
+    actor: "You",
+    created_at: 2000,
+    undo_of_seq: 0,
+    effects: {
+      before: emptyBoard,
+      after: {
+        ...emptyBoard,
+        tasks: { [localTask.id]: { ...localTask, status: "done" as const, version: 2 } },
+      },
+    },
+  };
+  const driver: WorkspaceStorageDriver = {
+    mode: "local",
+    loadSnapshot: vi.fn(async () => ({
+      seq: 1,
+      board: { ...emptyBoard, tasks: { [localTask.id]: localTask } },
+    })),
+    applyMutations: vi.fn(async () => historyBatch),
+    undo: vi.fn(async () => ({
+      id: "b-undo",
+      seq: 3,
+      actor: "You",
+      created_at: 3000,
+      undo_of_seq: 2,
+      effects: {
+        before: historyBatch.effects.after,
+        after: { ...emptyBoard, tasks: { [localTask.id]: { ...localTask, version: 3 } } },
+      },
+    })),
+    loadHistory: vi.fn(async () => [historyBatch]),
+    loadExamplePlan: vi.fn(async () => historyBatch),
+  };
+
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <WorkspaceProvider driver={driver}>{children}</WorkspaceProvider>
+  );
+  const { result } = renderHook(useWorkspace, { wrapper });
+  await waitFor(() => expect(result.current.syncState).toBe("synced"));
+
+  expect(result.current.storageMode).toBe("local");
+  expect(result.current.board.tasks["t-local"].title).toBe("Offline task");
+
+  await act(async () => {
+    await result.current.mutate(
+      [{ type: "update_task", task: { ...localTask, status: "done" } }],
+      "Completed Offline task",
+    );
+  });
+  expect(result.current.seq).toBe(2);
+  expect(result.current.board.tasks["t-local"].status).toBe("done");
+
+  const history = await result.current.loadHistory(50);
+  expect(history).toEqual([historyBatch]);
+  expect(driver.loadHistory).toHaveBeenCalledWith(50);
+
+  await act(async () => {
+    await result.current.undo(2);
+  });
+  expect(result.current.seq).toBe(3);
+  expect(result.current.board.tasks["t-local"].status).toBe("open");
+  expect(fetchSpy).not.toHaveBeenCalled();
 });
