@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QuickAddModal } from "../../src/workspace/QuickAddModal";
+import { parseQuickAdd } from "../../src/workspace/shortSyntax";
 import { WorkspaceProvider } from "../../src/workspace/store";
 
 vi.mock("../../src/auth/AuthProvider", () => ({
@@ -169,5 +170,42 @@ describe("QuickAddModal", () => {
     fireEvent.click(screen.getByRole("option", { name: /Frontend & DAG/i }));
     expect(input).toHaveValue('Fix cache @folder:"Frontend & DAG" ');
     expect(screen.getByLabelText("Parsed properties")).toBeVisible();
+  });
+
+  it("recognizes broad English and Chinese natural-language repeat phrases", () => {
+    const ctx = { folders: [], today: "2026-12-30" };
+    const cases: Array<[string, string, unknown]> = [
+      ["Drink water daily", "Drink water", { kind: "daily" }],
+      ["Stretch everyday", "Stretch", { kind: "daily" }],
+      ["Journal each day", "Journal", { kind: "daily" }],
+      ["Water plants every other day", "Water plants", { kind: "daily", interval: 2 }],
+      ["Change filter every 3 days", "Change filter", { kind: "daily", interval: 3 }],
+      ["Standup weekdays", "Standup", { kind: "weekdays" }],
+      ["Standup mon-fri", "Standup", { kind: "weekdays" }],
+      ["Review metrics each week", "Review metrics", { kind: "weekly" }],
+      ["Sync weekly", "Sync", { kind: "weekly" }],
+      ["Retro biweekly", "Retro", { kind: "biweekly" }],
+      ["Payroll every other week", "Payroll", { kind: "biweekly" }],
+      ["Backup every 2 weeks", "Backup", { kind: "biweekly" }],
+      ["Audit every 3 weeks", "Audit", { kind: "weekly", interval: 3 }],
+      ["Pay rent monthly", "Pay rent", { kind: "monthly" }],
+      ["Invoice end of month", "Invoice", { kind: "end_of_month" }],
+      ["Close books eom", "Close books", { kind: "end_of_month" }],
+      ["Tax prep quarterly", "Tax prep", { kind: "monthly", interval: 3 }],
+      ["Renew domain yearly", "Renew domain", { kind: "monthly", interval: 12 }],
+      ["Gym 3x/week", "Gym", { kind: "within_period", period: "week", target_count: 3 }],
+      ["Run twice a week", "Run", { kind: "within_period", period: "week", target_count: 2 }],
+      ["Deep clean within the month", "Deep clean", { kind: "within_period", period: "month", target_count: 1 }],
+      ["吃维生素 每天", "吃维生素", { kind: "daily" }],
+      ["健身 每周3次", "健身", { kind: "within_period", period: "week", target_count: 3 }],
+      ["复盘 每两周", "复盘", { kind: "biweekly" }],
+      ["报销 每月底", "报销", { kind: "end_of_month" }],
+    ];
+
+    for (const [raw, expectedTitle, expectedRepeat] of cases) {
+      const res = parseQuickAdd(raw, ctx, "en");
+      expect(res.title, raw).toBe(expectedTitle);
+      expect(res.repeat, raw).toEqual(expectedRepeat);
+    }
   });
 });

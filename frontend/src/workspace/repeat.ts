@@ -461,7 +461,10 @@ export function describeRepeatRule(
     case "biweekly":
       return "Biweekly";
     case "monthly":
-      return "Monthly";
+      if (rule.interval === 12) return "Yearly";
+      return rule.interval && rule.interval > 1
+        ? `Every ${rule.interval} months`
+        : "Monthly";
     case "end_of_month":
       return "End of month";
     case "within_period": {
