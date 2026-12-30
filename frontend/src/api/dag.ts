@@ -6,6 +6,7 @@ import type {
   WorkspaceFolder,
   WorkspacePrefs,
   WorkspaceTask,
+  WorkspaceTemplate,
   BoardView,
 } from "../workspace/dag";
 
@@ -101,6 +102,17 @@ export const dagApi = {
       auth,
     ),
   mcpConfig: () => request<Config>("/v1/mcp/config", "GET"),
+  listTemplates: () =>
+    request<{ templates: WorkspaceTemplate[] }>("/v1/templates", "GET"),
+  saveTemplate: (auth: BrowserAuth, template: WorkspaceTemplate) =>
+    request<WorkspaceTemplate>("/v1/templates", "POST", template, auth),
+  deleteTemplate: (auth: BrowserAuth, id: string) =>
+    request<void>(
+      `/v1/templates/${encodeURIComponent(id)}`,
+      "DELETE",
+      undefined,
+      auth,
+    ),
 };
 
 export function openSyncStream(
