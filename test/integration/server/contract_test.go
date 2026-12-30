@@ -121,7 +121,7 @@ func TestContractRoutesAndReferences(t *testing.T) {
 					t.Error("missing required path parameter")
 				}
 			}
-			public := strings.HasPrefix(path, "/health") || path == "/auth/register" || path == "/auth/login" || path == "/auth/browser/login" || path == "/auth/email/verification/confirm" || strings.HasPrefix(path, "/auth/password/reset/") || path == "/discord/interactions"
+			public := strings.HasPrefix(path, "/health") || path == "/auth/register" || path == "/auth/login" || path == "/auth/browser/login" || path == "/auth/email/verification/confirm" || strings.HasPrefix(path, "/auth/password/reset/") || path == "/discord/interactions" || path == "/integrations/telegram/webhook"
 			want := []map[string][]string(nil) // GET business routes inherit both mechanisms.
 			if public {
 				want = []map[string][]string{}
@@ -304,7 +304,7 @@ func TestRouterErrorAndHealthContracts(t *testing.T) {
 			rec := httptest.NewRecorder()
 			r.ServeHTTP(rec, req)
 			expected := 401
-			if path == "/discord/interactions" || (method != "get" && strings.HasPrefix(path, "/auth/email/verification")) || strings.HasPrefix(path, "/auth/password/reset/") {
+			if path == "/discord/interactions" || path == "/integrations/telegram/webhook" || (method != "get" && strings.HasPrefix(path, "/auth/email/verification")) || strings.HasPrefix(path, "/auth/password/reset/") {
 				expected = 503
 			}
 			if strings.HasPrefix(path, "/health") {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	app "github.com/pluto-han/taskflow/internal/application/integration"
+	notification "github.com/pluto-han/taskflow/internal/application/notification"
 	account "github.com/pluto-han/taskflow/internal/domain/account"
 	domain "github.com/pluto-han/taskflow/internal/domain/integration"
 	"time"
@@ -120,4 +121,18 @@ func (s *Repository) UpdateChannel(ctx context.Context, owner account.UserID, ch
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func (s *Repository) ReserveTest(ctx context.Context, owner account.UserID, channel string) error {
+	tag, err := s.pool.Exec(ctx, `INSERT INTO notification_cooldowns AS c(scope,until_at) VALUES($1,now()+interval '1 minute')
+ ON CONFLICT(scope) DO UPDATE SET until_at=excluded.until_at WHERE c.until_at<=now()`, channel+":test:"+string(owner))
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrLimited
+	}
+	return err
+}
+func (s *Repository) SaveCooldown(ctx context.Context, d notification.Delivery) error {
+	_, err := s.pool.Exec(ctx, `INSERT INTO notification_cooldowns AS c(scope,until_at) VALUES($1,$2)
+ ON CONFLICT(scope) DO UPDATE SET until_at=greatest(c.until_at,excluded.until_at)`, d.CooldownScope, d.CooldownUntil)
+	return err
 }

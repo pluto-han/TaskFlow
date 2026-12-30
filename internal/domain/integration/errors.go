@@ -9,4 +9,5 @@ var (
 	ErrCode     = errors.New("invalid or expired binding code")
 	ErrLimited  = errors.New("binding code issuance limited")
 	ErrConflict = errors.New("binding version changed")
+	ErrDelivery = errors.New("test delivery failed")
 )

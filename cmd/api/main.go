@@ -38,6 +38,7 @@ import (
 	infrasession "github.com/pluto-han/taskflow/internal/infra/persistence/session"
 	infratask "github.com/pluto-han/taskflow/internal/infra/persistence/task"
 	infraworkspace "github.com/pluto-han/taskflow/internal/infra/persistence/workspace"
+	telegram "github.com/pluto-han/taskflow/internal/infra/telegram"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
 	interfaceshttprouter "github.com/pluto-han/taskflow/internal/interfaces/http/router"
@@ -66,6 +67,27 @@ func main() {
 	senderEnabled, err := cfg.NotificationToken()
 	if err != nil {
 		log.Fatal(err)
+	}
+	telegramEnabled, err := cfg.TelegramCredentials()
+	if err != nil {
+		log.Fatal(err)
+	}
+	senders := applicationnotification.NewDispatcher()
+	if telegramEnabled {
+		client, err := telegram.New(cfg.TelegramBotToken, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		senders["telegram"] = client
+	} else {
+		cfg.TelegramBotUsername = ""
+	}
+	if senderEnabled {
+		client, err := infradiscord.NewMessageSender(cfg.DiscordBotToken, nil)
+		if err != nil {
+			log.Fatal(err)
+		}
+		senders["discord"] = applicationnotification.DiscordAdapter{Sender: client}
 	}
 	discordKey, discordApp, err := cfg.Discord()
 	if err != nil {
@@ -169,12 +191,14 @@ func main() {
 	mailWorker := applicationmail.New(inframail.New(pool), mailSender).WithObserver(metrics)
 	bindings := applicationintegration.New(infraintegration.New(pool), len(discordKey) > 0)
 	router := interfaceshttprouter.New(interfaceshttprouter.Dependencies{
-		Workspace:     applicationworkspace.New(infraworkspace.New(pool)),
-		Mail:          mailService,
-		Notifications: applicationnotification.New(infranotification.New(pool, "default"), nil),
-		Discord:       interfaceshttpdiscord.New(discordKey, discordApp, bindings, infradiscord.Verify),
-		Integrations:  bindings,
-		Recurrences:   applicationrecurrence.NewWithScheduler(infrarecurrence.New(pool), schedulerEnabled),
+		Workspace:      applicationworkspace.New(infraworkspace.New(pool)),
+		Mail:           mailService,
+		Notifications:  applicationnotification.New(infranotification.New(pool, "default"), nil),
+		Discord:        interfaceshttpdiscord.New(discordKey, discordApp, bindings, infradiscord.Verify),
+		Integrations:   bindings,
+		Channels:       &applicationintegration.Channels{Repo: infraintegration.New(pool), BotUsername: cfg.TelegramBotUsername, Senders: senders},
+		TelegramSecret: cfg.TelegramWebhookSecret,
+		Recurrences:    applicationrecurrence.NewWithScheduler(infrarecurrence.New(pool), schedulerEnabled),
 		Security: interfaceshttpmiddleware.SecurityOptions{
 			Production:         security.Production,
 			PublicOrigin:       security.PublicOrigin,

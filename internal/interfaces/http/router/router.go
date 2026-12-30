@@ -27,24 +27,27 @@ import (
 	interfaceshttprecurrence "github.com/pluto-han/taskflow/internal/interfaces/http/recurrence"
 	interfaceshttpsession "github.com/pluto-han/taskflow/internal/interfaces/http/session"
 	interfaceshttptask "github.com/pluto-han/taskflow/internal/interfaces/http/task"
+	telegram "github.com/pluto-han/taskflow/internal/interfaces/http/telegram"
 	interfaceshttpworkspace "github.com/pluto-han/taskflow/internal/interfaces/http/workspace"
 )
 
 type Dependencies struct {
-	Workspace     *applicationworkspace.Service
-	Mail          *applicationaccount.CapabilityService
-	Notifications *applicationnotification.Service
-	Discord       *interfaceshttpdiscord.Handler
-	Integrations  *applicationintegration.Service
-	Recurrences   *applicationrecurrence.Service
-	Metrics       interfaceshttpmiddleware.RequestObserver
-	Security      interfaceshttpmiddleware.SecurityOptions
-	Users         *applicationaccount.Service
-	Sessions      *applicationsession.Service
-	Tasks         *applicationtask.Service
-	Projects      *applicationproject.Service
-	Ping          func(context.Context) error
-	Logger        *slog.Logger
+	Channels       *applicationintegration.Channels
+	TelegramSecret string
+	Workspace      *applicationworkspace.Service
+	Mail           *applicationaccount.CapabilityService
+	Notifications  *applicationnotification.Service
+	Discord        *interfaceshttpdiscord.Handler
+	Integrations   *applicationintegration.Service
+	Recurrences    *applicationrecurrence.Service
+	Metrics        interfaceshttpmiddleware.RequestObserver
+	Security       interfaceshttpmiddleware.SecurityOptions
+	Users          *applicationaccount.Service
+	Sessions       *applicationsession.Service
+	Tasks          *applicationtask.Service
+	Projects       *applicationproject.Service
+	Ping           func(context.Context) error
+	Logger         *slog.Logger
 }
 
 func New(d Dependencies) *gin.Engine {
@@ -76,6 +79,8 @@ func New(d Dependencies) *gin.Engine {
 	RegisterMails(router, d.Mail, authentication)
 	router.POST(interfaceshttpdiscord.Path, d.Discord.Handle)
 	RegisterIntegrations(router, d.Integrations, authentication)
+	router.POST("/integrations/telegram/webhook", telegram.Webhook(d.TelegramSecret, d.Channels))
+	interfaceshttpintegration.RegisterChannels(router, authentication, d.Channels, d.Integrations)
 	RegisterNotifications(router, d.Notifications, authentication)
 	RegisterTasks(router, d.Tasks, authentication)
 	RegisterProjects(router, d.Projects, authentication)
