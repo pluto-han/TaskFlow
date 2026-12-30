@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { folderOpenTasks, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
 import { useWorkspace } from "./store";
@@ -8,12 +9,14 @@ interface InboxViewProps {
   selectedId?: string;
   onSelect: (id: string) => void;
   quickAdd?: ReactNode;
+  onQuickAdd?: () => void;
 }
 
 export function InboxView({
   selectedId = "",
   onSelect,
   quickAdd,
+  onQuickAdd,
 }: InboxViewProps) {
   const { board, view, mutate, unlockedIds } = useWorkspace();
   const [completed, setCompleted] = useState(false);
@@ -61,6 +64,19 @@ export function InboxView({
             {tasks.length} {tasks.length === 1 ? "item" : "items"}
           </span>
         </div>
+        {onQuickAdd && (
+          <div className="head-actions">
+            <button
+              type="button"
+              className="icon-btn sm header-add-btn"
+              aria-label="New task"
+              title="New task (N)"
+              onClick={onQuickAdd}
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+        )}
       </header>
       {quickAdd}
       <div className="main-scroll">
