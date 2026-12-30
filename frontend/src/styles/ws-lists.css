@@ -1363,3 +1363,36 @@
   align-items: center;
   gap: 10px;
 }
+
+.tf-ws .rollover-banner,
+.tf-ws .rollover-conflict-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 16px 6px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+  font-size: 13px;
+  color: var(--on-surface);
+}
+
+.tf-ws .rollover-conflict-banner {
+  border-color: color-mix(in srgb, var(--warning, #d97706) 45%, var(--outline-variant));
+  background: color-mix(in srgb, var(--warning, #d97706) 10%, var(--surface));
+}
+
+.tf-ws .rollover-banner-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.tf-ws .rollover-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
