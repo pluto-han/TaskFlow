@@ -1,5 +1,5 @@
 import type { Batch, Operation } from "../../api/dag";
-import type { WorkspaceBoard } from "../dag";
+import type { WorkspaceBoard, WorkspaceTemplate } from "../dag";
 
 export type StorageMode = "local" | "remote";
 
@@ -23,6 +23,9 @@ export interface WorkspaceStorageDriver {
   undo(seq: number): Promise<Batch>;
   loadHistory(limit?: number): Promise<Batch[]>;
   loadExamplePlan(): Promise<Batch>;
+  listTemplates?(): Promise<WorkspaceTemplate[]>;
+  saveTemplate?(template: WorkspaceTemplate): Promise<WorkspaceTemplate>;
+  deleteTemplate?(id: string): Promise<void>;
   subscribe?(
     onWake: (seq: number) => void,
     onState: (state: "synced" | "reconnecting") => void,
