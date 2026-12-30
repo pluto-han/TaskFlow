@@ -15,6 +15,10 @@ import {
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 import { AgentSettingsView } from "./AgentSettingsView";
+import {
+  ExternalSyncPanel,
+  type ExternalSyncController,
+} from "./ExternalSyncPanel";
 import { resolveWorkspacePrefs, type WorkspacePrefs } from "./dag";
 import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
 import { AccountSettingsTab } from "./settings/AccountSettingsTab";
@@ -216,8 +220,10 @@ function zones(current: string) {
 
 export function WorkspaceSettingsView({
   theme,
+  externalSync,
 }: {
   theme: ReturnType<typeof useWorkspaceTheme>;
+  externalSync?: ExternalSyncController;
 }) {
   const { board, mutate, storageMode } = useWorkspace();
   const isLocal = storageMode === "local";
@@ -883,22 +889,10 @@ export function WorkspaceSettingsView({
           )}
 
           {activeTab === "data" && (
-            <div className="group settings">
-              {isLocal && (
-                <div className="row no-hover">
-                  <div className="ws-settings-stack">
-                    <p className="row-name" style={{ margin: 0 }}>
-                      Local-Only browser storage (IndexedDB)
-                    </p>
-                    <p className="folder-sub" style={{ margin: "6px 0 0" }}>
-                      Your tasks and dependencies stay strictly in this browser.
-                      Clearing browser site data will erase your workspace—export
-                      a JSON backup regularly.
-                    </p>
-                  </div>
-                </div>
-              )}
-              <button type="button" className="row" onClick={download}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {isLocal && <ExternalSyncPanel controller={externalSync} />}
+              <div className="group settings">
+                <button type="button" className="row" onClick={download}>
                 <div className="row-inner">
                   <Download size={18} color="var(--on-surface-variant)" />
                   <span className="folder-main">
@@ -968,6 +962,7 @@ export function WorkspaceSettingsView({
                     </p>
                   )}
                 </div>
+              </div>
               </div>
             </div>
           )}

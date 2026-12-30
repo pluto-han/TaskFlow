@@ -58,7 +58,9 @@ describe("Web local-only mode", () => {
     );
 
     expect(
-      await screen.findByText(/Local-Only browser storage \(IndexedDB\)/i),
+      await screen.findByText(
+        /Stored locally in this browser, clearing browser site data erases local tasks\./i,
+      ),
     ).toBeVisible();
 
     // Navigate to Profile & Security tabs — should not trigger /api account calls
