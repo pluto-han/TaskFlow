@@ -289,18 +289,32 @@ export function WorkspaceShell({
         )}
         <main className="main">{content}</main>
         <nav aria-label="Workspace tabs" className="tabbar">
-          {tabs.map(([label, to, Icon]) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) => `tab${isActive ? " active" : ""}`}
-            >
-              <span className="tab-ic">
-                <Icon size={20} />
-              </span>
-              <span className="tab-label">{label}</span>
-            </NavLink>
-          ))}
+          {tabs.map(([label, to, Icon]) =>
+            to === "/folders" && sidebar ? (
+              <button
+                key={to}
+                type="button"
+                className={`tab${drawer ? " active" : ""}`}
+                onClick={() => setDrawer(true)}
+              >
+                <span className="tab-ic">
+                  <Icon size={20} />
+                </span>
+                <span className="tab-label">{label}</span>
+              </button>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) => `tab${isActive ? " active" : ""}`}
+              >
+                <span className="tab-ic">
+                  <Icon size={20} />
+                </span>
+                <span className="tab-label">{label}</span>
+              </NavLink>
+            ),
+          )}
         </nav>
         {sidebar && drawer && (
           <Overlay drawer close={closeDrawer}>

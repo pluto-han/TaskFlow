@@ -159,7 +159,9 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
   const today = workspaceDate(timezone);
   const [todayY, todayM] = parseIso(today);
 
-  const [mode, setMode] = useState<CalendarMode>("week");
+  const [mode, setMode] = useState<CalendarMode>(() =>
+    typeof window !== "undefined" && window.innerWidth < 768 ? "month" : "week",
+  );
   const [backlogOpen, setBacklogOpen] = useState(true);
   const [selectedDate, setSelectedDate] = useState(today);
   const [cursor, setCursor] = useState<{ year: number; month: number }>({

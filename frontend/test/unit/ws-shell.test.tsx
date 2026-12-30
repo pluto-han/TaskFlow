@@ -117,14 +117,18 @@ it("clamps saved widths and resets to 236px on double-click", () => {
   expect(localStorage.length).toBe(0);
 });
 
-it("opens a mobile drawer over five tabs and closes on Escape", () => {
+it("opens a mobile drawer over four tabs and closes on Escape", () => {
   mount(390);
   expect(
     within(screen.getByRole("navigation"))
       .getAllByRole("link")
       .map((a) => a.textContent),
-  ).toEqual(["Today", "Calendar", "Folders", "Settings"]);
-  fireEvent.click(screen.getByLabelText("Open sidebar"));
+  ).toEqual(["Today", "Calendar", "Settings"]);
+  fireEvent.click(
+    within(screen.getByRole("navigation")).getByRole("button", {
+      name: "Folders",
+    }),
+  );
   expect(screen.getByRole("dialog")).toHaveTextContent("Tree collapse");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
