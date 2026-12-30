@@ -15,6 +15,7 @@ import {
   type WorkspaceBoard,
   type WorkspaceTask,
 } from "./dag";
+import { buildCompleteTaskPatch } from "./repeat";
 import { QuickAddBar } from "./QuickAddBar";
 import { SchedulePanel } from "./SchedulePanel";
 import { plusDays, resolveTimezone, workspaceDate } from "./shortSyntax";
@@ -280,15 +281,33 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
 
   function toggleTask(task: WorkspaceTask) {
     const open = task.status === "open";
+    if (open) {
+      const { patch, label } = buildCompleteTaskPatch(
+        task,
+        today,
+        board.prefs?.week_start ?? "monday",
+      );
+      void mutate(
+        [
+          {
+            type: "update_task",
+            expected_version: task.version,
+            task: { ...task, ...patch },
+          },
+        ],
+        label,
+      );
+      return;
+    }
     void mutate(
       [
         {
           type: "update_task",
           expected_version: task.version,
-          task: { ...task, status: open ? "done" : "open" },
+          task: { ...task, status: "open" },
         },
       ],
-      (open ? "Completed" : "Reopened") + ` "${task.title}"`,
+      `Reopened "${task.title}"`,
     );
   }
 

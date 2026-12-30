@@ -28,7 +28,7 @@ import { nextTaskSortKey, type TaskPriority, type WorkspaceTask } from "./dag";
 import { CustomDeferPopover } from "./CustomDeferPopover";
 import { DateRepeatDialog } from "./DateRepeatDialog";
 import { FolderIcon } from "./folderIcons";
-import { advanceWithinPeriod, describeRepeatRule } from "./repeat";
+import { buildCompleteTaskPatch, describeRepeatRule } from "./repeat";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { TaskCheck } from "./TaskCheck";
@@ -396,26 +396,24 @@ function Editor({
   function togglePrimary() {
     if (open && task.paused) {
       void update({ paused: false, block_note: "" }, "Resumed");
-    } else if (open && task.repeat?.kind === "within_period") {
-      const next = advanceWithinPeriod(
-        task.repeat,
+    } else if (open) {
+      const { patch, label } = buildCompleteTaskPatch(
+        task,
         today,
         board.prefs?.week_start ?? "monday",
       );
-      void update(
-        {
-          due: next.due,
-          repeat: { ...task.repeat, progress: next.progress },
-        },
-        next.advancedPeriod
-          ? `Completed period · next window ends ${next.due}`
-          : `Progress ${next.progress}/${task.repeat.target_count}`,
+      void mutate(
+        [
+          {
+            type: "update_task",
+            task: { ...task, ...patch },
+            expected_version: version,
+          },
+        ],
+        label,
       );
     } else {
-      void update(
-        { status: open ? "done" : "open" },
-        open ? "Completed" : "Reopened",
-      );
+      void update({ status: "open" }, "Reopened");
     }
   }
 

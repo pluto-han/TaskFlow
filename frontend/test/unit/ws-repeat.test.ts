@@ -3,6 +3,7 @@ import repeatFixture from "../../../fixtures/repeat.json";
 import {
   advanceFixedRepeat,
   advanceWithinPeriod,
+  buildCompleteTaskPatch,
   computePeriodWindow,
   daysBetweenIso,
   describeRepeatRule,
@@ -249,5 +250,42 @@ describe("fixed calendar recurrence (Strategy A)", () => {
     expect(nextMondayIso("2026-12-28")).toBe("2027-01-04");
     // 2026-12-27 is Sunday -> next Monday is 2026-12-28
     expect(nextMondayIso("2026-12-27")).toBe("2026-12-28");
+  });
+
+  it("buildCompleteTaskPatch advances fixed repeat due date, preserves time, clears scheduled_date, and formats Undo label", () => {
+    const baseTask = {
+      id: "t1",
+      folder_id: "f1",
+      title: "Monthly rent & utilities",
+      notes: "",
+      status: "open" as const,
+      due: "2026-12-31T09:00",
+      start_date: "",
+      scheduled_date: "2026-12-29",
+      priority: 0,
+      sort_key: "a",
+      version: 1,
+      repeat: { kind: "monthly" as const, from: "due" as const },
+    };
+    expect(buildCompleteTaskPatch(baseTask, "2026-12-29")).toEqual({
+      patch: {
+        due: "2027-01-31T09:00",
+        scheduled_date: "",
+      },
+      label: 'Completed "Monthly rent & utilities" · Next due Jan 31',
+    });
+
+    const finishedTask = {
+      ...baseTask,
+      repeat: {
+        kind: "monthly" as const,
+        from: "due" as const,
+        until: "2027-01-15",
+      },
+    };
+    expect(buildCompleteTaskPatch(finishedTask, "2026-12-31")).toEqual({
+      patch: { status: "done" },
+      label: 'Completed "Monthly rent & utilities"',
+    });
   });
 });

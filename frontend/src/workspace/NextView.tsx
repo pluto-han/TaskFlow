@@ -18,6 +18,7 @@ import {
 } from "./dag";
 import { plusDays, resolveTimezone } from "./shortSyntax";
 import { Fold, RowFold } from "./Fold";
+import { buildCompleteTaskPatch } from "./repeat";
 import { TaskRow, useListKeyboardNav } from "./TaskRow";
 import {
   formatDurationClock,
@@ -436,15 +437,20 @@ export function NextView({
   }
 
   function complete(task: WorkspaceTask) {
+    const { patch, label } = buildCompleteTaskPatch(
+      task,
+      today,
+      board.prefs?.week_start ?? "monday",
+    );
     void mutate(
       [
         {
           type: "update_task",
           expected_version: task.version,
-          task: { ...task, status: "done" },
+          task: { ...task, ...patch },
         },
       ],
-      `Completed "${task.title}"`,
+      label,
     );
   }
 

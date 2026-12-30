@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { folderOpenTasks, type WorkspaceTask } from "./dag";
 import { RowFold } from "./Fold";
 import { useWorkspace } from "./store";
+import { buildCompleteTaskPatch } from "./repeat";
 import { TaskRow, useListKeyboardNav } from "./TaskRow";
 
 interface InboxViewProps {
@@ -34,15 +35,33 @@ export function InboxView({
 
   function toggleTask(task: WorkspaceTask) {
     const isOpen = task.status === "open";
+    if (isOpen) {
+      const { patch, label } = buildCompleteTaskPatch(
+        task,
+        today,
+        board.prefs?.week_start ?? "monday",
+      );
+      void mutate(
+        [
+          {
+            type: "update_task",
+            expected_version: task.version,
+            task: { ...task, ...patch },
+          },
+        ],
+        label,
+      );
+      return;
+    }
     void mutate(
       [
         {
           type: "update_task",
           expected_version: task.version,
-          task: { ...task, status: isOpen ? "done" : "open" },
+          task: { ...task, status: "open" },
         },
       ],
-      `${isOpen ? "Completed" : "Reopened"} "${task.title}"`,
+      `Reopened "${task.title}"`,
     );
   }
 

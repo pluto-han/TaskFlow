@@ -18,6 +18,7 @@ import { FolderIcon } from "./folderIcons";
 import { plainRail, railLayout } from "./rail";
 import { resolveTimezone } from "./shortSyntax";
 import { useWorkspace } from "./store";
+import { buildCompleteTaskPatch } from "./repeat";
 import { TaskRow } from "./TaskRow";
 
 export type FolderViewMode = "list" | "split" | "graph";
@@ -219,18 +220,36 @@ export function FolderListView({
         selected={selectedId === id}
         unlocked={unlockedIds.has(id)}
         railStyle={{ x, gutter }}
-        onToggleDone={() =>
-          void mutate(
-            [
-              {
-                type: "update_task",
-                expected_version: task.version,
-                task: { ...task, status: isOpen ? "done" : "open" },
-              },
-            ],
-            (isOpen ? "Completed" : "Reopened") + ' "' + title + '"',
-          )
-        }
+        onToggleDone={() => {
+          if (isOpen) {
+            const { patch, label } = buildCompleteTaskPatch(
+              task,
+              today,
+              board.prefs?.week_start ?? "monday",
+            );
+            void mutate(
+              [
+                {
+                  type: "update_task",
+                  expected_version: task.version,
+                  task: { ...task, ...patch },
+                },
+              ],
+              label,
+            );
+          } else {
+            void mutate(
+              [
+                {
+                  type: "update_task",
+                  expected_version: task.version,
+                  task: { ...task, status: "open" },
+                },
+              ],
+              `Reopened "${title}"`,
+            );
+          }
+        }}
         onSelect={() => onSelect(id)}
       />
     );

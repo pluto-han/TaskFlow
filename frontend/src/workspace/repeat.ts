@@ -1,4 +1,4 @@
-import { addDaysIso } from "./dag";
+import { addDaysIso, type WorkspaceTask } from "./dag";
 
 export type RepeatPeriodUnit = "week" | "month" | "quarter";
 export type WeekStart = "monday" | "sunday";
@@ -289,6 +289,53 @@ export function fixedRepeatHelperText(
     return "Repeats Monday through Friday, skipping weekends.";
   }
   return "Keeps the original due-date cadence (skips missed cycles if overdue).";
+}
+
+/**
+ * Computes the `update_task` patch and Undo snackbar label when completing an
+ * open task across any view (Today/Next, Inbox, Folder, Calendar, DetailPane).
+ * - `within_period`: increments progress or advances to next period window.
+ * - Fixed calendar repeat: advances `due` under Strategy A (skips missed
+ *   overdue cycles when `from !== "done"`), clears `scheduled_date` so the next
+ *   cycle does not stay pinned to today, or marks `done` if `until` is passed.
+ * - Non-repeating task: marks `status: "done"`.
+ */
+export function buildCompleteTaskPatch(
+  task: Pick<WorkspaceTask, "title" | "due" | "scheduled_date" | "repeat">,
+  todayIso: string,
+  weekStart: WeekStart = "monday",
+): { patch: Partial<WorkspaceTask>; label: string } {
+  if (task.repeat?.kind === "within_period") {
+    const next = advanceWithinPeriod(task.repeat, todayIso, weekStart);
+    return {
+      patch: {
+        due: next.due,
+        repeat: { ...task.repeat, progress: next.progress },
+      },
+      label: next.advancedPeriod
+        ? `Completed period · next window ends ${next.due}`
+        : `Progress ${next.progress}/${task.repeat.target_count}`,
+    };
+  }
+
+  if (isFixedRepeatRule(task.repeat)) {
+    const res = advanceFixedRepeat(task.repeat, task.due, todayIso);
+    if (!res.finished && res.nextDue) {
+      const timeSuffix = task.due.length > 10 ? task.due.slice(10) : "";
+      return {
+        patch: {
+          due: res.nextDue + timeSuffix,
+          ...(task.scheduled_date ? { scheduled_date: "" } : {}),
+        },
+        label: `Completed "${task.title}" · Next due ${formatShortDate(res.nextDue)}`,
+      };
+    }
+  }
+
+  return {
+    patch: { status: "done" },
+    label: `Completed "${task.title}"`,
+  };
 }
 
 /**
