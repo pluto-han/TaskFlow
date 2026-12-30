@@ -122,10 +122,39 @@ func taskRef(s w.Snapshot, id string) object {
 	return object{"id": id, "number": t.Number, "ref": fmt.Sprintf("#%d", t.Number), "title": t.Title, "status": s.View.Summary[id].Status}
 }
 
+func intOrNil(v *int) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func reminderOrNil(r *g.Reminder) any {
+	if r == nil {
+		return nil
+	}
+	out := object{}
+	if r.LeadMinutes != nil {
+		out["lead_minutes"] = *r.LeadMinutes
+	}
+	return out
+}
+
+func attachTaskMeta(item object, t g.Task) {
+	item["priority"] = t.Priority
+	item["estimate_min"] = intOrNil(t.EstimateMin)
+	item["scheduled_date"] = t.ScheduledDate
+	item["scheduled_start_min"] = intOrNil(t.ScheduledStartMin)
+	item["scheduled_duration_min"] = intOrNil(t.ScheduledDurationMin)
+	item["block_note"] = t.BlockNote
+	item["reminder"] = reminderOrNil(t.Reminder)
+}
+
 func taskItem(s w.Snapshot, id string) object {
 	t, summary := s.Board.Tasks[id], s.View.Summary[id]
 	item := taskRef(s, id)
 	item["folder_path"], item["due"] = FolderPath(s.Board, t.FolderID), t.Due
+	attachTaskMeta(item, t)
 	item["effective_deadline"], item["unlocks"] = summary.EffectiveDeadline, summary.Unlocks
 	item["steps"] = object{"step": summary.Steps.Step, "total": summary.Steps.Total}
 	return item

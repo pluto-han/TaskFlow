@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthProvider";
 
 const clients = {
   claude_desktop: "Claude Desktop",
+  claude_code: "Claude Code",
   cursor: "Cursor",
   codex: "Codex",
 };
@@ -45,10 +46,11 @@ function Copy({ text, label }: { text: string; label: string }) {
 
 function snippet(config: Record<string, unknown>) {
   // Only display and copy configurations containing the public placeholder.
-  const text = JSON.stringify(config, null, 2).replace(
-    /tf_[A-Za-z0-9_-]*/g,
-    "YOUR_TASKFLOW_TOKEN",
-  );
+  const raw =
+    typeof config.command === "string" && Object.keys(config).length === 1
+      ? config.command
+      : JSON.stringify(config, null, 2);
+  const text = raw.replace(/tf_[A-Za-z0-9_-]*/g, "YOUR_TASKFLOW_TOKEN");
   return text.includes("YOUR_TASKFLOW_TOKEN") ? text : "";
 }
 

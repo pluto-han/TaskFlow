@@ -106,7 +106,28 @@ func (e *Executor) Tools() []ToolMeta {
 	add("mkdir", "Create a folder by absolute path.", KindWrite, object{"path": str(), "description": str()}, "path")
 	fields := func() object {
 		date := func() object { return object{"type": []string{"string", "null"}} }
-		return object{"title": str(), "description": str(), "folder": str(), "start_date": date(), "due_from": date(), "due": date()}
+		nullableInt := func(min, max int) object {
+			return object{"type": []string{"integer", "null"}, "minimum": min, "maximum": max}
+		}
+		return object{
+			"title":                  str(),
+			"description":            str(),
+			"folder":                 str(),
+			"start_date":             date(),
+			"due_from":               date(),
+			"due":                    date(),
+			"priority":               object{"type": []string{"string", "null"}, "enum": []any{"low", "medium", "high", "", nil}},
+			"estimate_min":           nullableInt(1, 1440),
+			"scheduled_date":         date(),
+			"scheduled_start_min":    nullableInt(0, 1439),
+			"scheduled_duration_min": nullableInt(1, 1440),
+			"block_note":             object{"type": []string{"string", "null"}},
+			"reminder": object{
+				"type":                 []string{"object", "null"},
+				"properties":           object{"lead_minutes": nullableInt(0, 40320)},
+				"additionalProperties": false,
+			},
+		}
 	}
 	create := fields()
 	for _, key := range []string{"before", "after"} {

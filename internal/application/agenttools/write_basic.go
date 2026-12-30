@@ -3,10 +3,12 @@ package applicationagenttools
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	g "github.com/pluto-han/taskflow/internal/domain/graph"
@@ -35,6 +37,8 @@ func mapWorkspaceError(b g.Board, err error) error {
 		{w.ErrIdempotencyConflict, "IDEMPOTENCY_CONFLICT", 409},
 		{w.ErrUndoConflict, "UNDO_CONFLICT", 409},
 		{w.ErrInvalid, "INVALID_REQUEST", 400},
+		{w.ErrInvalidPriority, "INVALID_ARGUMENT", 400},
+		{w.ErrInvalidTimeboxing, "INVALID_ARGUMENT", 400},
 		{w.ErrReadOnlyToken, "READ_ONLY_TOKEN", 403},
 		{w.ErrUnauthorized, "UNAUTHORIZED", 401},
 	} {
@@ -196,6 +200,28 @@ func mkdir(p *writePlan, args object) (object, error) {
 	return object{"folder_id": id, "path": path}, err
 }
 
+func parseOptionalInt(args object, key string, minVal, maxVal int) (*int, bool, error) {
+	raw, ok := args[key]
+	if !ok {
+		return nil, false, nil
+	}
+	if raw == nil {
+		return nil, true, nil
+	}
+	number, ok := raw.(json.Number)
+	if !ok {
+		return nil, true, invalid(key + " must be an integer")
+	}
+	n, err := strconv.Atoi(number.String())
+	if err != nil {
+		return nil, true, invalid(key + " must be an integer")
+	}
+	if n < minVal || n > maxVal {
+		return nil, true, invalid(fmt.Sprintf("%s must be between %d and %d", key, minVal, maxVal))
+	}
+	return &n, true, nil
+}
+
 func taskFields(t *g.Task, args object) error {
 	var err error
 	t.Title, err = option(args, "title", t.Title)
@@ -216,13 +242,110 @@ func taskFields(t *g.Task, args object) error {
 		}
 		if raw == nil || raw == "" {
 			*field.value = ""
+			if field.name == "due" {
+				if _, hasReminder := args["reminder"]; !hasReminder {
+					t.Reminder = nil
+				}
+			}
 			continue
 		}
-		date, _ := raw.(string)
+		date, ok := raw.(string)
+		if !ok {
+			return invalid(field.name + " must be a string")
+		}
 		*field.value, err = NormalizeDate(date, field.name != "start_date")
 		if err != nil {
 			return err
 		}
+	}
+	if raw, ok := args["priority"]; ok {
+		if raw == nil || raw == "" {
+			t.Priority = ""
+		} else {
+			p, ok := raw.(string)
+			if !ok || !slices.Contains([]string{"low", "medium", "high"}, p) {
+				return invalid("priority must be low, medium, high, or empty")
+			}
+			t.Priority = p
+		}
+	}
+	if val, present, err := parseOptionalInt(args, "estimate_min", 1, 1440); err != nil {
+		return err
+	} else if present {
+		t.EstimateMin = val
+	}
+	if raw, ok := args["scheduled_date"]; ok {
+		if raw == nil || raw == "" {
+			t.ScheduledDate = ""
+			if _, hasStart := args["scheduled_start_min"]; !hasStart {
+				t.ScheduledStartMin = nil
+			}
+			if _, hasDur := args["scheduled_duration_min"]; !hasDur {
+				t.ScheduledDurationMin = nil
+			}
+		} else {
+			date, ok := raw.(string)
+			if !ok {
+				return invalid("scheduled_date must be a string")
+			}
+			t.ScheduledDate, err = NormalizeDate(date, false)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if val, present, err := parseOptionalInt(args, "scheduled_start_min", 0, 1439); err != nil {
+		return err
+	} else if present {
+		t.ScheduledStartMin = val
+	}
+	if val, present, err := parseOptionalInt(args, "scheduled_duration_min", 1, 1440); err != nil {
+		return err
+	} else if present {
+		t.ScheduledDurationMin = val
+	}
+	if t.ScheduledDate == "" && (t.ScheduledStartMin != nil || t.ScheduledDurationMin != nil) {
+		return invalid("scheduled_start_min and scheduled_duration_min require scheduled_date")
+	}
+	if (t.ScheduledStartMin == nil) != (t.ScheduledDurationMin == nil) {
+		return invalid("scheduled_start_min and scheduled_duration_min must be set together")
+	}
+	if raw, ok := args["block_note"]; ok {
+		if raw == nil || raw == "" {
+			t.BlockNote = ""
+		} else {
+			note, ok := raw.(string)
+			if !ok {
+				return invalid("block_note must be a string")
+			}
+			if strings.ContainsRune(note, 0) {
+				return invalid("block_note must not contain NUL bytes")
+			}
+			t.BlockNote = note
+		}
+	}
+	if raw, ok := args["reminder"]; ok {
+		if raw == nil {
+			t.Reminder = nil
+		} else {
+			obj, ok := raw.(object)
+			if !ok {
+				return invalid("reminder must be an object or null")
+			}
+			for k := range obj {
+				if k != "lead_minutes" {
+					return invalid("unknown reminder field: " + k)
+				}
+			}
+			lead, _, err := parseOptionalInt(obj, "lead_minutes", 0, 40320)
+			if err != nil {
+				return err
+			}
+			t.Reminder = &g.Reminder{LeadMinutes: lead}
+		}
+	}
+	if t.Reminder != nil && t.Due == "" {
+		return invalid("reminder requires due")
 	}
 	return nil
 }

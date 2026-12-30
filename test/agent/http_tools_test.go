@@ -111,11 +111,15 @@ func TestHTTPTools(t *testing.T) {
 		t.Fatal("token in config")
 	}
 	snippets := decoded(t, config)
-	for _, key := range []string{"claude_desktop", "cursor", "codex"} {
+	for _, key := range []string{"claude_desktop", "claude_code", "cursor", "codex"} {
 		raw, _ := json.Marshal(snippets[key])
 		if !strings.Contains(string(raw), "Bearer YOUR_TASKFLOW_TOKEN") || !strings.Contains(string(raw), "https://tasks.example/mcp") {
 			t.Fatal(key, string(raw))
 		}
+	}
+	wantCmd := `claude mcp add --transport http taskflow https://tasks.example/mcp --header "Authorization: Bearer YOUR_TASKFLOW_TOKEN"`
+	if got := snippets["claude_code"].(object)["command"]; got != wantCmd {
+		t.Fatalf("claude_code command = %v, want %s", got, wantCmd)
 	}
 }
 
