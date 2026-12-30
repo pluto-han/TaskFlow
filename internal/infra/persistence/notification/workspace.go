@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	app "github.com/pluto-han/taskflow/internal/application/notification"
+	"slices"
 	"time"
 )
 
@@ -80,6 +81,8 @@ func (s *Repository) preflightWorkspace(ctx context.Context, c *app.Claim) (bool
 		next, valid = rules.QuietHours.Next(now.In(loc))
 		if c.TaskID != "" {
 			valid = valid && rules.Allows(priority, blocked)
+		} else {
+			valid = valid && rules.MorningDigest.Enabled && slices.Contains(rules.MorningDigest.Channels, c.ChannelType)
 		}
 	}
 	if !valid {

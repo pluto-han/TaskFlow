@@ -142,6 +142,7 @@ func (s *Service) List(ctx context.Context, owner string) ([]Event, error) {
 }
 
 type Repository interface {
+	ScheduleDigests(context.Context, time.Time) error
 	Preferences(context.Context, string) (Preferences, error)
 	SavePreferences(context.Context, string, Preferences) (Preferences, error)
 	History(context.Context, string) ([]HistoryEvent, error)
@@ -170,4 +171,8 @@ func (s *Service) SavePreferences(ctx context.Context, owner string, p Preferenc
 		return p, ErrInvalid
 	}
 	return s.repo.SavePreferences(ctx, owner, p)
+}
+
+func (s *Service) ScheduleDigests(ctx context.Context) error {
+	return s.repo.ScheduleDigests(ctx, s.now())
 }

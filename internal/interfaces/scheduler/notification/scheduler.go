@@ -24,6 +24,7 @@ func New(
 
 func (s *Scheduler) Run(ctx context.Context) {
 	delay := time.Duration(0)
+	var nextDigest time.Time
 	for ctx.Err() == nil {
 		if delay > 0 {
 			timer := time.NewTimer(delay)
@@ -33,6 +34,14 @@ func (s *Scheduler) Run(ctx context.Context) {
 				return
 			case <-timer.C:
 			}
+		}
+		if now := time.Now(); !now.Before(nextDigest) {
+			nextDigest = now.Add(5 * time.Minute)
+			scan, cancel := context.WithTimeout(ctx, 30*time.Second)
+			if err := s.service.ScheduleDigests(scan); err != nil && ctx.Err() == nil {
+				s.logger.Warn("notification_digest_failed")
+			}
+			cancel()
 		}
 		batch, cancel := context.WithTimeout(ctx, 10*time.Second)
 		found, e := s.service.ProcessOne(batch)
