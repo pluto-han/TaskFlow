@@ -22,7 +22,7 @@ export function StorageModePanel({
   onModeChanged?: (next: "local" | "remote") => void;
 }) {
   const { board, storageMode } = useWorkspace();
-  const { login, logout } = useAuth();
+  const { login, logout, authorize } = useAuth();
   const isLocal = storageMode === "local";
   const remoteConfig = getRemoteServerConfig();
   const defaultServerUrl =
@@ -76,7 +76,13 @@ export function StorageModePanel({
         const remoteSnap = await dagApi.snapshot();
         try {
           const ops = parseTaskFlowImport(exportWorkspaceJSON(board), remoteSnap);
-          await dagApi.mutate({ csrfToken: "" }, generateUUID(), ops);
+          if (targetOrigin) {
+            await dagApi.mutate({ csrfToken: "" }, generateUUID(), ops);
+          } else {
+            await authorize((credentials) =>
+              dagApi.mutate(credentials, generateUUID(), ops),
+            );
+          }
         } catch (err) {
           if (!(err instanceof ImportError)) throw err;
         }

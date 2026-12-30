@@ -13,6 +13,10 @@ import {
 
 const loginMock = vi.fn(async () => {});
 const logoutMock = vi.fn(async () => {});
+const authorizeMock = vi.fn(
+  async <T,>(op: (creds: { csrfToken: string }) => Promise<T>) =>
+    op({ csrfToken: "csrf_test_token" }),
+);
 let mockStorageMode: "local" | "remote" = "local";
 const mockBoard = {
   folders: {},
@@ -45,6 +49,7 @@ vi.mock("../../src/auth/AuthProvider", () => ({
   useAuth: () => ({
     login: loginMock,
     logout: logoutMock,
+    authorize: authorizeMock,
   }),
 }));
 
