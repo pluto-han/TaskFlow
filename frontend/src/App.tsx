@@ -15,6 +15,7 @@ import { PublicLayout } from "./layouts/PublicLayout";
 import { CalmWorkspacePage } from "./workspace/CalmWorkspacePage";
 
 const pageTitles: Record<string, string> = {
+  "/": "Today",
   "/login": "Sign in",
   "/register": "Create account",
   "/forgot-password": "Recover account",
