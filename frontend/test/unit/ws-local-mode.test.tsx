@@ -28,12 +28,14 @@ describe("Web local-only mode", () => {
       </MemoryRouter>,
     );
 
-    // Directly enters workspace (Quick Add input is available without signing in)
-    const input = await screen.findByPlaceholderText(/Add a task/i);
-    expect(input).toBeVisible();
+    // Directly enters workspace (header + button opens QuickAddModal without signing in)
+    const addBtn = await screen.findByRole("button", { name: "New task" });
+    expect(addBtn).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // Create a task via Quick Add in local mode (due today so it shows in Today)
+    // Create a task via Quick-Add Modal in local mode (due today so it shows in Today)
+    fireEvent.click(addBtn);
+    const input = await screen.findByLabelText("Task title");
     fireEvent.change(input, { target: { value: "Buy milk due:today" } });
     fireEvent.submit(input.closest("form")!);
 
@@ -106,7 +108,9 @@ describe("Web local-only mode", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByPlaceholderText(/Add a task/i)).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "New task" }),
+    ).toBeVisible();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
