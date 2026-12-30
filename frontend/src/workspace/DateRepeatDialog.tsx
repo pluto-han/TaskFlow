@@ -500,7 +500,7 @@ export function DateRepeatDialog({
 
             <div className="drd-reminder">
               <Bell size={13} />
-              <span>Last day of period ·</span>
+              <span>Last day of period</span>
               <input
                 type="time"
                 aria-label="Reminder time"
