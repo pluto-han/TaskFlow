@@ -333,3 +333,26 @@ func TestWorkspacePrefsBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockMetadata(t *testing.T) {
+	s := app.New(new(stub))
+	op := task("Review")
+	op.Task.Paused, op.Task.BlockNote, op.Task.BlockedAt = true, "Awaiting review", 123
+	batch := mustApply(t, s, "user", op)
+	if got := batch.Effects.After.Tasks[op.Task.ID]; got.BlockNote != op.Task.BlockNote || got.BlockedAt != 123 {
+		t.Fatal(got)
+	}
+	resume := op
+	resume.Type = "update_task"
+	resume.Task.Paused = false
+	batch = mustApply(t, s, "user", op, resume)
+	if got := batch.Effects.After.Tasks[op.Task.ID]; got.BlockNote != "" || got.BlockedAt != 0 || got.Paused {
+		t.Fatal(got)
+	}
+	for _, bad := range []g.Task{{BlockedAt: -1}, {BlockNote: "bad\x00note"}} {
+		op.Task.BlockedAt, op.Task.BlockNote = bad.BlockedAt, bad.BlockNote
+		if _, err := s.Mutate(t.Context(), "user", app.NewID(), []w.Operation{op}); !errors.Is(err, w.ErrInvalid) {
+			t.Fatal(err)
+		}
+	}
+}
