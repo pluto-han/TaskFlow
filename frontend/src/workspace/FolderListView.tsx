@@ -9,6 +9,7 @@ import {
   Columns2,
   GitBranch,
   List,
+  Plus,
 } from "lucide-react";
 import { useWindowWidth } from "./columns";
 import { folderOpenTasks, type WorkspaceTask } from "./dag";
@@ -29,6 +30,7 @@ export interface FolderProps {
   onSelect: (id: string) => void;
   onViewChange: (mode: FolderViewMode) => void;
   quickAdd?: ReactNode;
+  onQuickAdd?: () => void;
 }
 
 export function FolderHeader({
@@ -37,7 +39,8 @@ export function FolderHeader({
   openCount,
   mode,
   onViewChange,
-}: Pick<FolderProps, "folderId" | "inbox" | "onViewChange"> & {
+  onQuickAdd,
+}: Pick<FolderProps, "folderId" | "inbox" | "onViewChange" | "onQuickAdd"> & {
   openCount?: number;
   mode: FolderViewMode;
 }) {
@@ -74,6 +77,17 @@ export function FolderHeader({
       </div>
       {!inbox && (
         <div className="head-actions">
+          {onQuickAdd && (
+            <button
+              type="button"
+              className="icon-btn sm header-add-btn"
+              aria-label="New task"
+              title="New task (N)"
+              onClick={onQuickAdd}
+            >
+              <Plus size={16} />
+            </button>
+          )}
           <div
             className="seg"
             style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
@@ -119,6 +133,7 @@ export function FolderListView({
   onSelect,
   onViewChange,
   quickAdd,
+  onQuickAdd,
   children,
 }: FolderProps & { children?: ReactNode }) {
   const { board, view, mutate, unlockedIds } = useWorkspace();
@@ -230,6 +245,7 @@ export function FolderListView({
           openCount={tasks.length}
           mode="list"
           onViewChange={onViewChange}
+          onQuickAdd={onQuickAdd}
         />
       )}
       {folder?.description && (
