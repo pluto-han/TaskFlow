@@ -738,7 +738,7 @@ export function QuickAddModal({
 
       <DateRepeatDialog
         open={repeatOpen}
-        initialDate={effectiveDue.slice(0, 10) || today}
+        initialDate={effectiveDue.slice(0, 10)}
         initialRule={effectiveRepeat}
         todayIso={today}
         weekStart={board.prefs?.week_start ?? "monday"}

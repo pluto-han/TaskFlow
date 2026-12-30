@@ -119,4 +119,31 @@ describe("DateRepeatDialog (Within period)", () => {
       },
     });
   });
+
+  it("keeps Due date empty by default when initialDate is blank", () => {
+    const onSave = vi.fn();
+    render(
+      <DateRepeatDialog
+        open
+        initialDate=""
+        todayIso="2026-12-28"
+        weekStart="monday"
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const dueInput = screen.getByLabelText("Due date") as HTMLInputElement;
+    expect(dueInput.value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Weekdays" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      date: "",
+      rule: {
+        kind: "weekdays",
+        from: "due",
+      },
+    });
+  });
 });

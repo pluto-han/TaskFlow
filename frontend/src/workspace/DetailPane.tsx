@@ -1506,7 +1506,7 @@ function Editor({
 
       <DateRepeatDialog
         open={repeatModalOpen}
-        initialDate={task.due.slice(0, 10) || today}
+        initialDate={task.due.slice(0, 10)}
         initialRule={task.repeat}
         todayIso={today}
         weekStart={board.prefs?.week_start ?? "monday"}
