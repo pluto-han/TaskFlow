@@ -140,7 +140,7 @@ describe("QuickAddModal", () => {
     });
   });
 
-  it("shows @ autocomplete suggestions for commands and folders and inserts selection", async () => {
+  it("shows @ command suggestions first and reveals folders after selecting @folder", async () => {
     setupModal();
     const input = await screen.findByLabelText("Task title");
 
@@ -156,11 +156,18 @@ describe("QuickAddModal", () => {
     expect(screen.getByRole("option", { name: /@due/i })).toBeVisible();
     expect(screen.getByRole("option", { name: /@priority/i })).toBeVisible();
     expect(
+      screen.queryByRole("option", { name: /Frontend & DAG/i }),
+    ).toBeNull();
+
+    // Selecting @folder inserts @folder: and opens the folder list
+    fireEvent.click(screen.getByRole("option", { name: /@folder/i }));
+    expect(input).toHaveValue("Fix cache @folder:");
+    expect(
       screen.getByRole("option", { name: /Frontend & DAG/i }),
     ).toBeVisible();
 
     fireEvent.click(screen.getByRole("option", { name: /Frontend & DAG/i }));
-    expect(input).toHaveValue('Fix cache @"Frontend & DAG" ');
+    expect(input).toHaveValue('Fix cache @folder:"Frontend & DAG" ');
     expect(screen.getByLabelText("Parsed properties")).toBeVisible();
   });
 });

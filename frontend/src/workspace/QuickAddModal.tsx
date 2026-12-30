@@ -267,7 +267,7 @@ export function QuickAddModal({
       ] as const
     ).filter((c) => !arg || c.name.includes(arg));
 
-    return [...commandItems, ...folderItems("@", arg ? 6 : 5)];
+    return arg ? [...commandItems, ...folderItems("@")] : commandItems;
   })();
   const activeSuggest = suggestions.length
     ? Math.min(suggestIdx, suggestions.length - 1)
