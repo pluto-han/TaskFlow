@@ -456,7 +456,7 @@
 }
 
 .tf-ws.phone .snackbar-host {
-  bottom: calc(var(--tabbar-h) + 74px);
+  bottom: calc(var(--tabbar-h) + var(--kb-inset) + 12px);
 }
 
 .tf-ws .snackbar-host:empty {
@@ -2113,4 +2113,270 @@
   grid-template-columns: 1.4fr 1fr;
   gap: 10px;
   padding: 10px 16px 14px;
+}
+
+/* Multi-channel notifications (Discord + Telegram) */
+.tf-ws .ws-notifications-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tf-ws .ws-ch-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font: 700 12px / 1 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tf-ws .ws-ch-badge.discord {
+  background: color-mix(in srgb, #4f46e5 12%, transparent);
+  color: #4f46e5;
+}
+
+.tf-ws .ws-ch-badge.telegram {
+  background: color-mix(in srgb, #2563eb 12%, transparent);
+  color: #2563eb;
+}
+
+.tf-ws .ws-ch-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tf-ws .ws-switch {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--outline);
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.tf-ws .ws-switch.on {
+  background: var(--primary);
+  justify-content: flex-end;
+}
+
+.tf-ws .ws-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tf-ws .ws-switch-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.tf-ws .ws-code-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tf-ws .group.settings.danger-border {
+  border-color: color-mix(in srgb, var(--error) 55%, transparent);
+}
+
+.tf-ws .ws-alert.warn {
+  background: color-mix(in srgb, #b45309 12%, transparent);
+  color: #b45309;
+}
+
+.tf-ws .pill.warn {
+  background: color-mix(in srgb, #b45309 12%, transparent);
+  color: #b45309;
+}
+
+.tf-ws .pill.danger {
+  background: var(--error-container);
+  color: var(--error);
+}
+
+.tf-ws .pill.ch-discord {
+  background: color-mix(in srgb, #4f46e5 12%, transparent);
+  color: #4f46e5;
+}
+
+.tf-ws .pill.ch-telegram {
+  background: color-mix(in srgb, #2563eb 12%, transparent);
+  color: #2563eb;
+}
+
+.tf-ws .ws-empty-history {
+  padding: 18px 14px;
+  border-radius: 8px;
+  background: var(--surface-container);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .ws-reminder-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tf-ws .ws-reminder-time {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  min-width: 48px;
+}
+
+.tf-ws dialog.ws-dialog .ws-impact-box {
+  background: var(--surface-container);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tf-ws dialog.ws-dialog .ws-impact-box p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--on-surface);
+}
+
+.tf-ws dialog.ws-dialog .ws-impact-box p.ws-impact-safe {
+  color: var(--primary);
+}
+
+/* Notification Preferences (N08) & Task Dialog Channel Strip (N04) */
+.tf-ws .ws-pref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-top: 0.5px solid var(--outline-variant);
+}
+
+.tf-ws .ws-pref-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface-container);
+}
+
+.tf-ws .ws-pref-time-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .ws-pref-time-input,
+.tf-ws .ws-pref-select {
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid var(--outline);
+  background: var(--group-bg);
+  color: var(--on-surface);
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.tf-ws .ws-seg-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-container);
+}
+
+.tf-ws .ws-seg-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--on-surface-variant);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tf-ws .ws-seg-btn.active {
+  background: var(--group-bg);
+  border-color: var(--outline-variant);
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+.tf-ws .ws-channel-chip-btn {
+  border: 1px solid var(--outline-variant);
+  background: transparent;
+  color: var(--on-surface-variant);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tf-ws .ws-channel-chip-btn.active.discord {
+  background: color-mix(in srgb, #4f46e5 12%, transparent);
+  border-color: color-mix(in srgb, #4f46e5 30%, transparent);
+  color: #4f46e5;
+}
+
+.tf-ws .ws-channel-chip-btn.active.telegram {
+  background: color-mix(in srgb, #2563eb 12%, transparent);
+  border-color: color-mix(in srgb, #2563eb 30%, transparent);
+  color: #2563eb;
+}
+
+.tf-ws .drd-channels-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-container);
+  font-size: 12px;
+}
+
+.tf-ws .drd-channels-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--on-surface-variant);
+}
+
+.tf-ws .drd-channels-link {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
 }
