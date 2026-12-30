@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Bell, CalendarClock, Check, ChevronDown, Repeat, X } from "lucide-react";
+import { addDaysIso } from "./dag";
 import {
   computePeriodWindow,
+  daysBetweenIso,
+  fixedRepeatHelperText,
+  formatShortDate,
   formatWindowRange,
+  isFixedRepeatRule,
+  nextMondayIso,
   nextPeriodWindows,
+  previewFixedOccurrences,
+  type FixedRepeatRule,
+  type RepeatFrom,
   type RepeatPeriodUnit,
   type RepeatRule,
   type WeekStart,
@@ -62,6 +71,15 @@ export function DateRepeatDialog({
       ? (initialRule.reminder_time ?? "09:00")
       : "09:00",
   );
+  const [repeatFrom, setRepeatFrom] = useState<RepeatFrom>(
+    isFixedRepeatRule(initialRule) ? (initialRule.from ?? "due") : "due",
+  );
+  const [untilMode, setUntilMode] = useState<"forever" | "on_date">(
+    isFixedRepeatRule(initialRule) && initialRule.until ? "on_date" : "forever",
+  );
+  const [untilDate, setUntilDate] = useState<string>(
+    isFixedRepeatRule(initialRule) && initialRule.until ? initialRule.until : "",
+  );
   const [openDropdown, setOpenDropdown] = useState<"repeat" | "period" | null>(
     null,
   );
@@ -96,10 +114,23 @@ export function DateRepeatDialog({
         setPeriod(initialRule.period);
         setTargetCount(initialRule.target_count || 1);
         setReminderTime(initialRule.reminder_time ?? "09:00");
+        setRepeatFrom("due");
+        setUntilMode("forever");
+        setUntilDate("");
+      } else if (isFixedRepeatRule(initialRule)) {
+        setPeriod("week");
+        setTargetCount(1);
+        setReminderTime("09:00");
+        setRepeatFrom(initialRule.from ?? "due");
+        setUntilMode(initialRule.until ? "on_date" : "forever");
+        setUntilDate(initialRule.until ?? "");
       } else {
         setPeriod("week");
         setTargetCount(1);
         setReminderTime("09:00");
+        setRepeatFrom("due");
+        setUntilMode("forever");
+        setUntilDate("");
       }
       if (ref.current && !ref.current.open) {
         if (typeof ref.current.showModal === "function") {
@@ -115,11 +146,31 @@ export function DateRepeatDialog({
 
   if (!open) return null;
 
-  const anchorDate = (date || todayIso).slice(0, 10);
+  const todayDay = todayIso.slice(0, 10);
+  const anchorDate = (date || todayDay).slice(0, 10);
+  const overdueDays = date ? Math.max(0, daysBetweenIso(date, todayDay)) : 0;
+  const quickDates = [
+    { label: "Today", iso: todayDay },
+    { label: "Tomorrow", iso: addDaysIso(todayDay, 1) },
+    { label: "Next Monday", iso: nextMondayIso(todayDay) },
+  ];
   const currentWin = computePeriodWindow(anchorDate, period, weekStart);
   const upcomingWins = nextPeriodWindows(currentWin, period, weekStart, 2);
   const weekLabel =
     weekStart === "sunday" ? "Each week (Sun – Sat)" : "Each week (Mon – Sun)";
+
+  const fixedRule: FixedRepeatRule | null =
+    kind !== "none" && kind !== "within_period"
+      ? ({
+          kind,
+          from: repeatFrom,
+          ...(untilMode === "on_date" && untilDate ? { until: untilDate } : {}),
+        } as FixedRepeatRule)
+      : null;
+
+  const fixedOccurrences = fixedRule
+    ? previewFixedOccurrences(fixedRule, date, todayDay, 3)
+    : [];
 
   function buildRule(): RepeatRule {
     if (kind === "within_period") {
@@ -134,7 +185,14 @@ export function DateRepeatDialog({
       };
     }
     if (kind === "none") return { kind: "none" };
-    return { kind } as RepeatRule;
+    const out: FixedRepeatRule = {
+      kind,
+      from: repeatFrom,
+    } as FixedRepeatRule;
+    if (untilMode === "on_date" && untilDate) {
+      out.until = untilDate;
+    }
+    return out;
   }
 
   function handleSave() {
@@ -173,15 +231,34 @@ export function DateRepeatDialog({
       </div>
 
       <div className="drd-body">
-        <label className="drd-field">
-          <span>Due date</span>
+        <div className="drd-field">
+          <div className="drd-label-row">
+            <label htmlFor="drd-due-date">Due date</label>
+            {overdueDays > 0 && (
+              <span className="drd-overdue-pill">{overdueDays}d overdue</span>
+            )}
+          </div>
           <input
+            id="drd-due-date"
             type="date"
             aria-label="Due date"
+            className={`drd-date-input${overdueDays > 0 ? " overdue" : ""}`}
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
-        </label>
+          <div className="drd-quick-dates" role="group" aria-label="Quick dates">
+            {quickDates.map((q) => (
+              <button
+                key={q.label}
+                type="button"
+                className={`drd-qchip${date === q.iso ? " on" : ""}`}
+                onClick={() => setDate(q.iso)}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="drd-field">
           <span>
@@ -246,6 +323,98 @@ export function DateRepeatDialog({
             ))}
           </div>
         </div>
+
+        {fixedRule && (
+          <div className="drd-fixed-card">
+            <div className="drd-seg-row">
+              <span className="drd-seg-label">Next time from</span>
+              <div
+                className="drd-seg"
+                role="group"
+                aria-label="Next time from"
+              >
+                <button
+                  type="button"
+                  className={`drd-seg-btn${repeatFrom === "due" ? " active" : ""}`}
+                  aria-pressed={repeatFrom === "due"}
+                  onClick={() => setRepeatFrom("due")}
+                >
+                  Due date
+                </button>
+                <button
+                  type="button"
+                  className={`drd-seg-btn${repeatFrom === "done" ? " active" : ""}`}
+                  aria-pressed={repeatFrom === "done"}
+                  onClick={() => setRepeatFrom("done")}
+                >
+                  Done date
+                </button>
+              </div>
+            </div>
+
+            <p className="drd-helper">
+              {fixedRepeatHelperText(fixedRule, date, todayDay)}
+            </p>
+
+            <div className="drd-seg-row">
+              <span className="drd-seg-label">Repeat until</span>
+              <div className="drd-seg" role="group" aria-label="Repeat until">
+                <button
+                  type="button"
+                  className={`drd-seg-btn${untilMode === "forever" ? " active" : ""}`}
+                  aria-pressed={untilMode === "forever"}
+                  onClick={() => setUntilMode("forever")}
+                >
+                  Forever
+                </button>
+                <button
+                  type="button"
+                  className={`drd-seg-btn${untilMode === "on_date" ? " active" : ""}`}
+                  aria-pressed={untilMode === "on_date"}
+                  onClick={() => {
+                    setUntilMode("on_date");
+                    if (!untilDate) setUntilDate(addDaysIso(anchorDate, 180));
+                  }}
+                >
+                  On date
+                </button>
+              </div>
+            </div>
+
+            {untilMode === "on_date" && (
+              <input
+                type="date"
+                aria-label="Repeat until date"
+                className="drd-until-input"
+                value={untilDate}
+                onChange={(e) => setUntilDate(e.target.value)}
+              />
+            )}
+
+            <div className="drd-occ-box">
+              <div className="drd-occ-label">Next occurrences</div>
+              <div className="drd-occ-list">
+                {fixedOccurrences.map((occ, idx) => (
+                  <Fragment key={`${occ.iso}-${idx}`}>
+                    {idx > 0 && <span className="drd-occ-arrow">→</span>}
+                    <span
+                      className={`drd-occ-pill${
+                        idx === 0
+                          ? occ.overdue
+                            ? " overdue"
+                            : " current"
+                          : ""
+                      }`}
+                    >
+                      {formatShortDate(occ.iso)}
+                      {idx === 0 && occ.overdue ? " (overdue)" : ""}
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {kind === "within_period" && (
           <div className="drd-within-card">
