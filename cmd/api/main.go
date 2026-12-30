@@ -176,9 +176,10 @@ func main() {
 		Integrations:  bindings,
 		Recurrences:   applicationrecurrence.NewWithScheduler(infrarecurrence.New(pool), schedulerEnabled),
 		Security: interfaceshttpmiddleware.SecurityOptions{
-			Production:     security.Production,
-			PublicOrigin:   security.PublicOrigin,
-			TrustedProxies: security.TrustedProxies,
+			Production:         security.Production,
+			PublicOrigin:       security.PublicOrigin,
+			CORSAllowedOrigins: security.CORSAllowedOrigins,
+			TrustedProxies:     security.TrustedProxies,
 		},
 		Metrics:  metrics,
 		Users:    applicationaccount.New(userRepo, infrapassword.PasswordHasher{}),

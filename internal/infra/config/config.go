@@ -21,6 +21,7 @@ type Config struct {
 	RecurrenceScheduler  string
 	Environment          string
 	PublicOrigin         string
+	CORSAllowedOrigins   string
 	TrustedProxies       string
 	HTTPAddr             string
 	MetricsAddr          string
@@ -53,7 +54,7 @@ func Load() Config {
 		DiscordApplicationID: os.Getenv("DISCORD_APPLICATION_ID"),
 		DiscordPublicKey:     os.Getenv("DISCORD_PUBLIC_KEY"),
 		RecurrenceScheduler:  os.Getenv("TASKFLOW_RECURRENCE_ENABLED"),
-		Environment:          environment, PublicOrigin: os.Getenv("TASKFLOW_PUBLIC_ORIGIN"), TrustedProxies: os.Getenv("TASKFLOW_TRUSTED_PROXIES"),
+		Environment:          environment, PublicOrigin: os.Getenv("TASKFLOW_PUBLIC_ORIGIN"), CORSAllowedOrigins: os.Getenv("TASKFLOW_CORS_ALLOWED_ORIGINS"), TrustedProxies: os.Getenv("TASKFLOW_TRUSTED_PROXIES"),
 		HTTPAddr:        addr,
 		MetricsAddr:     os.Getenv("TASKFLOW_METRICS_ADDR"),
 		DatabaseURL:     databaseURL,

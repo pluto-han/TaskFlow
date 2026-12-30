@@ -14,9 +14,19 @@ import (
 )
 
 type SecurityOptions struct {
-	Production     bool
-	PublicOrigin   string
-	TrustedProxies []*net.IPNet
+	Production         bool
+	PublicOrigin       string
+	CORSAllowedOrigins []string
+	TrustedProxies     []*net.IPNet
+}
+
+func isAllowedCORSOrigin(origin string, allowlist []string) bool {
+	for _, allowed := range allowlist {
+		if allowed != "" && origin == allowed {
+			return true
+		}
+	}
+	return false
 }
 
 // windowLimiter is bounded, has no cleanup goroutine, and never trusts IP headers.
@@ -122,7 +132,20 @@ func SecurityWithClock(options SecurityOptions, now func() time.Time) gin.Handle
 		}
 		// Only the signed Discord POST has no browser Origin contract.
 		signedCallback := c.Request.Method == http.MethodPost && c.FullPath() == "/discord/interactions"
-		if origin := c.GetHeader("Origin"); !signedCallback && options.PublicOrigin != "" && origin != "" && origin != options.PublicOrigin {
+		origin := c.GetHeader("Origin")
+		corsAllowed := origin != "" && isAllowedCORSOrigin(origin, options.CORSAllowedOrigins)
+		if corsAllowed {
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
+			if c.Request.Method == http.MethodOptions {
+				c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
+				c.Header("Access-Control-Max-Age", "600")
+				c.AbortWithStatus(http.StatusNoContent)
+				return
+			}
+		}
+		if !signedCallback && !corsAllowed && options.PublicOrigin != "" && origin != "" && origin != options.PublicOrigin {
 			httpapi.WriteError(c, 403, "ORIGIN_NOT_ALLOWED", "Origin is not permitted")
 			c.Abort()
 			return

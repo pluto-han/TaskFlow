@@ -58,6 +58,20 @@ func (c Config) Security() (SecurityOptions, error) {
 	if options.Selfhost && options.PublicOrigin == "" {
 		options.PublicOrigin = "http://localhost:8080"
 	}
+	for _, raw := range strings.Split(c.CORSAllowedOrigins, ",") {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		if trimmed == "*" {
+			return options, errors.New("wildcard CORS origin is forbidden")
+		}
+		u, err := url.Parse(trimmed)
+		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return options, errors.New("TASKFLOW_CORS_ALLOWED_ORIGINS must contain exact origins without paths")
+		}
+		options.CORSAllowedOrigins = append(options.CORSAllowedOrigins, trimmed)
+	}
 	for _, raw := range strings.Split(c.TrustedProxies, ",") {
 		if strings.TrimSpace(raw) == "" {
 			continue
@@ -89,8 +103,9 @@ func (c Config) Security() (SecurityOptions, error) {
 }
 
 type SecurityOptions struct {
-	Production     bool
-	Selfhost       bool
-	PublicOrigin   string
-	TrustedProxies []*net.IPNet
+	Production         bool
+	Selfhost           bool
+	PublicOrigin       string
+	CORSAllowedOrigins []string
+	TrustedProxies     []*net.IPNet
 }
