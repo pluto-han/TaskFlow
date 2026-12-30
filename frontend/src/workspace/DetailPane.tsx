@@ -780,6 +780,20 @@ function Editor({
                 </div>
               )}
 
+              {task.repeat && task.repeat.kind !== "none" && (
+                <button
+                  type="button"
+                  className="set-chip"
+                  aria-label="Edit repeat"
+                  onClick={() => setRepeatModalOpen(true)}
+                >
+                  <Repeat size={13} />
+                  <span>
+                    {describeRepeatRule(task.repeat, board.prefs?.week_start)}
+                  </span>
+                </button>
+              )}
+
               <div style={{ position: "relative" }} data-detail-menu>
                 <button
                   type="button"
@@ -859,18 +873,6 @@ function Editor({
                   </div>
                 )}
                 {!task.estimate_min && openMenu === "estimate" && estimatePopover}
-                <button
-                  type="button"
-                  className="set-chip ghost"
-                  onClick={() => setRepeatModalOpen(true)}
-                >
-                  <Repeat size={14} />
-                  <span>
-                    {task.repeat && task.repeat.kind !== "none"
-                      ? describeRepeatRule(task.repeat, board.prefs?.week_start)
-                      : "Repeat"}
-                  </span>
-                </button>
               </div>
               {openMenu === "schedule" && (
                 <div data-detail-menu style={{ position: "static" }}>
