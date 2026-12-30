@@ -3,6 +3,7 @@ import {
   DEFAULT_WORKSPACE_PREFS,
   type WorkspaceBoard,
 } from "../../src/workspace/dag";
+import { parseImport } from "../../src/workspace/importExport";
 import {
   EXTERNAL_CONFLICT_COPY_FILENAME,
   ExternalSyncConflictError,
@@ -248,5 +249,22 @@ describe("ExternalSyncScheduler", () => {
     expect(await scheduler.reauthorize()).toBe(true);
     expect(scheduler.getState().status).toBe("idle");
     expect(mock.target.writeSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows manual parseImport to import external sync backup envelopes", () => {
+    const json = serializeBackupEnvelope({
+      board: makeBoard(["Synced Task"]),
+      revision: 3,
+      deviceId: "dev-a",
+    });
+    const ops = parseImport(json, makeBoard([]));
+    expect(ops).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "create_task",
+          task: expect.objectContaining({ title: "Synced Task" }),
+        }),
+      ]),
+    );
   });
 });

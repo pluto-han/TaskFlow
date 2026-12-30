@@ -414,7 +414,17 @@ export function parseImport(rawText: string, board: WorkspaceBoard) {
   } catch {
     /* CSV, or malformed JSON reported by the Todoist parser. */
   }
-  return (data as Row | undefined)?.version === 1
-    ? parseTaskFlowImport(raw, board)
-    : parseTodoistImport(raw, board);
+  const obj = data as Row | undefined;
+  if (obj?.version === 1) return parseTaskFlowImport(raw, board);
+  if (
+    obj?.schema_version === 1 &&
+    obj.board &&
+    typeof obj.board === "object"
+  ) {
+    return parseTaskFlowImport(
+      JSON.stringify({ version: 1, ...(obj.board as Row) }),
+      board,
+    );
+  }
+  return parseTodoistImport(raw, board);
 }
