@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"time"
 
 	domainaccount "github.com/pluto-han/taskflow/internal/domain/account"
 	domainintegration "github.com/pluto-han/taskflow/internal/domain/integration"
@@ -40,6 +41,9 @@ func (s *Service) Issue(
 		return domainintegration.Code{}, domainintegration.ErrInvalid
 	}
 
+	return issueCode(ctx, owner, s.repo.Issue)
+}
+func issueCode(ctx context.Context, owner domainaccount.UserID, issue func(context.Context, domainaccount.UserID, []byte) (time.Time, error)) (domainintegration.Code, error) {
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
 		return domainintegration.Code{}, err
@@ -47,7 +51,7 @@ func (s *Service) Issue(
 
 	raw := base64.RawURLEncoding.EncodeToString(secret[:])
 	hash := sha256.Sum256([]byte(raw))
-	expires, err := s.repo.Issue(ctx, owner, hash[:])
+	expires, err := issue(ctx, owner, hash[:])
 	if err != nil {
 		return domainintegration.Code{}, err
 	}
