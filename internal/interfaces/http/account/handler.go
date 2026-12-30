@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
 	"github.com/pluto-han/taskflow/internal/httpapi"
+	middleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
 )
 
 type Handler struct {
@@ -63,5 +64,29 @@ func (h *Handler) Register(c *gin.Context) {
 }
 
 func userResponseFromResult(userProfile *applicationaccount.Profile) UserResponse {
-	return UserResponse{ID: userProfile.ID, Email: userProfile.Email, CreatedAt: userProfile.CreatedAt}
+	return UserResponse{Handle: userProfile.Handle, ID: userProfile.ID, Email: userProfile.Email, CreatedAt: userProfile.CreatedAt}
+}
+
+func (h *Handler) Handle(c *gin.Context) {
+	ctx := c.Request.Context()
+	p, _ := middleware.CurrentPrincipal(ctx)
+	var input struct {
+		Handle string `json:"handle"`
+	}
+	var err error
+	if c.Request.Method == http.MethodPatch {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		if c.ShouldBindJSON(&input) != nil {
+			httpapi.WriteError(c, 400, "INVALID_REQUEST", "Invalid request body")
+			return
+		}
+		err = h.service.UpdateHandle(ctx, string(p.UserID), input.Handle)
+	} else {
+		input.Handle, err = h.service.Handle(ctx, string(p.UserID))
+	}
+	if err != nil {
+		writeAccountError(c, err)
+		return
+	}
+	c.JSON(200, input)
 }

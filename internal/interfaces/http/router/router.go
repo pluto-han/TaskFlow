@@ -70,6 +70,9 @@ func New(d Dependencies) *gin.Engine {
 	sessions := RegisterSessions(router, d.Sessions, d.Security)
 	RegisterAccounts(router, d.Users)
 	authentication := sessions.RequireSession
+	account := interfaceshttpaccount.New(d.Users)
+	router.GET("/v1/account/handle", authentication, account.Handle)
+	router.PATCH("/v1/account/handle", authentication, account.Handle)
 	if d.Workspace != nil {
 		notifier := interfaceshttpworkspace.NewNotifier()
 		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier)

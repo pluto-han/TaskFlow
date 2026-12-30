@@ -8,6 +8,7 @@ type RegisterRequest struct {
 }
 
 type UserResponse struct {
+	Handle    string    `json:"handle,omitempty"`
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
 	CreatedAt time.Time `json:"created_at"`

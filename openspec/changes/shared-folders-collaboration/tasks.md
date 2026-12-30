@@ -3,7 +3,7 @@
 ## 1. 数据模型与用户 Handle 底座
 
 - [x] 1.1 新增 `migrations/000029_shared_folders.up.sql` 与 `.down.sql`：为 `users` 新增唯一小写 `handle` 并回填存量用户，创建 `folder_members`、`folder_invitations`、`task_assignees` 三张表，并将 `next_order` 外键调整为 `(user_id, task_id)`；验证：在测试 PostgreSQL 执行 up/down/up 迁移并运行 `go test ./migrations/... ./test/workspace/...` 通过（建议提交：`feat(db): add shared folders, invitations, assignees and user handle migration`）
-- [ ] 1.2 在 `internal/domain/account`、`internal/application/account` 与 `internal/interfaces/http/account` 接入 `users.handle` 注册默认生成、唯一性校验与账户设置修改（冲突返回 409），并补齐账户单测；验证：`go test -race ./internal/domain/account/... ./internal/application/account/...` 通过（建议提交：`feat(account): support unique user handle generation and update`）
+- [x] 1.2 在 `internal/domain/account`、`internal/application/account` 与 `internal/interfaces/http/account` 接入 `users.handle` 注册默认生成、唯一性校验与账户设置修改（冲突返回 409），并补齐账户单测；验证：`go test -race ./internal/domain/account/... ./internal/application/account/...` 通过（建议提交：`feat(account): support unique user handle generation and update`）
 - [ ] 1.3 在 `internal/domain/workspace` 定义共享角色（`owner`/`editor`/`viewer`）、邀请状态、成员与指派值对象及校验函数，并补充领域单元测试；验证：`go test -race ./internal/domain/workspace/...` 通过（建议提交：`feat(workspace): add shared folder domain types and role rules`）
 
 ## 2. 文件夹共享权限、邀请流与成员管理 API

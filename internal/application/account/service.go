@@ -59,3 +59,23 @@ func (s *Service) Register(ctx context.Context, input CreateInput) (*Profile, er
 
 	return profileFromUser(saved), nil
 }
+
+func (s *Service) UpdateHandle(ctx context.Context, user, handle string) error {
+	if !domainaccount.ValidHandle(handle) {
+		return domainaccount.ErrInvalidHandle
+	}
+	repo, ok := s.repo.(interface {
+		UpdateHandle(context.Context, string, string) error
+	})
+	if !ok {
+		return errors.New("handle updates unavailable")
+	}
+	return repo.UpdateHandle(ctx, user, handle)
+}
+func (s *Service) Handle(ctx context.Context, user string) (string, error) {
+	u, err := s.repo.GetByID(ctx, user)
+	if err != nil {
+		return "", err
+	}
+	return u.Handle, nil
+}

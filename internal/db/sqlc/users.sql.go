@@ -14,7 +14,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at
+RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at, handle
 `
 
 type CreateUserParams struct {
@@ -30,6 +30,7 @@ type CreateUserRow struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	CredentialsVersion int64              `json:"credentials_version"`
 	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+	Handle             string             `json:"handle"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
@@ -42,12 +43,13 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.CreatedAt,
 		&i.CredentialsVersion,
 		&i.EmailVerifiedAt,
+		&i.Handle,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at FROM users WHERE email = $1
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE email = $1
 `
 
 type GetUserByEmailRow struct {
@@ -57,6 +59,7 @@ type GetUserByEmailRow struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	CredentialsVersion int64              `json:"credentials_version"`
 	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+	Handle             string             `json:"handle"`
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
@@ -69,12 +72,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 		&i.CreatedAt,
 		&i.CredentialsVersion,
 		&i.EmailVerifiedAt,
+		&i.Handle,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at FROM users WHERE id = $1
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE id = $1
 `
 
 type GetUserByIDRow struct {
@@ -84,6 +88,7 @@ type GetUserByIDRow struct {
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	CredentialsVersion int64              `json:"credentials_version"`
 	EmailVerifiedAt    pgtype.Timestamptz `json:"email_verified_at"`
+	Handle             string             `json:"handle"`
 }
 
 func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDRow, error) {
@@ -96,6 +101,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (GetUserByIDR
 		&i.CreatedAt,
 		&i.CredentialsVersion,
 		&i.EmailVerifiedAt,
+		&i.Handle,
 	)
 	return i, err
 }
@@ -109,6 +115,23 @@ func (q *Queries) LockUserCredentials(ctx context.Context, id pgtype.UUID) (int6
 	var credentials_version int64
 	err := row.Scan(&credentials_version)
 	return credentials_version, err
+}
+
+const updateHandle = `-- name: UpdateHandle :execrows
+UPDATE users SET handle=$2 WHERE id=$1
+`
+
+type UpdateHandleParams struct {
+	ID     pgtype.UUID `json:"id"`
+	Handle string      `json:"handle"`
+}
+
+func (q *Queries) UpdateHandle(ctx context.Context, arg UpdateHandleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateHandle, arg.ID, arg.Handle)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updatePassword = `-- name: UpdatePassword :execrows

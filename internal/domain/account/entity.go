@@ -2,6 +2,7 @@ package domainaccount
 
 import (
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,6 +11,7 @@ import (
 type UserID string
 
 type User struct {
+	Handle             string
 	ID                 string
 	Email              string
 	PasswordHash       string
@@ -94,3 +96,7 @@ func ValidPassword(password string) bool {
 		len(password) <= 512 &&
 		strings.TrimSpace(password) != ""
 }
+
+var handlePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{2,31}$`)
+
+func ValidHandle(h string) bool { return handlePattern.MatchString(h) }

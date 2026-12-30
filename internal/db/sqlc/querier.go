@@ -50,6 +50,7 @@ type Querier interface {
 	RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error)
 	SaveDiscordInteraction(ctx context.Context, arg SaveDiscordInteractionParams) (int64, error)
 	UnbindDiscord(ctx context.Context, ownerID pgtype.UUID) error
+	UpdateHandle(ctx context.Context, arg UpdateHandleParams) (int64, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) (int64, error)
 	UpdateProject(ctx context.Context, arg UpdateProjectParams) (Project, error)
 	UpdateRecurrence(ctx context.Context, arg UpdateRecurrenceParams) (RecurrenceRule, error)

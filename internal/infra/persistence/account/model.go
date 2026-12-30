@@ -17,6 +17,7 @@ type userRow struct {
 	CreatedAt          pgtype.Timestamptz
 	CredentialsVersion int64
 	EmailVerifiedAt    pgtype.Timestamptz
+	Handle             string
 }
 
 func restoreUser(row userRow, err error) (*domainaccount.User, error) {
@@ -37,11 +38,13 @@ func restoreUser(row userRow, err error) (*domainaccount.User, error) {
 		return nil, errors.New("invalid user database mapping")
 	}
 
-	return domainaccount.RestoreUser(
+	u := domainaccount.RestoreUser(
 		row.ID.String(),
 		row.Email,
 		row.PasswordHash,
 		row.CredentialsVersion,
 		row.CreatedAt.Time.UTC(),
-	), nil
+	)
+	u.Handle = row.Handle
+	return u, nil
 }
