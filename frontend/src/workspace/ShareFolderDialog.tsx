@@ -44,11 +44,13 @@ export function ShareFolderDialog({
   const targetId = shareRoot?.id ?? "";
   const targetName = shareRoot?.name ?? folder?.name ?? "";
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(targetId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [role, setRole] = useState<ShareRole>("owner");
-  const [members, setMembers] = useState<FolderMember[]>([]);
+  const [role, setRole] = useState<ShareRole>(shareRoot?.role ?? "owner");
+  const [members, setMembers] = useState<FolderMember[]>(() =>
+    targetId ? resolveFolderMembers(board, targetId) : [],
+  );
   const [invitation, setInvitation] = useState<FolderInvitation | null>(null);
   const [inviteUrl, setInviteUrl] = useState("");
   const [inviteRole, setInviteRole] = useState<"editor" | "viewer">("editor");
@@ -58,17 +60,10 @@ export function ShareFolderDialog({
 
   useEffect(() => {
     const el = dialogRef.current;
-    if (!folder || !el) return;
+    if (!targetId || !el) return;
     if (!el.open) el.showModal();
-    setError("");
-    setInviteUrl("");
-    setCopied(false);
-    setConfirmRemove(null);
-    setMembers(resolveFolderMembers(board, targetId));
-    setRole(shareRoot?.role ?? "owner");
 
     const controller = new AbortController();
-    setLoading(true);
     sharingApi
       .getSharing(targetId, controller.signal)
       .then((info) => {
@@ -90,7 +85,7 @@ export function ShareFolderDialog({
     return () => {
       controller.abort();
     };
-  }, [folder?.id, targetId]);
+  }, [targetId]);
 
   if (!folder) return null;
 
@@ -495,10 +490,9 @@ export function LeaveFolderDialog({
 
   useEffect(() => {
     const el = dialogRef.current;
-    if (!folder || !el) return;
-    setError("");
+    if (!targetId || !el) return;
     if (!el.open) el.showModal();
-  }, [folder?.id]);
+  }, [targetId]);
 
   if (!folder) return null;
 

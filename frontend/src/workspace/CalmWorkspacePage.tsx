@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Lock } from "lucide-react";
 import {
   Navigate,
   useLocation,
@@ -72,7 +73,15 @@ function Workspace() {
   const [workspaceConflictOpen, setWorkspaceConflictOpen] = useState(false);
   const externalSync = useExternalSync();
   const gChordAt = useRef(0);
-  const { board, storageMode, undoToast, undo, syncState } = useWorkspace();
+  const {
+    board,
+    storageMode,
+    undoToast,
+    undo,
+    syncState,
+    revokedFolders,
+    clearRevokedFolder,
+  } = useWorkspace();
   const [localWelcomeOpen, setLocalWelcomeOpen] = useState(
     () => storageMode === "local" && !hasSeenLocalWelcome(),
   );
@@ -200,6 +209,30 @@ function Workspace() {
         <WorkspaceSettingsView theme={theme} externalSync={externalSync} />
       );
     if (inFolders) {
+      const revoked = folderId ? revokedFolders[folderId] : undefined;
+      if (folderId && !board.folders[folderId] && revoked) {
+        return (
+          <section className="ws-revoked-view" aria-labelledby="revoked-heading">
+            <span className="ws-revoked-icon" aria-hidden="true">
+              <Lock size={20} />
+            </span>
+            <h1 id="revoked-heading">Folder unavailable</h1>
+            <p>
+              You no longer have access to “{revoked.folderName}”.
+            </p>
+            <button
+              type="button"
+              className="filled-btn"
+              onClick={() => {
+                clearRevokedFolder(folderId);
+                navigate("/today", { replace: true });
+              }}
+            >
+              Go to Today
+            </button>
+          </section>
+        );
+      }
       if (mode === "graph") {
         return (
           <Suspense fallback={<p className="empty" role="status">Loading graph…</p>}>

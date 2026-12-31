@@ -31,8 +31,28 @@ export function UndoButton({
 export function UndoSnackbar({
   suppressCycle = false,
 }: { suppressCycle?: boolean } = {}) {
-  const { undoToast, dismissUndo, lastError, clearError, refreshSnapshot } =
-    useWorkspace();
+  const {
+    undoToast,
+    dismissUndo,
+    revokedToast,
+    dismissRevokedToast,
+    lastError,
+    clearError,
+    refreshSnapshot,
+  } = useWorkspace();
+  if (revokedToast)
+    return (
+      <div role="status" className="snackbar">
+        <span>Access to &quot;{revokedToast.folderName}&quot; was removed.</span>
+        <button
+          type="button"
+          aria-label="Dismiss access notice"
+          onClick={dismissRevokedToast}
+        >
+          <X size={16} />
+        </button>
+      </div>
+    );
   if (lastError?.code === "UNDO_CONFLICT")
     return (
       <div role="alert" className="snackbar">

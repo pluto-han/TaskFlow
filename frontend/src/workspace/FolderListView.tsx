@@ -350,12 +350,19 @@ export function FolderListView({
     clear: 12,
   }));
 
+  const viewer = isFolderViewer(folder);
+  const folderMembers = folder ? resolveFolderMembers(board, folder.id) : [];
+  const memberMap = new Map(folderMembers.map((m) => [m.user_id, m]));
+
   function renderTaskRow(task: WorkspaceTask, useRail: boolean) {
     const { id, title } = task;
     const isOpen = task.status === "open";
     const x = useRail && rail ? rail.x(task) : plainRail.x;
     const gutter = useRail && rail ? rail.gutter : plainRail.gutter;
     const { status, waiting_on, unlocks } = view.summary[id];
+    const assigneeHandles = (task.assignees ?? [])
+      .map((uid) => memberMap.get(uid))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
     return (
       <TaskRow
@@ -369,7 +376,10 @@ export function FolderListView({
         selected={selectedId === id}
         unlocked={unlockedIds.has(id)}
         railStyle={{ x, gutter }}
+        readOnly={viewer}
+        assigneeHandles={assigneeHandles}
         onToggleDone={() => {
+          if (viewer) return;
           if (isOpen) {
             const { patch, label } = buildCompleteTaskPatch(
               task,

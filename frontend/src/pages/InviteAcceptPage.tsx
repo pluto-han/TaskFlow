@@ -11,30 +11,22 @@ export function InviteAcceptPage() {
   const auth = useAuth();
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(token));
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
-  const [expired, setExpired] = useState(false);
+  const [expired, setExpired] = useState(!token);
   const [error, setError] = useState("");
   const [joining, setJoining] = useState(false);
 
   useEffect(() => {
-    if (!token) {
-      setExpired(true);
-      setLoading(false);
-      return;
-    }
+    if (!token) return;
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    setExpired(false);
     sharingApi
       .previewInvitation(token, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setPreview(data);
-        if (data.status !== "valid") {
-          setExpired(true);
-        }
+        setExpired(data.status !== "valid");
+        setError("");
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
