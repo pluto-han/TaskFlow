@@ -1,13 +1,12 @@
-package ai
+package infraai
 
 import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"errors"
+	app "github.com/pluto-han/taskflow/internal/application/aiorganize"
 )
-
-var ErrNoKey = errors.New("AI_SECRET_KEY_NOT_CONFIGURED")
 
 type Cipher struct{ gcm cipher.AEAD }
 
@@ -27,7 +26,7 @@ func NewCipher(key []byte) (Cipher, error) {
 }
 func (c Cipher) Encrypt(owner, key string) (data, nonce []byte, err error) {
 	if c.gcm == nil {
-		return nil, nil, ErrNoKey
+		return nil, nil, app.ErrNoKey
 	}
 	nonce = make([]byte, c.gcm.NonceSize())
 	rand.Read(nonce)
@@ -35,7 +34,7 @@ func (c Cipher) Encrypt(owner, key string) (data, nonce []byte, err error) {
 }
 func (c Cipher) Decrypt(owner string, data, nonce []byte) (string, error) {
 	if c.gcm == nil {
-		return "", ErrNoKey
+		return "", app.ErrNoKey
 	}
 	if len(nonce) != c.gcm.NonceSize() {
 		return "", errors.New("invalid AI nonce")

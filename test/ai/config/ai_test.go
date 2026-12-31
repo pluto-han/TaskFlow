@@ -1,4 +1,6 @@
-package infraconfig
+package config_test
+
+import . "github.com/pluto-han/taskflow/internal/infra/config"
 
 import (
 	"bytes"

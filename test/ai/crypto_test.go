@@ -1,4 +1,6 @@
-package ai
+package ai_test
+
+import . "github.com/pluto-han/taskflow/internal/infra/ai"
 
 import (
 	"bytes"

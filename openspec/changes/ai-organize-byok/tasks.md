@@ -6,7 +6,7 @@
 - [x] 1.2 新增 `internal/infra/config/ai.go` 解析 `TASKFLOW_SECRET_KEY`（支持 Base64/Hex 及 `TASKFLOW_SECRET_KEY_FILE`）与 `TASKFLOW_AI_ALLOW_PRIVATE_NETWORK`，并补充配置加载单测。验证：`go test -v ./internal/infra/config/...`；建议提交：`feat(ai): add AI secret key and private network config`
 - [x] 1.3 新增 `internal/infra/ai/crypto.go` 实现 AES-256-GCM（AAD 绑定 `owner_id`）凭证加解密与脱敏掩码生成，补充加解密与篡改拒绝单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add AES-256-GCM API key cipher`
 - [x] 1.4 新增 `internal/infra/ai/netguard.go` 实现 DNS 解析后 IP 级 SSRF 防护与重定向禁用（默认阻断环回/私网/链路本地与非 HTTPS，开启 `TASKFLOW_AI_ALLOW_PRIVATE_NETWORK` 时放行 Ollama），补充网段与协议拦截单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add outbound SSRF guard with Ollama local allowlist`
-- [ ] 1.5 新增 `internal/infra/ai/client.go` 实现 OpenAI 兼容 Chat Completions 客户端（支持纯文本、Vision `image_url` base64 多图及最小连通性探测 `TestConnection`），补充 httptest 单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add OpenAI-compatible chat and vision client`
+- [x] 1.5 新增 `internal/infra/ai/client.go` 实现 OpenAI 兼容 Chat Completions 客户端（支持纯文本、Vision `image_url` base64 多图及最小连通性探测 `TestConnection`），补充 httptest 单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add OpenAI-compatible chat and vision client`
 
 ## 2. 后端应用服务与 HTTP 接口（Codex 6.3 Medium）
 
