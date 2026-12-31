@@ -237,7 +237,10 @@ export function CalendarView({ selectedId = "", onSelect }: CalendarViewProps) {
     return { dueByDay: dueMap, doneByDay: doneMap, tasksByDay: dayTasks };
   }, [board.tasks, view.summary, today, timezone]);
 
-  const currentWeek = weekDays(selectedDate, false);
+  const currentWeek = useMemo(
+    () => weekDays(selectedDate, false),
+    [selectedDate],
+  );
   const rows = monthMatrix(cursor.year, cursor.month, sundayStart);
   const monthPrefix = `${String(cursor.year).padStart(4, "0")}-${String(cursor.month).padStart(2, "0")}`;
 

@@ -48,8 +48,13 @@ const PRESETS: Array<{ id: RepeatRule["kind"]; label: string }> = [
   { id: "within_period", label: "Within period" },
 ];
 
-export function DateRepeatDialog({
-  open,
+export function DateRepeatDialog(props: DateRepeatDialogProps) {
+  if (!props.open) return null;
+  const resetKey = `${props.initialDate}|${props.initialRule?.kind ?? "none"}`;
+  return <DateRepeatDialogBody key={resetKey} {...props} />;
+}
+
+function DateRepeatDialogBody({
   initialDate,
   initialRule,
   todayIso,
@@ -111,44 +116,19 @@ export function DateRepeatDialog({
   }, [openDropdown]);
 
   useEffect(() => {
-    if (open) {
-      setDate(initialDate);
-      setKind(initialRule?.kind ?? "none");
-      if (initialRule?.kind === "within_period") {
-        setPeriod(initialRule.period);
-        setTargetCount(initialRule.target_count || 1);
-        setReminderTime(initialRule.reminder_time ?? "09:00");
-        setRepeatFrom("due");
-        setUntilMode("forever");
-        setUntilDate("");
-      } else if (isFixedRepeatRule(initialRule)) {
-        setPeriod("week");
-        setTargetCount(1);
-        setReminderTime("09:00");
-        setRepeatFrom(initialRule.from ?? "due");
-        setUntilMode(initialRule.until ? "on_date" : "forever");
-        setUntilDate(initialRule.until ?? "");
+    const el = ref.current;
+    if (!el) return;
+    if (!el.open) {
+      if (typeof el.showModal === "function") {
+        el.showModal();
       } else {
-        setPeriod("week");
-        setTargetCount(1);
-        setReminderTime("09:00");
-        setRepeatFrom("due");
-        setUntilMode("forever");
-        setUntilDate("");
+        el.setAttribute("open", "");
       }
-      if (ref.current && !ref.current.open) {
-        if (typeof ref.current.showModal === "function") {
-          ref.current.showModal();
-        } else {
-          ref.current.setAttribute("open", "");
-        }
-      }
-    } else if (ref.current?.open) {
-      ref.current.close();
     }
-  }, [open, initialDate, initialRule]);
-
-  if (!open) return null;
+    return () => {
+      if (el.open) el.close();
+    };
+  }, []);
 
   const todayDay = todayIso.slice(0, 10);
   const anchorDate = (date || todayDay).slice(0, 10);
