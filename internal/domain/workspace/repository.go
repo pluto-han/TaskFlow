@@ -3,6 +3,9 @@ package domainworkspace
 import "context"
 
 type Repository interface {
+	ReplaceInvitation(context.Context, string, string, *Invitation, []byte) error
+	PreviewInvitation(context.Context, []byte) (Preview, error)
+	AcceptInvitation(context.Context, string, []byte) (string, error)
 	ListTemplates(context.Context, string) ([]Template, error)
 	SaveTemplate(context.Context, string, Template) (Template, error)
 	DeleteTemplate(context.Context, string, string) error

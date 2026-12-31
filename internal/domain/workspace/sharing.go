@@ -65,3 +65,13 @@ func (i Invitation) Status(now int64) string {
 		return "valid"
 	}
 }
+
+type Preview struct {
+	Status      string `json:"status"`
+	FolderName  string `json:"folder_name"`
+	OwnerHandle string `json:"owner_handle"`
+	OwnerName   string `json:"owner_name"`
+	Role        Role   `json:"role"`
+	MemberCount int    `json:"member_count"`
+	TaskCount   int    `json:"task_count"`
+}
