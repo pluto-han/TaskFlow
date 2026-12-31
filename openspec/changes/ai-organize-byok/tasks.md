@@ -2,7 +2,7 @@
 
 ## 1. 后端基础设施与配置（Codex 6.3 Medium）
 
-- [ ] 1.1 新增 `migrations/000030_ai_organize_config.{up,down}.sql` 创建 `user_ai_configs` 表（含 `provider`、`base_url`、`api_key_ciphertext`、`api_key_nonce`、`api_key_hint`、`text_model`、`vision_model` 及整理默认项）。验证：执行迁移检查脚本或 `go test ./migrations/...`；建议提交：`feat(ai): add user_ai_configs migration`
+- [x] 1.1 新增 `migrations/000030_ai_organize_config.{up,down}.sql` 创建 `user_ai_configs` 表（含 `provider`、`base_url`、`api_key_ciphertext`、`api_key_nonce`、`api_key_hint`、`text_model`、`vision_model` 及整理默认项）。验证：执行迁移检查脚本或 `go test ./migrations/...`；建议提交：`feat(ai): add user_ai_configs migration`
 - [ ] 1.2 新增 `internal/infra/config/ai.go` 解析 `TASKFLOW_SECRET_KEY`（支持 Base64/Hex 及 `TASKFLOW_SECRET_KEY_FILE`）与 `TASKFLOW_AI_ALLOW_PRIVATE_NETWORK`，并补充配置加载单测。验证：`go test -v ./internal/infra/config/...`；建议提交：`feat(ai): add AI secret key and private network config`
 - [ ] 1.3 新增 `internal/infra/ai/crypto.go` 实现 AES-256-GCM（AAD 绑定 `owner_id`）凭证加解密与脱敏掩码生成，补充加解密与篡改拒绝单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add AES-256-GCM API key cipher`
 - [ ] 1.4 新增 `internal/infra/ai/netguard.go` 实现 DNS 解析后 IP 级 SSRF 防护与重定向禁用（默认阻断环回/私网/链路本地与非 HTTPS，开启 `TASKFLOW_AI_ALLOW_PRIVATE_NETWORK` 时放行 Ollama），补充网段与协议拦截单测。验证：`go test -v ./internal/infra/ai/...`；建议提交：`feat(ai): add outbound SSRF guard with Ollama local allowlist`
