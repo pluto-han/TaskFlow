@@ -234,7 +234,7 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 func changed[T comparable](a, b map[string]T) map[string]T {
 	out := map[string]T{}
 	for k, v := range a {
-		if other, ok := b[k]; !ok || v != other {
+		if other, ok := b[k]; !ok || v != other && !reflect.DeepEqual(v, other) {
 			out[k] = v
 		}
 	}

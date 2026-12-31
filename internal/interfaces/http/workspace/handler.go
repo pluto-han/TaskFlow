@@ -24,6 +24,7 @@ func Register(router *gin.Engine, service *app.Service, sessionAuth gin.HandlerF
 	if notifier == nil {
 		notifier = NewNotifier()
 	}
+	service.SetWake(notifier.Wake)
 	h := &Handler{service: service, notifier: notifier}
 	group := router.Group("/v1", h.authenticate(sessionAuth))
 	h.registerSharing(router, group, origin)

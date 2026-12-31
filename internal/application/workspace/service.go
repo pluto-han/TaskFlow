@@ -229,3 +229,10 @@ func (s *Service) Revoke(ctx context.Context, user, id string) error {
 	}
 	return s.repo.RevokeToken(ctx, user, id, time.Now().UnixMilli())
 }
+
+// SetWake wires the local sync hub at startup.
+func (s *Service) SetWake(fn func(string, int64)) {
+	if repo, ok := s.repo.(interface{ SetWake(func(string, int64)) }); ok {
+		repo.SetWake(fn)
+	}
+}

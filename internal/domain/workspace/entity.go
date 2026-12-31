@@ -50,6 +50,7 @@ type Snapshot struct {
 // Effects contains only changed rows. Keys present on just one side
 // represent creations or deletions. The inverse swaps the sides.
 type Effects struct {
+	Events        []ShareEvent
 	Before, After g.Board
 	Parts         map[string]Effects
 }

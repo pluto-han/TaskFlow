@@ -28,9 +28,12 @@ type workspacePrefs struct {
 	RightPanelDefault  string `json:"right_panel_default"`
 }
 
-type Repository struct{ pool *pgxpool.Pool }
+type Repository struct {
+	pool *pgxpool.Pool
+	wake func(string, int64)
+}
 
-func New(pool *pgxpool.Pool) *Repository { return &Repository{pool} }
+func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 var readOptions = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
@@ -140,7 +143,7 @@ func (r *Repository) LoadChanges(ctx context.Context, user string, since int64, 
 }
 
 func (r *Repository) History(ctx context.Context, user string, limit int) ([]w.Batch, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id::text,seq,coalesce(undo_of_seq,0),created_at,effects,actor FROM mutations WHERE owner_id=$1 AND effects IS NOT NULL AND created_at >= $2 ORDER BY seq DESC LIMIT $3`, user, time.Now().Add(-retention).UnixMilli(), limit)
+	rows, err := r.pool.Query(ctx, `SELECT id::text,seq,coalesce(undo_of_seq,0),created_at,(SELECT d.effects FROM deliveries d WHERE d.user_id=$1 AND d.seq=mutations.seq),actor FROM mutations WHERE owner_id=$1 AND effects IS NOT NULL AND created_at >= $2 ORDER BY seq DESC LIMIT $3`, user, time.Now().Add(-retention).UnixMilli(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -154,10 +157,10 @@ func prune(ctx context.Context, tx pgx.Tx, user string, cutoff int64) error {
 	_, err := tx.Exec(ctx, `WITH expired AS (
  UPDATE mutations SET ops=NULL,effects=NULL WHERE owner_id=$1 AND ops IS NOT NULL AND created_at<$2 RETURNING seq
  ), removed AS (
- DELETE FROM deliveries WHERE user_id=$1 AND seq IN (SELECT seq FROM expired) RETURNING seq
+ DELETE FROM deliveries WHERE seq IN (SELECT seq FROM expired) RETURNING user_id,seq
  )
- UPDATE users SET pruned_seq=greatest(pruned_seq,(SELECT max(seq) FROM expired))
- WHERE id=$1 AND EXISTS(SELECT FROM expired)`, user, cutoff)
+ UPDATE users SET pruned_seq=greatest(pruned_seq,r.last_seq) FROM (SELECT user_id,max(seq) last_seq FROM removed GROUP BY user_id) r
+ WHERE id=r.user_id`, user, cutoff)
 	return err
 }
 
@@ -191,7 +194,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	}
 	var previous, raw []byte
 	b.ID = req.ID
-	err = tx.QueryRow(ctx, `SELECT seq,coalesce(undo_of_seq,0),created_at,request_hash,effects,actor FROM mutations WHERE owner_id=$1 AND id=$2`, user, req.ID).Scan(&b.Seq, &b.UndoOfSeq, &b.CreatedAt, &previous, &raw, &b.Actor)
+	err = tx.QueryRow(ctx, `SELECT seq,coalesce(undo_of_seq,0),created_at,request_hash,(SELECT d.effects FROM deliveries d WHERE d.user_id=$1 AND d.seq=mutations.seq),actor FROM mutations WHERE owner_id=$1 AND id=$2`, user, req.ID).Scan(&b.Seq, &b.UndoOfSeq, &b.CreatedAt, &previous, &raw, &b.Actor)
 	if err == nil {
 		if !bytes.Equal(previous, hash) {
 			return w.Batch{}, w.ErrIdempotencyConflict
@@ -222,6 +225,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	if len(groups) > 1 {
 		b.Effects.Parts = map[string]w.Effects{}
 	}
+	out := deliveries{user: {}}
 	for _, owner := range slices.Sorted(maps.Keys(groups)) {
 		ops := groups[owner]
 		inv := inverse
@@ -245,7 +249,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 		if err = authorize(board, user, owner, ops); err != nil {
 			return b, err
 		}
-		if inv != nil && owner != user {
+		if inv != nil && owner != user && !allowUndo(board, user, *inv) {
 			return b, w.ErrForbidden
 		}
 		e, err := w.Plan(board, ops, inv, b.CreatedAt, func() (int64, error) {
@@ -263,6 +267,18 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 		}
 		if err = save(ctx, tx, owner, user, w.Batch{Effects: e, CreatedAt: b.CreatedAt}); err != nil {
 			return b, err
+		}
+		if len(board.Shares) == 0 && owner == user {
+			delivery := out[user]
+			mergeBoard(&delivery.Before, e.Before)
+			mergeBoard(&delivery.After, e.After)
+			out[user] = delivery
+		} else {
+			after, err := ownerBoard(ctx, tx, owner, user)
+			if err != nil {
+				return b, err
+			}
+			out.collect(owner, user, board, after)
 		}
 		if b.Effects.Parts != nil {
 			b.Effects.Parts[owner] = e
@@ -287,11 +303,15 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	if err != nil {
 		return b, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO deliveries(user_id,seq,effects) VALUES($1,$2,$3)`, user, b.Seq, effects)
-	if err != nil {
+	if err = out.insert(ctx, tx, b.Seq); err != nil {
 		return b, err
 	}
-	return b, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return b, err
+	}
+	b.Effects = out[user]
+	r.notify(out, b.Seq, user)
+	return b, nil
 }
 
 func save(ctx context.Context, tx pgx.Tx, user, orderUser string, b w.Batch) error {

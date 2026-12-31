@@ -193,7 +193,22 @@ func snapshotDTO(s w.Snapshot) gin.H {
 }
 
 func batchDTO(b w.Batch) gin.H {
-	return gin.H{"id": b.ID, "actor": b.Actor, "seq": b.Seq, "created_at": b.CreatedAt, "undo_of_seq": b.UndoOfSeq, "effects": gin.H{"before": boardDTO(b.Effects.Before), "after": boardDTO(b.Effects.After)}}
+	out := gin.H{"id": b.ID, "actor": b.Actor, "seq": b.Seq, "created_at": b.CreatedAt, "undo_of_seq": b.UndoOfSeq, "effects": gin.H{"before": boardDTO(b.Effects.Before), "after": boardDTO(b.Effects.After)}}
+	var events []gin.H
+	for _, e := range b.Effects.Events {
+		event := gin.H{"type": e.Type, "folder_id": e.FolderID}
+		if e.Type == "access_revoked" {
+			event["folder_ids"] = e.FolderIDs
+			event["task_ids"] = e.TaskIDs
+		} else {
+			event["user_id"] = e.UserID
+		}
+		events = append(events, event)
+	}
+	if len(events) > 0 {
+		out["events"] = events
+	}
+	return out
 }
 
 func batchesDTO(bs []w.Batch) []gin.H {
