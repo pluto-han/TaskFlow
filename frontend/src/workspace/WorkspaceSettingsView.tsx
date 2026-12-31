@@ -10,6 +10,7 @@ import {
   Keyboard,
   Palette,
   ShieldCheck,
+  Sparkles,
   Upload,
   UserRound,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import { StorageModePanel } from "./StorageModePanel";
 import { resolveWorkspacePrefs, type WorkspacePrefs } from "./dag";
 import { exportWorkspaceJSON, ImportError, parseImport } from "./importExport";
 import { AccountSettingsTab } from "./settings/AccountSettingsTab";
+import { AiSettingsTab } from "./settings/AiSettingsTab";
 import { PluginsSettingsTab } from "./settings/PluginsSettingsTab";
 import { SecuritySettingsTab } from "./settings/SecuritySettingsTab";
 import { resolveTimezone } from "./shortSyntax";
@@ -104,6 +106,7 @@ type SettingsTabId =
   | "shortcuts"
   | "data"
   | "notifications"
+  | "ai"
   | "profile"
   | "security"
   | "developer";
@@ -160,6 +163,12 @@ const NAV_GROUPS: Array<{ label: string; tabs: TabDef[] }> = [
         description: "Discord, Telegram, and reminder rules",
         icon: Bell,
       },
+      {
+        id: "ai",
+        label: "AI & Models",
+        description: "Model provider, API key, and AI Organize defaults",
+        icon: Sparkles,
+      },
     ],
   },
   {
@@ -194,6 +203,8 @@ const TAB_ALIASES: Record<string, SettingsTabId> = {
   plugins: "notifications",
   integrations: "notifications",
   discord: "notifications",
+  ai: "ai",
+  models: "ai",
   developer: "developer",
   agent: "developer",
   mcp: "developer",
@@ -995,6 +1006,33 @@ export function WorkspaceSettingsView({
               </div>
             ) : (
               <PluginsSettingsTab />
+            ))}
+          {activeTab === "ai" &&
+            (isLocal ? (
+              <div className="group settings">
+                <div className="row no-hover">
+                  <div className="ws-settings-stack">
+                    <p className="row-name" style={{ margin: 0 }}>
+                      AI &amp; Models requires a TaskFlow server
+                    </p>
+                    <p className="folder-sub" style={{ margin: "6px 0 12px" }}>
+                      You are in Local-Only mode. Connect a TaskFlow server to
+                      configure AI models and use AI Organize.
+                    </p>
+                    <div className="ws-row-actions">
+                      <button
+                        type="button"
+                        className="filled-btn"
+                        onClick={() => selectTab("data")}
+                      >
+                        Connect server
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <AiSettingsTab />
             ))}
           {activeTab === "developer" && <AgentSettingsView embedded />}
           {activeTab === "profile" &&
