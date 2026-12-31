@@ -7,9 +7,11 @@ import {
   Folder,
   Hash,
   Repeat,
+  Sparkles,
   Timer,
   X,
 } from "lucide-react";
+import "../styles/ws-ai.css";
 import { nextTaskSortKey, type TaskPriority } from "./dag";
 import { generateUUID } from "../lib/uuid";
 import { DateRepeatDialog } from "./DateRepeatDialog";
@@ -44,6 +46,7 @@ export interface QuickAddModalProps {
   defaultDate?: string;
   onClose: () => void;
   onCreated?: (taskId: string) => void;
+  onOpenAiOrganize?: () => void;
 }
 
 const PRIORITY_OPTIONS: Array<{ value: TaskPriority; label: string }> = [
@@ -84,6 +87,7 @@ export function QuickAddModal({
   defaultDate = "",
   onClose,
   onCreated,
+  onOpenAiOrganize,
 }: QuickAddModalProps) {
   const { board, mutate } = useWorkspace();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -717,6 +721,20 @@ export function QuickAddModal({
                     : "Repeat"}
                 </span>
               </button>
+
+              {onOpenAiOrganize && (
+                <button
+                  type="button"
+                  className="ws-qam-ai-btn"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onOpenAiOrganize();
+                  }}
+                >
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>AI Organize</span>
+                </button>
+              )}
             </div>
 
             <div className="qam-tools-right">

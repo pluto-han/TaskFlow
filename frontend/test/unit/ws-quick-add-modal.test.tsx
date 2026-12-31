@@ -12,7 +12,7 @@ vi.mock("../../src/auth/AuthProvider", () => ({
 
 const fetchMock = vi.fn<typeof fetch>();
 
-function setupModal(onClose = vi.fn()) {
+function setupModal(onClose = vi.fn(), onOpenAiOrganize?: () => void) {
   const board = {
     seq: 1,
     timezone: "UTC",
@@ -62,7 +62,11 @@ function setupModal(onClose = vi.fn()) {
 
   render(
     <WorkspaceProvider>
-      <QuickAddModal open onClose={onClose} />
+      <QuickAddModal
+        open
+        onClose={onClose}
+        onOpenAiOrganize={onOpenAiOrganize}
+      />
     </WorkspaceProvider>,
   );
   return { onClose, getLastOps: () => lastOps };
@@ -207,5 +211,16 @@ describe("QuickAddModal", () => {
       expect(res.title, raw).toBe(expectedTitle);
       expect(res.repeat, raw).toEqual(expectedRepeat);
     }
+  });
+
+  it("renders AI Organize entry button next to Repeat and invokes callback", async () => {
+    const onOpenAiOrganize = vi.fn();
+    setupModal(vi.fn(), onOpenAiOrganize);
+    await screen.findByLabelText("Task title");
+
+    const aiBtn = screen.getByRole("button", { name: "AI Organize" });
+    expect(aiBtn).toBeVisible();
+    fireEvent.click(aiBtn);
+    expect(onOpenAiOrganize).toHaveBeenCalledTimes(1);
   });
 });

@@ -1426,7 +1426,7 @@
 .tf-ws .quick-add-modal {
   --qam-prio-low: #2563eb;
   --qam-prio-low-bg: #eff6ff;
-  width: min(620px, calc(100vw - 32px));
+  width: min(720px, calc(100vw - 32px));
   margin: auto;
   padding: 0;
   border-radius: 14px;
