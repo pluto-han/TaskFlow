@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
+	applicationaiorganize "github.com/pluto-han/taskflow/internal/application/aiorganize"
 	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
 	"github.com/pluto-han/taskflow/internal/httpapi"
 	interfaceshttpaccount "github.com/pluto-han/taskflow/internal/interfaces/http/account"
@@ -72,8 +73,9 @@ func readContract(t *testing.T) (document, map[string]any) {
 	}
 	return d, tree
 }
+
 func testRouter(workspace *applicationworkspace.Service) *gin.Engine {
-	return interfaceshttprouter.New(interfaceshttprouter.Dependencies{Workspace: workspace, Users: applicationaccount.New(nil, nil), Ping: func(context.Context) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
+	return interfaceshttprouter.New(interfaceshttprouter.Dependencies{AI: &applicationaiorganize.Service{}, Workspace: workspace, Users: applicationaccount.New(nil, nil), Ping: func(context.Context) error { return nil }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))})
 }
 
 func TestContractRoutesAndReferences(t *testing.T) {
@@ -89,10 +91,10 @@ func TestContractRoutesAndReferences(t *testing.T) {
 		routes[strings.ToLower(r.Method)+" "+path] = true
 	}
 	// Optional workspace registration also mounts agent and token endpoints.
-	// Include the four sync routes in the contract alongside every core route.
+	// Include AI and the four sync routes in the contract alongside every core route.
 	for _, r := range testRouter(applicationworkspace.New(nil)).Routes() {
 		switch r.Path {
-		case "/v1/snapshot", "/v1/changes", "/v1/mutations", "/v1/undo/:seq":
+		case "/v1/ai/config", "/v1/ai/config/test", "/v1/ai/organize", "/v1/ai/organize/apply", "/v1/snapshot", "/v1/changes", "/v1/mutations", "/v1/undo/:seq":
 			routes[strings.ToLower(r.Method)+" "+strings.Replace(r.Path, ":seq", "{seq}", 1)] = true
 		}
 	}

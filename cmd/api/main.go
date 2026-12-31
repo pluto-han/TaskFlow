@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
+	applicationaiorganize "github.com/pluto-han/taskflow/internal/application/aiorganize"
 	applicationintegration "github.com/pluto-han/taskflow/internal/application/integration"
 	applicationmail "github.com/pluto-han/taskflow/internal/application/mail"
 	applicationnotification "github.com/pluto-han/taskflow/internal/application/notification"
@@ -22,6 +23,7 @@ import (
 	applicationsession "github.com/pluto-han/taskflow/internal/application/session"
 	applicationtask "github.com/pluto-han/taskflow/internal/application/task"
 	applicationworkspace "github.com/pluto-han/taskflow/internal/application/workspace"
+	infraai "github.com/pluto-han/taskflow/internal/infra/ai"
 	infracache "github.com/pluto-han/taskflow/internal/infra/cache"
 	infraconfig "github.com/pluto-han/taskflow/internal/infra/config"
 	infradatabase "github.com/pluto-han/taskflow/internal/infra/database"
@@ -30,6 +32,7 @@ import (
 	inframetrics "github.com/pluto-han/taskflow/internal/infra/metrics"
 	infrapassword "github.com/pluto-han/taskflow/internal/infra/password"
 	infraaccount "github.com/pluto-han/taskflow/internal/infra/persistence/account"
+	infraaiorganize "github.com/pluto-han/taskflow/internal/infra/persistence/aiorganize"
 	infraintegration "github.com/pluto-han/taskflow/internal/infra/persistence/integration"
 	inframail "github.com/pluto-han/taskflow/internal/infra/persistence/mail"
 	infranotification "github.com/pluto-han/taskflow/internal/infra/persistence/notification"
@@ -57,6 +60,14 @@ func main() {
 		os.Exit(1)
 	}
 	cfg := infraconfig.Load()
+	aiConfig, err := infraconfig.LoadAI()
+	if err != nil {
+		log.Fatal(err)
+	}
+	cipher, err := infraai.NewCipher(aiConfig.SecretKey)
+	if err != nil {
+		log.Fatal(err)
+	}
 	cacheOptions, err := cfg.Cache()
 	if err != nil {
 		log.Fatal(err)
@@ -191,6 +202,7 @@ func main() {
 	mailWorker := applicationmail.New(inframail.New(pool), mailSender).WithObserver(metrics)
 	bindings := applicationintegration.New(infraintegration.New(pool), len(discordKey) > 0)
 	router := interfaceshttprouter.New(interfaceshttprouter.Dependencies{
+		AI:             applicationaiorganize.New(infraaiorganize.New(pool), cipher, infraai.NewClient(aiConfig.AllowPrivateNetwork), aiConfig.AllowPrivateNetwork),
 		Workspace:      applicationworkspace.New(infraworkspace.New(pool)),
 		Mail:           mailService,
 		Notifications:  applicationnotification.New(infranotification.New(pool, "default"), nil),

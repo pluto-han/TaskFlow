@@ -67,7 +67,7 @@ func (s *Service) Get(ctx context.Context, user string) (Config, error) {
 	return s.view(v), e
 }
 func (s *Service) Delete(ctx context.Context, user string) error { return s.repo.Delete(ctx, user) }
-func (s *Service) prepare(ctx context.Context, user string, in Input) (Stored, error) {
+func (s *Service) prepare(ctx context.Context, user string, in Input, save bool) (Stored, error) {
 	in.BaseURL = strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
 	in.TextModel = strings.TrimSpace(in.TextModel)
 	if in.ContextScope == "" {
@@ -82,11 +82,13 @@ func (s *Service) prepare(ctx context.Context, user string, in Input) (Stored, e
 		if strings.ContainsAny(key, "\r\n") || strings.TrimSpace(key) == "" {
 			return Stored{}, ErrInvalid
 		}
-		data, n, e := s.cipher.Encrypt(user, key)
-		if e != nil {
-			return Stored{}, e
+		if save {
+			data, n, e := s.cipher.Encrypt(user, key)
+			if e != nil {
+				return Stored{}, e
+			}
+			v.Ciphertext, v.Nonce, v.Hint = data, n, s.cipher.Hint(key)
 		}
-		v.Ciphertext, v.Nonce, v.Hint = data, n, s.cipher.Hint(key)
 	} else if in.APIKey == nil {
 		old, e := s.repo.Get(ctx, user)
 		if e != nil {
@@ -99,13 +101,13 @@ func (s *Service) prepare(ctx context.Context, user string, in Input) (Stored, e
 	if e := s.client.Validate(v.BaseURL); e != nil {
 		return Stored{}, e
 	}
-	if v.Provider != "ollama" && len(v.Ciphertext) == 0 {
+	if v.Provider != "ollama" && len(v.Ciphertext) == 0 && (in.APIKey == nil || *in.APIKey == "") {
 		return Stored{}, ErrInvalid
 	}
 	return v, nil
 }
 func (s *Service) Save(ctx context.Context, user string, in Input) (Config, error) {
-	v, e := s.prepare(ctx, user, in)
+	v, e := s.prepare(ctx, user, in, true)
 	if e != nil {
 		return Config{}, e
 	}
@@ -135,7 +137,7 @@ func (s *Service) TestConnection(ctx context.Context, user string, in Input) (Pr
 		v, e = s.repo.Get(ctx, user)
 	} else {
 		var candidate Stored
-		candidate, e = s.prepare(ctx, user, in)
+		candidate, e = s.prepare(ctx, user, in, false)
 		v = &candidate
 	}
 	if e != nil {
@@ -147,6 +149,10 @@ func (s *Service) TestConnection(ctx context.Context, user string, in Input) (Pr
 	m, e := s.model(user, *v)
 	if e != nil {
 		return Probe{}, e
+	}
+	// An unsaved probe uses the submitted key only for this request.
+	if in.APIKey != nil {
+		m.APIKey = *in.APIKey
 	}
 	start := time.Now()
 	e = s.client.TestConnection(ctx, m)

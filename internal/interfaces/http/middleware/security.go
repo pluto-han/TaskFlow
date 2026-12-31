@@ -176,12 +176,22 @@ func SecurityWithClock(options SecurityOptions, now func() time.Time) gin.Handle
 			}
 		}
 		if path != "/v1/sync" {
-			ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+			timeout := 10 * time.Second
+			if path == "/v1/ai/organize" {
+				timeout = 88 * time.Second
+			}
+			if path == "/v1/ai/config/test" {
+				timeout = 15 * time.Second
+			}
+			ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 			defer cancel()
 			c.Request = c.Request.WithContext(ctx)
 		}
 		// Bound decoded bodies, including unknown-length/chunked input.
 		limit := int64(64 * 1024)
+		if path == "/v1/ai/organize" {
+			limit = 8 << 20
+		}
 		if path == "/auth/login" || path == "/auth/browser/login" || path == "/auth/register" || path == "/auth/password/change" || path == "/auth/email/verification" || path == "/auth/email/verification/confirm" || path == "/auth/password/reset/request" || path == "/auth/password/reset/confirm" {
 			limit = 4096
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	applicationaccount "github.com/pluto-han/taskflow/internal/application/account"
 	applicationagenttools "github.com/pluto-han/taskflow/internal/application/agenttools"
+	applicationaiorganize "github.com/pluto-han/taskflow/internal/application/aiorganize"
 	applicationintegration "github.com/pluto-han/taskflow/internal/application/integration"
 	applicationnotification "github.com/pluto-han/taskflow/internal/application/notification"
 	applicationproject "github.com/pluto-han/taskflow/internal/application/project"
@@ -19,6 +20,7 @@ import (
 	"github.com/pluto-han/taskflow/internal/httpapi"
 	interfaceshttpaccount "github.com/pluto-han/taskflow/internal/interfaces/http/account"
 	interfaceshttpagent "github.com/pluto-han/taskflow/internal/interfaces/http/agent"
+	interfaceshttpaiorganize "github.com/pluto-han/taskflow/internal/interfaces/http/aiorganize"
 	interfaceshttpdiscord "github.com/pluto-han/taskflow/internal/interfaces/http/discord"
 	interfaceshttpintegration "github.com/pluto-han/taskflow/internal/interfaces/http/integration"
 	interfaceshttpmiddleware "github.com/pluto-han/taskflow/internal/interfaces/http/middleware"
@@ -32,6 +34,7 @@ import (
 )
 
 type Dependencies struct {
+	AI             *applicationaiorganize.Service
 	Channels       *applicationintegration.Channels
 	TelegramSecret string
 	Workspace      *applicationworkspace.Service
@@ -76,6 +79,9 @@ func New(d Dependencies) *gin.Engine {
 	if d.Workspace != nil {
 		notifier := interfaceshttpworkspace.NewNotifier()
 		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier, d.Security.PublicOrigin)
+		if d.AI != nil {
+			interfaceshttpaiorganize.Register(router, d.AI.Organizer(d.Workspace), authentication, notifier)
+		}
 		agentTools := applicationagenttools.New(d.Workspace)
 		interfaceshttpagent.Register(router, d.Workspace, agentTools, authentication, notifier, d.Security.PublicOrigin)
 	}

@@ -3,7 +3,7 @@
   "info": {
     "title": "TaskFlow API",
     "version": "1.0.0",
-    "description": "TaskFlow sharing contract. Errors use {error:{code,message}}. Bearer Session identifies user; every operation checks current project access. Nonmembers receive 404; members attempting owner-only operations receive 403. One owner per project, other participants are members. Only task creators may move/unassign tasks. X-Request-ID accompanies responses. Validation uses 400, not 422. Use HTTPS outside loopback. Browser sessions use HttpOnly cookies with CSRF protection; native clients may use Bearer sessions. Unknown routes 404; unsupported methods 405. Paths match exactly. Security baseline: all responses no-store/nosniff, production requires trusted HTTPS and an exact same origin; no CORS grants. Requests have a 10s context deadline and 64KiB body limit (auth 4KiB). Per-peer and global in-memory throttles return 429 RATE_LIMITED, Retry-After: 60."
+    "description": "TaskFlow sharing contract. Errors use {error:{code,message}}. Bearer Session identifies user; every operation checks current project access. Nonmembers receive 404; members attempting owner-only operations receive 403. One owner per project, other participants are members. Only task creators may move/unassign tasks. X-Request-ID accompanies responses. Validation uses 400, not 422. Use HTTPS outside loopback. Browser sessions use HttpOnly cookies with CSRF protection; native clients may use Bearer sessions. Unknown routes 404; unsupported methods 405. Paths match exactly. Security baseline: all responses no-store/nosniff, production requires trusted HTTPS and an exact same origin; no CORS grants. AI organize allows 8 MiB and 88s, and AI connection tests allow 15s. Other non-streaming requests have a 10s context deadline and 64KiB body limit (auth 4KiB). Per-peer and global in-memory throttles return 429 RATE_LIMITED, Retry-After: 60."
   },
   "servers": [
     {
@@ -20,6 +20,364 @@
     }
   ],
   "paths": {
+    "/v1/ai/config": {
+      "get": {
+        "operationId": "getAIConfig",
+        "description": "Read settings and key hint. An empty provider indicates no configuration.",
+        "responses": {
+          "200": {
+            "description": "Read settings and key hint. An empty provider indicates no configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveAIConfig",
+        "description": "Save settings and encrypted credentials.",
+        "responses": {
+          "200": {
+            "description": "Save settings and encrypted credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "removeAIConfig",
+        "description": "Remove settings and credentials.",
+        "responses": {
+          "204": {
+            "description": "Remove settings and credentials."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/config/test": {
+      "post": {
+        "operationId": "testAIConnection",
+        "description": "Probe submitted settings or send {} for stored settings.",
+        "responses": {
+          "200": {
+            "description": "Probe submitted settings or send {} for stored settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIProbe"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "502": {
+            "description": "AI_AUTH_FAILED, AI_UNREACHABLE or AI_INVALID_RESPONSE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AITest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/organize": {
+      "post": {
+        "operationId": "organizeAI",
+        "description": "Preview notes or images using a dry run. Maximum body 8 MiB.",
+        "responses": {
+          "200": {
+            "description": "Preview notes or images using a dry run. Maximum body 8 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "502": {
+            "description": "AI_AUTH_FAILED, AI_UNREACHABLE or AI_INVALID_RESPONSE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/organize/apply": {
+      "post": {
+        "operationId": "applyAIPlan",
+        "description": "Apply selected tasks atomically. Dependencies to omitted refs are discarded.",
+        "responses": {
+          "200": {
+            "description": "Apply selected tasks atomically. Dependencies to omitted refs are discarded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIApplied"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AISelection"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ]
+      }
+    },
     "/v1/snapshot": {
       "get": {
         "operationId": "workspaceSnapshot",
@@ -3997,6 +4355,93 @@
           }
         }
       }
+    },
+    "/v1/account/handle": {
+      "get": {
+        "operationId": "getAccountHandle",
+        "responses": {
+          "200": {
+            "description": "Account handle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "handle": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "handle"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchAccountHandle",
+        "responses": {
+          "200": {
+            "description": "Account handle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "handle": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "handle"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          },
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "handle": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "handle"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4020,6 +4465,343 @@
       }
     },
     "schemas": {
+      "AIConfig": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "text_model": {
+            "type": "string"
+          },
+          "vision_model": {
+            "type": "string"
+          },
+          "detect_dependencies": {
+            "type": "boolean"
+          },
+          "suggest_dates_estimates": {
+            "type": "boolean"
+          },
+          "context_scope": {
+            "type": "string",
+            "enum": [
+              "none",
+              "current_folder",
+              "workspace"
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "has_api_key": {
+            "type": "boolean"
+          },
+          "api_key_hint": {
+            "type": "string"
+          },
+          "private_network_allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "base_url",
+          "text_model",
+          "vision_model",
+          "detect_dependencies",
+          "suggest_dates_estimates",
+          "context_scope",
+          "configured",
+          "has_api_key",
+          "api_key_hint",
+          "private_network_allowed"
+        ]
+      },
+      "AIInput": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "deepseek",
+              "qwen",
+              "ollama",
+              "custom"
+            ]
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "text_model": {
+            "type": "string"
+          },
+          "vision_model": {
+            "type": "string"
+          },
+          "detect_dependencies": {
+            "type": "boolean"
+          },
+          "suggest_dates_estimates": {
+            "type": "boolean"
+          },
+          "context_scope": {
+            "type": "string",
+            "enum": [
+              "none",
+              "current_folder",
+              "workspace"
+            ]
+          },
+          "api_key": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Omit to retain the credential for the same provider and base URL."
+          }
+        },
+        "required": [
+          "provider",
+          "base_url",
+          "text_model"
+        ]
+      },
+      "AITest": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "deepseek",
+              "qwen",
+              "ollama",
+              "custom"
+            ]
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "text_model": {
+            "type": "string"
+          },
+          "vision_model": {
+            "type": "string"
+          },
+          "detect_dependencies": {
+            "type": "boolean"
+          },
+          "suggest_dates_estimates": {
+            "type": "boolean"
+          },
+          "context_scope": {
+            "type": "string",
+            "enum": [
+              "none",
+              "current_folder",
+              "workspace"
+            ]
+          },
+          "api_key": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Omit to retain the credential for the same provider and base URL."
+          }
+        }
+      },
+      "AIProbe": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "latency_ms"
+        ]
+      },
+      "AIRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Target folder UUID or absolute path. Defaults to /."
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Base64 PNG, JPEG or WebP data URL"
+            },
+            "maxItems": 4
+          }
+        }
+      },
+      "AIFolder": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "AITask": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "scheduled_date": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "estimate_min": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "scheduled_start_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "scheduled_duration_min": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "title"
+        ]
+      },
+      "AIPreview": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AIFolder"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AITask"
+            },
+            "minItems": 1
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "folders",
+          "warnings"
+        ]
+      },
+      "AISelection": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AIFolder"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AITask"
+            },
+            "minItems": 1
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "request_id",
+          "tasks"
+        ]
+      },
+      "AIApplied": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "created_tasks": {
+            "type": "integer"
+          },
+          "created_folders": {
+            "type": "integer"
+          },
+          "created_edges": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "created_tasks",
+          "created_folders",
+          "created_edges"
+        ]
+      },
       "WorkspaceFolderInput": {
         "type": "object",
         "required": [
@@ -4552,7 +5334,21 @@
               "DELIVERY_FAILED",
               "TELEGRAM_DISABLED",
               "INVALID_NOTIFICATION_PREFERENCES",
-              "PREFERENCES_CONFLICT"
+              "PREFERENCES_CONFLICT",
+              "CYCLE_DETECTED",
+              "AI_PLAN_CONFLICT",
+              "AI_TARGET_NOT_FOUND",
+              "AI_INVALID_REQUEST",
+              "AI_SECRET_KEY_NOT_CONFIGURED",
+              "AI_PRIVATE_NETWORK_BLOCKED",
+              "AI_INVALID_BASE_URL",
+              "AI_AUTH_FAILED",
+              "AI_TIMEOUT",
+              "AI_UNREACHABLE",
+              "AI_INVALID_RESPONSE",
+              "AI_NOT_CONFIGURED",
+              "HANDLE_TAKEN",
+              "INVALID_HANDLE"
             ]
           },
           "message": {
@@ -4642,6 +5438,9 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "handle": {
+            "type": "string"
           }
         },
         "required": [
@@ -6398,7 +7197,13 @@
       "RESET_TOKEN_INVALID",
       "INVALID_CHANNEL",
       "INVALID_TELEGRAM_UPDATE",
-      "INVALID_NOTIFICATION_PREFERENCES"
+      "INVALID_NOTIFICATION_PREFERENCES",
+      "CYCLE_DETECTED",
+      "AI_INVALID_REQUEST",
+      "AI_PRIVATE_NETWORK_BLOCKED",
+      "AI_INVALID_BASE_URL",
+      "AI_NOT_CONFIGURED",
+      "INVALID_HANDLE"
     ],
     "401": [
       "UNAUTHORIZED",
@@ -6411,7 +7216,8 @@
       "PROJECT_NOT_FOUND",
       "ROUTE_NOT_FOUND",
       "RECURRENCE_NOT_FOUND",
-      "SESSION_NOT_FOUND"
+      "SESSION_NOT_FOUND",
+      "AI_TARGET_NOT_FOUND"
     ],
     "405": [
       "METHOD_NOT_ALLOWED"
@@ -6426,7 +7232,9 @@
       "DISCORD_BINDING_CONFLICT",
       "CREDENTIALS_CHANGED",
       "CHANNEL_CONFLICT",
-      "PREFERENCES_CONFLICT"
+      "PREFERENCES_CONFLICT",
+      "AI_PLAN_CONFLICT",
+      "HANDLE_TAKEN"
     ],
     "413": [
       "REQUEST_TOO_LARGE"
@@ -6448,10 +7256,12 @@
       "EMAIL_DISABLED",
       "CHANNEL_DISABLED",
       "DELIVERY_FAILED",
-      "TELEGRAM_DISABLED"
+      "TELEGRAM_DISABLED",
+      "AI_SECRET_KEY_NOT_CONFIGURED"
     ],
     "504": [
-      "REQUEST_TIMEOUT"
+      "REQUEST_TIMEOUT",
+      "AI_TIMEOUT"
     ],
     "403": [
       "FORBIDDEN",
@@ -6459,6 +7269,11 @@
       "HTTPS_REQUIRED",
       "ORIGIN_NOT_ALLOWED",
       "CSRF_INVALID"
+    ],
+    "502": [
+      "AI_AUTH_FAILED",
+      "AI_UNREACHABLE",
+      "AI_INVALID_RESPONSE"
     ]
   }
 }
