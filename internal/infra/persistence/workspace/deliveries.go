@@ -209,6 +209,11 @@ func allowUndo(b g.Board, actor string, e w.Effects) bool {
 	}
 	b.Folders = folders
 	for _, side := range []g.Board{e.Before, e.After} {
+		for id := range side.NextOrder {
+			if roleFor(b.Shares[b.Tasks[id].FolderID], actor) == "" {
+				return false
+			}
+		}
 		for id := range side.Folders {
 			sh := folderShare(b, id)
 			if !roleFor(sh, actor).CanWrite() || id == sh.RootID {

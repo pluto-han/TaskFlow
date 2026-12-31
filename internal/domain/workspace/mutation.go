@@ -369,7 +369,9 @@ func Plan(current g.Board, ops []Operation, inverse *Effects, now int64, number 
 			touch(e.AfterID)
 		}
 		for id := range part.NextOrder {
-			touch(id)
+			if current.Shares[current.Tasks[id].FolderID].RootID == "" {
+				touch(id)
+			}
 		}
 	}
 	for id := range before.Tasks {

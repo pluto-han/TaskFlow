@@ -103,9 +103,24 @@ func (r *Repository) LoadSnapshot(ctx context.Context, user string) (w.Snapshot,
 	if err = tx.QueryRow(ctx, "SELECT seq FROM workspace_sync_clock WHERE id=1").Scan(&s.Seq); err != nil {
 		return s, err
 	}
-	s.Board, err = load(ctx, tx, user, user)
+	s.Board, err = ownerBoard(ctx, tx, user, user)
 	if err != nil {
 		return s, err
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT f.owner_id::text FROM folders f JOIN folder_members m ON f.id=m.folder_id WHERE m.user_id=$1 ORDER BY 1`, user)
+	if err != nil {
+		return s, err
+	}
+	owners, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return s, err
+	}
+	for _, owner := range owners {
+		b, err := ownerBoard(ctx, tx, owner, user)
+		if err != nil {
+			return s, err
+		}
+		mergeBoard(&s.Board, visible(b, owner, user, user))
 	}
 	return s, tx.Commit(ctx)
 }

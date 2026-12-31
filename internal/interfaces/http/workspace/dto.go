@@ -71,7 +71,23 @@ func (d *scheduledDateInput) UnmarshalJSON(data []byte) error {
 type reminder struct {
 	LeadMinutes *int `json:"lead_minutes,omitempty"`
 }
+type ownership struct {
+	OwnerID     string `json:"owner_id,omitempty"`
+	OwnerHandle string `json:"owner_handle,omitempty"`
+	ShareRootID string `json:"share_root_id,omitempty"`
+	Role        string `json:"role,omitempty"`
+}
+
+func ownershipDTO(s g.Share) ownership { return ownership{s.OwnerID, s.OwnerHandle, s.RootID, s.Role} }
+
+type folderOutput struct {
+	folder
+	ownership
+	Members []gin.H `json:"members,omitempty"`
+}
 type taskOutput struct {
+	ownership
+	Assignees *[]string `json:"assignees,omitempty"`
 	task
 	Reminder *reminder `json:"reminder,omitempty"`
 }
@@ -157,14 +173,25 @@ func (r request) operations() []w.Operation {
 }
 
 func boardDTO(b g.Board) gin.H {
-	folders := map[string]folder{}
+	folders := map[string]folderOutput{}
 	tasks := map[string]taskOutput{}
 	edges := make([]edge, len(b.Edges))
 	for k, v := range b.Folders {
-		folders[k] = folder(v)
+		sh := b.Shares[k]
+		f := folderOutput{folder: folder(v), ownership: ownershipDTO(sh)}
+		for _, m := range sh.Members {
+			f.Members = append(f.Members, gin.H{"user_id": m.UserID, "handle": m.Handle, "role": m.Role, "assigned_count": m.AssignedCount})
+		}
+		folders[k] = f
 	}
 	for k, v := range b.Tasks {
-		tasks[k] = taskOutput{task(v), (*reminder)(v.Reminder)}
+		sh := b.Shares[v.FolderID]
+		t := taskOutput{task: task(v), Reminder: (*reminder)(v.Reminder), ownership: ownershipDTO(sh)}
+		if sh.RootID != "" {
+			ids := append([]string{}, b.Assignees[k]...)
+			t.Assignees = &ids
+		}
+		tasks[k] = t
 	}
 	for i, v := range b.Edges {
 		edges[i] = edge(v)

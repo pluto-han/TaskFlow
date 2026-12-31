@@ -17,7 +17,7 @@
 
 - [x] 3.1 改造 `POST /v1/mutations` 支持 `set_task_assignees`、多 `owner_id` 按字典序获取 `pg_advisory_xact_lock`、跨 Owner 移动/建依赖拦截与 `viewer` 只读 403 拦截，并补齐并发无死锁测试；验证：`go test -race ./test/workspace/... -run TestSharedMutations` 通过（建议提交：`feat(sync): add multi-owner locking, assignee mutation and role checks`）
 - [x] 3.2 实现按可见成员裁剪 `effects` 写入 `deliveries(user_id, seq, clipped_effects)`、多用户 SSE `Wake` 扇出，以及成员移除/退出时的 `access_revoked` 增量下发与 `POST /v1/undo/:seq` 失权拦截；验证：`go test -race ./test/workspace/... -run TestDeliveriesClipping` 通过（建议提交：`feat(sync): clip deliveries per member and emit access_revoked events`）
-- [ ] 3.3 扩展 `GET /v1/snapshot` 与 `GET /v1/changes` 返回共享子树、成员列表、当前用户角色、`owner_handle` 与 `assignees`，并调整 `next_order` 读写按 `user_id` 隔离；验证：`go test -race ./test/workspace/... -run TestSharedSnapshotAndChanges` 通过（建议提交：`feat(sync): include shared subtrees and assignees in snapshot and changes`）
+- [x] 3.3 扩展 `GET /v1/snapshot` 与 `GET /v1/changes` 返回共享子树、成员列表、当前用户角色、`owner_handle` 与 `assignees`，并调整 `next_order` 读写按 `user_id` 隔离；验证：`go test -race ./test/workspace/... -run TestSharedSnapshotAndChanges` 通过（建议提交：`feat(sync): include shared subtrees and assignees in snapshot and changes`）
 
 ## 4. Agent Tools 与 MCP `@owner#N` 跨空间适配
 
