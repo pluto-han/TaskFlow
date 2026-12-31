@@ -32,7 +32,7 @@ func ValidID(id string) bool {
 }
 
 func clone(b g.Board) g.Board {
-	return g.Board{Folders: maps.Clone(b.Folders), Tasks: maps.Clone(b.Tasks), Edges: slices.Clone(b.Edges), NextOrder: maps.Clone(b.NextOrder), Timezone: b.Timezone, Prefs: b.Prefs, PrefsVersion: b.PrefsVersion}
+	return g.Board{Shares: maps.Clone(b.Shares), Assignees: maps.Clone(b.Assignees), Folders: maps.Clone(b.Folders), Tasks: maps.Clone(b.Tasks), Edges: slices.Clone(b.Edges), NextOrder: maps.Clone(b.NextOrder), Timezone: b.Timezone, Prefs: b.Prefs, PrefsVersion: b.PrefsVersion}
 }
 
 func validDate(d string, withTime bool) bool {
@@ -83,6 +83,7 @@ func validate(b g.Board) error {
 
 func removeTask(b *g.Board, id string) {
 	delete(b.Tasks, id)
+	delete(b.Assignees, id)
 	delete(b.NextOrder, id)
 	b.Edges = slices.DeleteFunc(b.Edges, func(e g.Edge) bool { return e.BeforeID == id || e.AfterID == id })
 }
@@ -182,6 +183,21 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 		} else if op.Type == "remove_dependency" && idx >= 0 {
 			b.Edges = slices.Delete(b.Edges, idx, idx+1)
 		}
+	case "set_task_assignees":
+		if !hasTask || op.AssigneeIDs == nil {
+			return ErrInvalid
+		}
+		if op.ExpectedVersion > 0 && op.ExpectedVersion != oldTask.Version {
+			return ErrConflict
+		}
+		if b.Assignees == nil {
+			b.Assignees = map[string][]string{}
+		}
+		ids := slices.Clone(op.AssigneeIDs)
+		slices.Sort(ids)
+		b.Assignees[t.ID] = ids
+		oldTask.Version++
+		b.Tasks[t.ID] = oldTask
 	case "set_next_order":
 		if !hasTask {
 			return ErrInvalid
@@ -225,8 +241,12 @@ func changed[T comparable](a, b map[string]T) map[string]T {
 	return out
 }
 
-func difference(a, b g.Board) g.Board {
+func Difference(a, b g.Board) g.Board {
 	d := g.Board{Folders: changed(a.Folders, b.Folders), Tasks: changed(a.Tasks, b.Tasks), NextOrder: changed(a.NextOrder, b.NextOrder), Edges: []g.Edge{}}
+	d.Assignees = map[string][]string{}
+	for id := range d.Tasks {
+		d.Assignees[id] = a.Assignees[id]
+	}
 	if a.PrefsVersion != b.PrefsVersion {
 		d.Prefs, d.PrefsVersion = a.Prefs, a.PrefsVersion
 	}
@@ -266,6 +286,15 @@ func undo(b *g.Board, e Effects) error {
 	a, p := e.After, e.Before
 	if !restore(b.Tasks, a.Tasks, p.Tasks) || !restore(b.Folders, a.Folders, p.Folders) || !restore(b.NextOrder, a.NextOrder, p.NextOrder) {
 		return ErrUndoConflict
+	}
+	if b.Assignees == nil {
+		b.Assignees = map[string][]string{}
+	}
+	for id := range a.Tasks {
+		delete(b.Assignees, id)
+	}
+	for id, ids := range p.Assignees {
+		b.Assignees[id] = ids
 	}
 	for id, f := range p.Folders {
 		f.Version = max(f.Version, a.Folders[id].Version) + 1
@@ -323,7 +352,7 @@ func Plan(current g.Board, ops []Operation, inverse *Effects, now int64, number 
 			return Effects{}, err
 		}
 	}
-	before, after := difference(current, b), difference(b, current)
+	before, after := Difference(current, b), Difference(b, current)
 	// Edge and Next changes also invalidate stale task undos.
 	touch := func(id string) {
 		old, exists := current.Tasks[id]
@@ -343,5 +372,11 @@ func Plan(current g.Board, ops []Operation, inverse *Effects, now int64, number 
 			touch(id)
 		}
 	}
-	return Effects{before, after}, nil
+	for id := range before.Tasks {
+		before.Assignees[id] = current.Assignees[id]
+	}
+	for id := range after.Tasks {
+		after.Assignees[id] = b.Assignees[id]
+	}
+	return Effects{Before: before, After: after}, nil
 }

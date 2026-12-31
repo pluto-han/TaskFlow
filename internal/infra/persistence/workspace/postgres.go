@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,7 +34,7 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool} }
 
 var readOptions = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
-func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
+func load(ctx context.Context, tx pgx.Tx, user, orderUser string) (g.Board, error) {
 	b := g.Board{Folders: map[string]g.Folder{}, Tasks: map[string]g.Task{}, NextOrder: map[string]string{}}
 	rows, err := tx.Query(ctx, `SELECT id::text,coalesce(parent_id::text,''),name,color,icon,description,sort_mode,sort_key,archived,hidden_from_next,pinned,version FROM folders WHERE owner_id=$1`, user)
 	if err != nil {
@@ -65,7 +67,7 @@ func load(ctx context.Context, tx pgx.Tx, user string) (g.Board, error) {
 	if err != nil {
 		return b, err
 	}
-	rows, err = tx.Query(ctx, `SELECT task_id::text,sort_key FROM next_order WHERE user_id=$1`, user)
+	rows, err = tx.Query(ctx, `SELECT task_id::text,sort_key FROM next_order WHERE user_id=$1 AND task_id IN (SELECT id FROM workspace_tasks WHERE owner_id=$2)`, orderUser, user)
 	if err != nil {
 		return b, err
 	}
@@ -98,7 +100,7 @@ func (r *Repository) LoadSnapshot(ctx context.Context, user string) (w.Snapshot,
 	if err = tx.QueryRow(ctx, "SELECT seq FROM workspace_sync_clock WHERE id=1").Scan(&s.Seq); err != nil {
 		return s, err
 	}
-	s.Board, err = load(ctx, tx, user)
+	s.Board, err = load(ctx, tx, user, user)
 	if err != nil {
 		return s, err
 	}
@@ -179,7 +181,8 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	}
 	defer tx.Rollback(ctx)
 	// READ COMMITTED gives the statement after the lock a fresh snapshot.
-	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(18001,hashtext($1::uuid::text))`, user); err != nil {
+	groups, err := route(ctx, tx, user, req)
+	if err != nil {
 		return b, err
 	}
 	now := time.Now()
@@ -213,23 +216,59 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 			return b, err
 		}
 	}
-	board, err := load(ctx, tx, user)
-	if err != nil {
-		return b, err
-	}
 	b.CreatedAt = now.UnixMilli()
 	b.UndoOfSeq = req.UndoOfSeq
 	b.Actor = req.Actor
-	b.Effects, err = w.Plan(board, req.Ops, inverse, b.CreatedAt, func() (int64, error) {
-		var n int64
-		err := tx.QueryRow(ctx, `UPDATE users SET next_task_number = next_task_number + 1 WHERE id = $1 RETURNING next_task_number - 1`, user).Scan(&n)
-		return n, err
-	})
-	if err != nil {
-		return b, err
+	if len(groups) > 1 {
+		b.Effects.Parts = map[string]w.Effects{}
 	}
-	if err = save(ctx, tx, user, b); err != nil {
-		return b, err
+	for _, owner := range slices.Sorted(maps.Keys(groups)) {
+		ops := groups[owner]
+		inv := inverse
+		if inverse != nil && inverse.Parts != nil {
+			part, ok := inverse.Parts[owner]
+			if !ok {
+				continue
+			}
+			inv = &part
+		}
+		if len(ops) == 0 && inv == nil {
+			continue
+		}
+		board, err := load(ctx, tx, owner, user)
+		if err != nil {
+			return b, err
+		}
+		if err = loadCollaboration(ctx, tx, owner, &board); err != nil {
+			return b, err
+		}
+		if err = authorize(board, user, owner, ops); err != nil {
+			return b, err
+		}
+		if inv != nil && owner != user {
+			return b, w.ErrForbidden
+		}
+		e, err := w.Plan(board, ops, inv, b.CreatedAt, func() (int64, error) {
+			var n int64
+			err := tx.QueryRow(ctx, `UPDATE users SET next_task_number=next_task_number+1 WHERE id=$1 RETURNING next_task_number-1`, owner).Scan(&n)
+			return n, err
+		})
+		if err != nil {
+			return b, err
+		}
+		for id, t := range e.After.Tasks {
+			if old, ok := board.Tasks[id]; ok && board.Shares[old.FolderID].RootID != board.Shares[t.FolderID].RootID && inv == nil {
+				e.After.Assignees[id] = nil
+			}
+		}
+		if err = save(ctx, tx, owner, user, w.Batch{Effects: e, CreatedAt: b.CreatedAt}); err != nil {
+			return b, err
+		}
+		if b.Effects.Parts != nil {
+			b.Effects.Parts[owner] = e
+		}
+		mergeBoard(&b.Effects.Before, e.Before)
+		mergeBoard(&b.Effects.After, e.After)
 	}
 	effects, err := json.Marshal(b.Effects)
 	if err != nil {
@@ -255,7 +294,7 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 	return b, tx.Commit(ctx)
 }
 
-func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
+func save(ctx context.Context, tx pgx.Tx, user, orderUser string, b w.Batch) error {
 	p, a := b.Effects.Before, b.Effects.After
 	batch := new(pgx.Batch)
 	// Move surviving rows out of deleted subtrees before any cascades run.
@@ -282,6 +321,15 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 			t.EstimateMin, t.ScheduledDate, t.ScheduledStartMin, t.ScheduledDurationMin, t.BlockNote, t.BlockedAt, t.Reminder)
 	}
 	upserts := batch.Len()
+	for id, ids := range a.Assignees {
+		if slices.Equal(ids, p.Assignees[id]) {
+			continue
+		}
+		batch.Queue("DELETE FROM task_assignees WHERE task_id=$1", id)
+		for _, uid := range ids {
+			batch.Queue("INSERT INTO task_assignees(task_id,user_id,assigned_at) VALUES($1,$2,$3)", id, uid, b.CreatedAt)
+		}
+	}
 	for _, e := range p.Edges {
 		batch.Queue("DELETE FROM task_dependencies WHERE owner_id=$1 AND before_id=$2 AND after_id=$3", user, e.BeforeID, e.AfterID)
 	}
@@ -289,10 +337,10 @@ func save(ctx context.Context, tx pgx.Tx, user string, b w.Batch) error {
 		batch.Queue("INSERT INTO task_dependencies(owner_id,before_id,after_id) VALUES($1,$2,$3)", user, e.BeforeID, e.AfterID)
 	}
 	for id := range p.NextOrder {
-		batch.Queue("DELETE FROM next_order WHERE user_id=$1 AND task_id=$2", user, id)
+		batch.Queue("DELETE FROM next_order WHERE user_id=$1 AND task_id=$2", orderUser, id)
 	}
 	for id, key := range a.NextOrder {
-		batch.Queue("INSERT INTO next_order(user_id,task_id,sort_key) VALUES($1,$2,$3)", user, id, key)
+		batch.Queue("INSERT INTO next_order(user_id,task_id,sort_key) VALUES($1,$2,$3)", orderUser, id, key)
 	}
 	for id := range p.Tasks {
 		if _, ok := a.Tasks[id]; !ok {

@@ -37,7 +37,17 @@ type Summary struct {
 	EffectiveDeadline  string
 }
 
+type Participant struct {
+	UserID, Handle, Role string
+	AssignedCount        int
+}
+type Share struct {
+	OwnerID, OwnerHandle, RootID, Role string
+	Members                            []Participant
+}
 type Board struct {
+	Shares       map[string]Share
+	Assignees    map[string][]string
 	Tasks        map[string]Task
 	Folders      map[string]Folder
 	Edges        []Edge

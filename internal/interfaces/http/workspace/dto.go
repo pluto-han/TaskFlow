@@ -124,6 +124,8 @@ func (p *prefsInput) UnmarshalJSON(data []byte) error {
 }
 
 type operation struct {
+	TaskID          string     `json:"task_id"`
+	AssigneeIDs     []string   `json:"assignee_ids"`
 	Prefs           prefsInput `json:"prefs"`
 	ExpectedVersion int64      `json:"expected_version,omitempty"`
 	Type            string     `json:"type"`
@@ -146,7 +148,10 @@ func (r request) operations() []w.Operation {
 		t.Reminder = (*g.Reminder)(o.Task.Reminder)
 		t.Priority = string(o.Task.Priority)
 		t.ScheduledDate = string(o.Task.ScheduledDate)
-		ops[i] = w.Operation{Type: o.Type, Prefs: o.Prefs.value, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
+		if o.Type == "set_task_assignees" {
+			t.ID = o.TaskID
+		}
+		ops[i] = w.Operation{AssigneeIDs: o.AssigneeIDs, Type: o.Type, Prefs: o.Prefs.value, ExpectedVersion: o.ExpectedVersion, Folder: g.Folder(o.Folder), Task: t, Edge: g.Edge(o.Edge), Timezone: o.Timezone, SortKey: o.SortKey}
 	}
 	return ops
 }

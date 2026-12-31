@@ -99,6 +99,7 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 		Reminder             *g.Reminder `json:",omitempty"`
 	}
 	type hashOperation struct {
+		AssigneeIDs       []string `json:",omitempty"`
 		Type              string
 		Folder            hashFolder
 		Task              hashTask
@@ -118,7 +119,7 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 			return w.Batch{}, w.ErrInvalidPriority
 		}
 		ops = append(ops, hashOperation{
-			Type: op.Type, Folder: hashFolder{op.Folder, op.Folder.Pinned},
+			AssigneeIDs: op.AssigneeIDs, Type: op.Type, Folder: hashFolder{op.Folder, op.Folder.Pinned},
 			Task: hashTask{
 				Task: op.Task, Priority: op.Task.Priority, EstimateMin: op.Task.EstimateMin,
 				ScheduledDate: op.Task.ScheduledDate, ScheduledStartMin: op.Task.ScheduledStartMin,

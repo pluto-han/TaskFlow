@@ -24,6 +24,7 @@ type CycleError struct{ Path []string }
 func (*CycleError) Error() string { return "dependency cycle" }
 
 type Operation struct {
+	AssigneeIDs       []string
 	Type              string
 	Folder            g.Folder
 	Task              g.Task
@@ -48,7 +49,10 @@ type Snapshot struct {
 
 // Effects contains only changed rows. Keys present on just one side
 // represent creations or deletions. The inverse swaps the sides.
-type Effects struct{ Before, After g.Board }
+type Effects struct {
+	Before, After g.Board
+	Parts         map[string]Effects
+}
 
 type Batch struct {
 	ID                        string
