@@ -35,6 +35,7 @@ func mapWorkspaceError(b g.Board, err error) error {
 		{w.ErrIdempotencyConflict, "IDEMPOTENCY_CONFLICT", 409},
 		{w.ErrUndoConflict, "UNDO_CONFLICT", 409},
 		{w.ErrInvalid, "INVALID_REQUEST", 400},
+		{w.ErrForbidden, "FORBIDDEN", 403},
 		{w.ErrReadOnlyToken, "READ_ONLY_TOKEN", 403},
 		{w.ErrUnauthorized, "UNAUTHORIZED", 401},
 	} {
@@ -100,13 +101,16 @@ func (e *Executor) write(run func(*writePlan, object) (object, error)) handler {
 		if err != nil {
 			return Reply{}, err
 		}
+		if err := p.checkAccess(); err != nil {
+			return Reply{}, err
+		}
 		batch, err := e.service.MutateAs(ctx, user, actor, p.requestID, p.ops)
 		if err != nil {
 			return Reply{}, mapWorkspaceError(p.board, err)
 		}
 		if taskID, ok := data["task_id"].(string); ok {
 			t := batch.Effects.After.Tasks[taskID]
-			data["number"], data["ref"] = t.Number, fmt.Sprintf("#%d", t.Number)
+			data["number"], data["ref"] = t.Number, taskLabel(batch.Effects.After, taskID)
 		}
 		reply, err := result(data)
 		reply.Seq = &batch.Seq
@@ -128,6 +132,8 @@ func withEffects(b g.Board, e w.Effects) g.Board {
 	b.Tasks = patched(b.Tasks, e.Before.Tasks, e.After.Tasks)
 	b.Folders = patched(b.Folders, e.Before.Folders, e.After.Folders)
 	b.NextOrder = patched(b.NextOrder, e.Before.NextOrder, e.After.NextOrder)
+	b.Shares = patched(b.Shares, e.Before.Shares, e.After.Shares)
+	b.Assignees = patched(b.Assignees, e.Before.Assignees, e.After.Assignees)
 	b.Edges = slices.DeleteFunc(slices.Clone(b.Edges), func(edge g.Edge) bool { return slices.Contains(e.Before.Edges, edge) })
 	b.Edges = append(b.Edges, e.After.Edges...)
 	if e.After.Timezone != "" {
@@ -148,7 +154,8 @@ func (p *writePlan) folder(path string, leaf *g.Folder) (string, error) {
 	if leaf == nil && w.ValidID(path) {
 		return ResolveFolderRef(p.board, path)
 	}
-	parts, err := ParseFolderPath(path)
+	owner, local := splitPath(path)
+	parts, err := ParseFolderPath(local)
 	if err != nil {
 		return "", err
 	}
@@ -156,11 +163,14 @@ func (p *writePlan) folder(path string, leaf *g.Folder) (string, error) {
 		return "", conflict("root already exists")
 	}
 	parent, prefix := "", ""
+	if owner != "" {
+		prefix = "@" + owner
+	}
 	for _, name := range parts {
 		prefix += "/" + name
 		found := ""
 		for id, f := range p.board.Folders {
-			if f.ParentID == parent && f.Name == name {
+			if f.ParentID == parent && f.Name == name && referenceOwner(p.board, id) == owner {
 				if found != "" {
 					return "", conflict("ambiguous folder path")
 				}
@@ -168,11 +178,17 @@ func (p *writePlan) folder(path string, leaf *g.Folder) (string, error) {
 			}
 		}
 		if found != "" {
+			if p.board.Shares[found].Role == "viewer" {
+				return "", mapWorkspaceError(p.board, w.ErrForbidden)
+			}
 			if prefix == path && leaf != nil {
 				return "", conflict("folder already exists")
 			}
 			parent = found
 			continue
+		}
+		if parent == "" && owner != "" {
+			return "", missing("folder")
 		}
 		var f g.Folder
 		if prefix == path && leaf != nil {
@@ -181,6 +197,9 @@ func (p *writePlan) folder(path string, leaf *g.Folder) (string, error) {
 		f.ID, f.ParentID, f.Name = p.entityID("folder:"+prefix), parent, name
 		p.ops = append(p.ops, w.Operation{Type: "create_folder", Folder: f})
 		p.board.Folders[f.ID] = f
+		if sh, ok := p.board.Shares[parent]; ok {
+			p.board.Shares[f.ID] = sh
+		}
 		parent = f.ID
 	}
 	return parent, nil

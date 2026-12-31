@@ -91,7 +91,7 @@ func (e *Executor) Tools() []ToolMeta {
 	str := func() object { return object{"type": "string"} }
 	flag := func() object { return object{"type": "boolean"} }
 	ref := func() object {
-		return object{"type": []string{"string", "integer"}, "description": "Task #N, number or UUID"}
+		return object{"type": []string{"string", "integer"}, "description": "Task #N, @owner#N, number or UUID"}
 	}
 	limit := func(def, max int) object {
 		return object{"type": "integer", "minimum": 1, "maximum": max, "default": def}
@@ -103,7 +103,7 @@ func (e *Executor) Tools() []ToolMeta {
 	add("search", "Match all words in task or folder text.", KindRead, object{"query": str(), "include_closed": flag(), "limit": limit(50, 500)}, "query")
 	add("graph", "Show dependencies in a subtree and across its boundary.", KindRead, object{"folder": str(), "format": object{"enum": []string{"text", "mermaid"}}, "include_closed": flag()})
 	add("log", "List recent changes and their actors.", KindRead, object{"limit": limit(20, 100)})
-	add("mkdir", "Create a folder by absolute path.", KindWrite, object{"path": str(), "description": str()}, "path")
+	add("mkdir", "Create a folder by absolute path or @owner/path.", KindWrite, object{"path": str(), "description": str()}, "path")
 	fields := func() object {
 		date := func() object { return object{"type": []string{"string", "null"}} }
 		return object{"title": str(), "description": str(), "folder": str(), "start_date": date(), "due_from": date(), "due": date()}
@@ -149,7 +149,7 @@ func (e *Executor) Tools() []ToolMeta {
 	}
 	planRef := func() object {
 		r := ref()
-		r["description"] = "Local task ref, #N, number or UUID"
+		r["description"] = "Local task ref, #N, @owner#N, number or UUID"
 		return r
 	}
 	task := fields()

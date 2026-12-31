@@ -150,13 +150,23 @@ func mermaid(b g.Board, ids []string, edges []g.Edge) string {
 	var out strings.Builder
 	out.WriteString("flowchart LR\n")
 	escape := strings.NewReplacer("#", "#35;", "\"", "#34;", "[", "#91;", "]", "#93;", "<", "#60;", ">", "#62;", "&", "#38;", "\\", "#92;", "`", "#96;")
+	node := func(id string) string {
+		t := b.Tasks[id]
+		if referenceOwner(b, t.FolderID) != "" {
+			return "shared_" + strings.ReplaceAll(id, "-", "")
+		}
+		return fmt.Sprintf("t%d", t.Number)
+	}
 	for _, id := range ids {
 		t := b.Tasks[id]
 		label := escape.Replace(strings.Join(strings.Fields(t.Title), " "))
-		fmt.Fprintf(&out, "  t%d[\"#%d %s\"]\n", t.Number, t.Number, label)
+		if handles := assignedHandles(b, id); len(handles) > 0 {
+			label += " " + strings.Join(handles, ", ")
+		}
+		fmt.Fprintf(&out, "  %s[\"%s %s\"]\n", node(id), taskLabel(b, id), label)
 	}
 	for _, edge := range edges {
-		fmt.Fprintf(&out, "  t%d --> t%d\n", b.Tasks[edge.BeforeID].Number, b.Tasks[edge.AfterID].Number)
+		fmt.Fprintf(&out, "  %s --> %s\n", node(edge.BeforeID), node(edge.AfterID))
 	}
 	return out.String()
 }

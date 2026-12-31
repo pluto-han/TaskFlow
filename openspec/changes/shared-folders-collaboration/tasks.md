@@ -22,7 +22,7 @@
 ## 4. Agent Tools 与 MCP `@owner#N` 跨空间适配
 
 - [x] 4.1 扩展 `internal/application/agenttools/resolver.go` 支持 `@handle#N` 任务引用与 `@handle/folder/sub` 文件夹路径解析，保持无前缀 `#N` 仅命中自有实体并补齐边界单测；验证：`go test -race ./internal/application/agenttools/... -run TestResolveCrossOwner` 通过（建议提交：`feat(mcp): parse @owner#N and @owner/path cross-owner references`）
-- [ ] 4.2 在 `internal/application/agenttools` 全部写工具叠加 `folder_members.role == editor` 校验（拦截 `viewer` 含 `apply dry_run`），并在读工具输出中对非本人任务标注 `@owner#N` 与 `assignees`；验证：`go test -race ./internal/application/agenttools/... ./test/workspace/... -run TestAgentShared` 通过（建议提交：`feat(mcp): enforce shared folder roles and render @owner#N assignees`）
+- [x] 4.2 在 `internal/application/agenttools` 全部写工具叠加 `folder_members.role == editor` 校验（拦截 `viewer` 含 `apply dry_run`），并在读工具输出中对非本人任务标注 `@owner#N` 与 `assignees`；验证：`go test -race ./internal/application/agenttools/... ./test/workspace/... -run TestAgentShared` 通过（建议提交：`feat(mcp): enforce shared folder roles and render @owner#N assignees`）
 
 ## 5. 前端协作界面与状态机（对齐 `main.pen` SF01–SF10）
 
