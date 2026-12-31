@@ -177,6 +177,9 @@ func (h *Handler) config(c *gin.Context) {
 		"claude_desktop": gin.H{"mcpServers": gin.H{"taskflow": gin.H{
 			"command": "npx", "args": []string{"-y", "mcp-remote", url, "--header", "Authorization: " + bearer},
 		}}},
+		"claude_code": gin.H{
+			"command": "claude mcp add --transport http taskflow " + url + ` --header "Authorization: ` + bearer + `"`,
+		},
 		"cursor": gin.H{"mcpServers": gin.H{"taskflow": gin.H{"url": url, "headers": headers}}},
 		"codex":  gin.H{"mcp_servers": gin.H{"taskflow": gin.H{"url": url, "http_headers": headers}}},
 	})

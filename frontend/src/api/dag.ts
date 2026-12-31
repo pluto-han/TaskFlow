@@ -63,7 +63,7 @@ export interface WorkspaceToken {
   expires_at: number | null;
 }
 type Config = Record<
-  "claude_desktop" | "cursor" | "codex",
+  "claude_desktop" | "claude_code" | "cursor" | "codex",
   Record<string, unknown>
 >;
 type Changes = {

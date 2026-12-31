@@ -22,6 +22,7 @@ func show(s w.Snapshot, args object) (Reply, error) {
 	item["status"], item["description"], item["folder_path"] = t.Status, t.Description, FolderPath(s.Board, t.FolderID)
 	item["paused"], item["archived"], item["version"] = t.Paused, t.Archived, t.Version
 	item["start_date"], item["due_from"], item["due"] = t.StartDate, t.DueFrom, t.Due
+	attachTaskMeta(item, t)
 	item["summary"] = object{
 		"status": v.Status, "not_started": v.NotStarted, "waiting_on": v.WaitingOn,
 		"unlocks": v.Unlocks, "effective_deadline": v.EffectiveDeadline,

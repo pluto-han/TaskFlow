@@ -14,14 +14,47 @@ import (
 
 func TestShow(t *testing.T) {
 	b := board()
+	est, start, dur, lead := 45, 540, 60, 15
+	b.Tasks["b"] = g.Task{
+		Number: 2, Title: "Ship", FolderID: "sub", Due: "2030-01-01",
+		Priority: "high", EstimateMin: &est,
+		ScheduledDate: "2030-01-01", ScheduledStartMin: &start, ScheduledDurationMin: &dur,
+		Paused: true, BlockNote: "waiting on QA", Reminder: &g.Reminder{LeadMinutes: &lead},
+	}
 	b.Edges = append(b.Edges, g.Edge{BeforeID: "b", AfterID: "c"})
 	detail := read(t, b, "show", `{"task":"#2"}`)
 	if detail["before"].([]object)[0]["ref"] != "#1" || detail["after"].([]object)[0]["ref"] != "#3" || detail["folder_path"] != "/Work/Launch" {
 		t.Fatal(detail)
 	}
+	if detail["priority"] != "high" || detail["estimate_min"] != 45 || detail["scheduled_date"] != "2030-01-01" ||
+		detail["scheduled_start_min"] != 540 || detail["scheduled_duration_min"] != 60 ||
+		detail["block_note"] != "waiting on QA" || detail["reminder"].(object)["lead_minutes"] != 15 {
+		t.Fatalf("unexpected extended fields in show: %+v", detail)
+	}
 	summary := detail["summary"].(object)
-	if summary["status"] != "waiting" || summary["waiting_on"] != 1 || summary["steps"].(object)["total"] != 3 {
+	if summary["status"] != "paused" || summary["waiting_on"] != 1 || summary["steps"].(object)["total"] != 3 {
 		t.Fatal(summary)
+	}
+	// Verify list, next, search also return extended fields consistently.
+	b.Tasks["a"] = g.Task{
+		Number: 1, Title: "Plan", FolderID: "sub", SortKey: "z", Due: "2030-01-01",
+		Priority: "medium", EstimateMin: &est, ScheduledDate: "2030-01-01",
+		ScheduledStartMin: &start, ScheduledDurationMin: &dur, Reminder: &g.Reminder{LeadMinutes: &lead},
+	}
+	for _, tc := range []struct {
+		tool, args string
+	}{
+		{"list", `{"folder":"/Work/Launch"}`},
+		{"next", `{"folder":"/Work"}`},
+		{"search", `{"query":"plan"}`},
+	} {
+		items := read(t, b, tc.tool, tc.args)["tasks"].([]object)
+		item := items[0]
+		if item["priority"] != "medium" || item["estimate_min"] != 45 || item["scheduled_date"] != "2030-01-01" ||
+			item["scheduled_start_min"] != 540 || item["scheduled_duration_min"] != 60 ||
+			item["block_note"] != "" || item["reminder"].(object)["lead_minutes"] != 15 {
+			t.Fatalf("%s missing extended fields: %+v", tc.tool, item)
+		}
 	}
 }
 

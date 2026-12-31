@@ -44,6 +44,10 @@ func TestApplyPreflight(t *testing.T) {
 		`{"tasks":[{"title":"A","after":["unknown"]}]}`,
 		`{"tasks":[{"title":" "}]}`,
 		`{"tasks":[{"title":"A","due":"2026-02-29"}]}`,
+		`{"tasks":[{"title":"A","priority":"urgent"}]}`,
+		`{"tasks":[{"title":"A","estimate_min":0}]}`,
+		`{"tasks":[{"title":"A","scheduled_start_min":60,"scheduled_duration_min":30}]}`,
+		`{"tasks":[{"title":"A","reminder":{"lead_minutes":10}}]}`,
 		`{"folders":[{"path":"/A","sort_mode":"bad"}]}`,
 		`{"tasks":[{"title":"A","before":"x"}]}`,
 	} {
@@ -72,5 +76,51 @@ func TestAllToolHandlers(t *testing.T) {
 		if te, ok := err.(*a.ToolError); ok && te.Code == "NOT_IMPLEMENTED" {
 			t.Error(tool.Name)
 		}
+	}
+}
+
+func TestApplyExtendedFieldsAndSchema(t *testing.T) {
+	s := newStore()
+	e := a.New(app.New(s))
+	expectedProps := []string{"priority", "estimate_min", "scheduled_date", "scheduled_start_min", "scheduled_duration_min", "block_note", "reminder"}
+	for _, name := range []string{"add", "edit", "apply"} {
+		tool, ok := e.Lookup(name)
+		if !ok {
+			t.Fatalf("missing tool %s", name)
+		}
+		props := tool.InputSchema["properties"].(object)
+		if name == "apply" {
+			props = props["tasks"].(object)["items"].(object)["properties"].(object)
+		}
+		for _, prop := range expectedProps {
+			if _, exists := props[prop]; !exists {
+				t.Fatalf("%s schema missing property %s", name, prop)
+			}
+		}
+	}
+
+	const plan = `{"tasks":[{"ref":"t1","title":"Focus","priority":"high","estimate_min":90,"scheduled_date":"2030-05-01","scheduled_start_min":600,"scheduled_duration_min":90,"due":"2030-05-02 10:00","reminder":{"lead_minutes":15}}]}`
+	preview, err := s.call(t, "apply", `{"dry_run":true,`+plan[1:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptask := preview.Data.(object)["tasks"].([]object)[0]
+	if ptask["priority"] != "high" || ptask["estimate_min"] != 90 || ptask["scheduled_date"] != "2030-05-01" ||
+		ptask["scheduled_start_min"] != 600 || ptask["scheduled_duration_min"] != 90 ||
+		ptask["reminder"].(object)["lead_minutes"] != 15 {
+		t.Fatalf("unexpected preview task: %+v", ptask)
+	}
+
+	committed := s.write(t, "apply", plan)
+	ctask := committed.Data.(object)["tasks"].([]object)[0]
+	if ctask["priority"] != "high" || ctask["estimate_min"] != 90 || ctask["reminder"].(object)["lead_minutes"] != 15 {
+		t.Fatalf("unexpected committed task: %+v", ctask)
+	}
+	id := ctask["id"].(string)
+	stored := s.board.Tasks[id]
+	if stored.Priority != "high" || *stored.EstimateMin != 90 || stored.ScheduledDate != "2030-05-01" ||
+		*stored.ScheduledStartMin != 600 || *stored.ScheduledDurationMin != 90 ||
+		*stored.Reminder.LeadMinutes != 15 {
+		t.Fatalf("unexpected stored task: %+v", stored)
 	}
 }

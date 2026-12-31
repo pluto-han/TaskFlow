@@ -131,6 +131,10 @@ beforeEach(() => {
         },
       },
     },
+    claude_code: {
+      command:
+        'claude mcp add --transport http taskflow https://tasks.example/mcp --header "Authorization: Bearer YOUR_TASKFLOW_TOKEN"',
+    },
     cursor: {
       mcpServers: {
         taskflow: {

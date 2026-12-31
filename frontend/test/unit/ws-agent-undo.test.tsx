@@ -195,6 +195,12 @@ function agent() {
     .mockResolvedValueOnce(
       Response.json({
         claude_desktop: { args: ["Authorization: Bearer YOUR_TASKFLOW_TOKEN"] },
+        claude_code: {
+          command:
+            'claude mcp add --transport http taskflow https://tasks.example/mcp --header "Authorization: Bearer ' +
+            token.secret +
+            '"',
+        },
         cursor: { headers: { Authorization: "Bearer " + token.secret } },
         codex: {
           http_headers: { Authorization: "Bearer YOUR_TASKFLOW_TOKEN" },
@@ -254,6 +260,15 @@ it("copies each client configuration with only the placeholder", async () => {
     expect(copied).toContain("YOUR_TASKFLOW_TOKEN");
     expect(copied).not.toContain("tf_");
   }
+  fireEvent.click(screen.getByRole("tab", { name: "Claude Code" }));
+  expect(screen.getByRole("tabpanel")).not.toHaveTextContent("tf_");
+  fireEvent.click(screen.getByText("Copy configuration"));
+  await screen.findByText("Copied");
+  const claudeCode = writeText.mock.calls.at(-1)![0];
+  expect(claudeCode).toBe(
+    'claude mcp add --transport http taskflow https://tasks.example/mcp --header "Authorization: Bearer YOUR_TASKFLOW_TOKEN"',
+  );
+  expect(claudeCode).not.toContain("tf_");
 });
 it("removes the one-time panel when its token is revoked", async () => {
   agent();
