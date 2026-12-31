@@ -33,4 +33,4 @@
 
 ## 6. 全链路集成与回归验收
 
-- [ ] 6.1 运行全量后端架构检查、真实 PG 协作测试与前端构建/单测，对照 `design/main.pen` 第 10 页（`SF01`–`SF10`）完成端到端交互核验；验证：`go test -race ./... && npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend test && npm --prefix frontend run build` 全绿（建议提交：`test(collab): verify end-to-end shared folders sync, MCP and UI flows`）
+- [x] 6.1 运行全量后端架构检查、真实 PG 协作测试与前端构建/单测，对照 `design/main.pen` 第 10 页（`SF01`–`SF10`）完成端到端交互核验；验证：`go test -race ./... && npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend test && npm --prefix frontend run build` 全绿（建议提交：`test(collab): verify end-to-end shared folders sync, MCP and UI flows`）
