@@ -90,3 +90,86 @@ func (r *Repository) AcceptInvitation(ctx context.Context, user string, hash []b
 	})
 	return folder, err
 }
+
+func members(ctx context.Context, tx pgx.Tx, folder string) ([]w.Member, error) {
+	rows, err := tx.Query(ctx, subtree+`, people AS (
+ SELECT owner_id AS user_id,'owner' AS role FROM folders WHERE id=$1
+ UNION ALL SELECT user_id,role FROM folder_members WHERE folder_id=$1)
+ SELECT u.id::text,u.handle,p.role,(SELECT count(*) FROM task_assignees a JOIN workspace_tasks t ON t.id=a.task_id WHERE a.user_id=u.id AND t.folder_id IN (SELECT id FROM tree))
+ FROM people p JOIN users u ON u.id=p.user_id ORDER BY p.role='owner' DESC,u.handle`, folder)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[w.Member])
+}
+
+func (r *Repository) Sharing(ctx context.Context, user, folder string) (w.Sharing, error) {
+	var s w.Sharing
+	err := pgx.BeginTxFunc(ctx, r.pool, readOptions, func(tx pgx.Tx) error {
+		a, err := ResolveFolderAccess(ctx, tx, user, folder)
+		if err != nil {
+			return err
+		}
+		if a.ShareRootID != "" {
+			folder = a.ShareRootID
+		}
+		s.FolderID, s.Role = folder, a.Role
+		s.Members, err = members(ctx, tx, folder)
+		if err != nil || a.Role != w.Owner {
+			return err
+		}
+		var i w.Invitation
+		err = tx.QueryRow(ctx, `SELECT role,expires_at,max_uses,use_count FROM folder_invitations WHERE folder_id=$1 AND revoked_at IS NULL`, folder).Scan(&i.Role, &i.ExpiresAt, &i.MaxUses, &i.UseCount)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err == nil && i.Status(time.Now().UnixMilli()) == "valid" {
+			s.Invitation = &i
+		}
+		return err
+	})
+	return s, err
+}
+
+func (r *Repository) ChangeMember(ctx context.Context, user, folder, target string, role w.Role) error {
+	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		a, err := ResolveFolderAccess(ctx, tx, user, folder)
+		if err != nil {
+			return err
+		}
+		if err = lockOwner(ctx, tx, a.OwnerID); err != nil {
+			return err
+		}
+		a, err = ResolveFolderAccess(ctx, tx, user, folder)
+		if err != nil {
+			return err
+		}
+		if a.ShareRootID != folder || target == a.OwnerID || a.Role != w.Owner && (user != target || role != "") {
+			return w.ErrForbidden
+		}
+		if role != "" {
+			tag, err := tx.Exec(ctx, "UPDATE folder_members SET role=$3 WHERE folder_id=$1 AND user_id=$2", folder, target, role)
+			if err == nil && tag.RowsAffected() == 0 {
+				return w.ErrInvalid
+			}
+			return err
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM folder_members WHERE folder_id=$1 AND user_id=$2", folder, target)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return w.ErrInvalid
+		}
+		for _, stmt := range []string{
+			"DELETE FROM task_assignees WHERE user_id=$2",
+			"DELETE FROM next_order WHERE user_id=$2",
+			"DELETE FROM workspace_notification_outbox WHERE owner_id=$2 AND status IN ('pending','retrying','leased')",
+		} {
+			if _, err = tx.Exec(ctx, subtree+stmt+" AND task_id IN (SELECT id FROM workspace_tasks WHERE folder_id IN (SELECT id FROM tree))", folder, target); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

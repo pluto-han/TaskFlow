@@ -61,3 +61,42 @@ func TestFolderInvitation(t *testing.T) {
 	}
 	check(token, "expired")
 }
+
+func TestFolderMembers(t *testing.T) {
+	p, s := database(t)
+	ctx := t.Context()
+	o, m := user(t, p), user(t, p)
+	f, x := folder("Ship"), task("work")
+	id := f.Folder.ID
+	x.Task.FolderID = id
+	mustApply(t, s, o, f, x)
+	for _, actor := range []string{o, m} {
+		join(t, s, o, id, m, w.Editor)
+		if err := s.ChangeMember(ctx, m, id, m, w.Editor); err != w.ErrForbidden {
+			t.Fatal(err)
+		}
+		if err := s.ChangeMember(ctx, o, id, m, w.Viewer); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Exec(ctx, "insert into task_assignees values($1,$2,0)", x.Task.ID, m); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Exec(ctx, "insert into workspace_notification_outbox(owner_id,task_id,fire_at,title,expires_at) values($1,$2,now(),'x',now())", m, x.Task.ID); err != nil {
+			t.Fatal(err)
+		}
+		v, err := s.Sharing(ctx, m, id)
+		if err != nil || v.Role != w.Viewer || v.Invitation != nil || len(v.Members) != 2 || v.Members[1].AssignedCount != 1 {
+			t.Fatal(v, err)
+		}
+		if err = s.ChangeMember(ctx, actor, id, m, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.Sharing(ctx, m, id); err != w.ErrForbidden {
+			t.Fatal(err)
+		}
+		var n int
+		if err = p.QueryRow(ctx, "select (select count(*) from task_assignees where task_id=$1)+(select count(*) from workspace_notification_outbox where task_id=$1)", x.Task.ID).Scan(&n); err != nil || n != 0 {
+			t.Fatal(n, err)
+		}
+	}
+}

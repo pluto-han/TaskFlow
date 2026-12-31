@@ -32,3 +32,13 @@ func (s *Service) PreviewInvitation(ctx context.Context, token string) (w.Previe
 func (s *Service) AcceptInvitation(ctx context.Context, user, token string) (string, error) {
 	return s.repo.AcceptInvitation(ctx, user, inviteHash(token))
 }
+
+func (s *Service) Sharing(ctx context.Context, user, folder string) (w.Sharing, error) {
+	return s.repo.Sharing(ctx, user, folder)
+}
+func (s *Service) ChangeMember(ctx context.Context, user, folder, target string, role w.Role) error {
+	if !w.ValidID(target) || !w.ValidID(folder) || role != "" && !role.MemberRole() {
+		return w.ErrInvalid
+	}
+	return s.repo.ChangeMember(ctx, user, folder, target, role)
+}

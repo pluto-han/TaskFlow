@@ -10,7 +10,7 @@
 
 - [x] 2.1 在 `internal/infra/persistence/workspace` 实现事务内权限解析器 `ResolveFolderAccess`（递归查共享根、禁止嵌套共享、跨 Owner 边界拦截）并补齐真实 PG 单测；验证：`go test -race ./test/workspace/... -run TestFolderAccess` 通过（建议提交：`feat(workspace): add shared subtree access resolver and guardrails`）
 - [x] 2.2 在 `internal/infra/persistence/workspace` 与 `internal/application/workspace` 实现邀请链接创建、重置、撤销、公开预览与接受加入（仅存 SHA-256 哈希，过期/撤销/达上限返回对应状态）及集成测试；验证：`go test -race ./test/workspace/... -run TestFolderInvitation` 通过（建议提交：`feat(workspace): implement folder invitation lifecycle and acceptance`）
-- [ ] 2.3 实现成员列表查询、角色变更（`editor`/`viewer`）、Owner 移除成员与协作者主动退出（事务内清理 `task_assignees` 与待发提醒）及集成测试；验证：`go test -race ./test/workspace/... -run TestFolderMembers` 通过（建议提交：`feat(workspace): support folder member role update, removal and leave`）
+- [x] 2.3 实现成员列表查询、角色变更（`editor`/`viewer`）、Owner 移除成员与协作者主动退出（事务内清理 `task_assignees` 与待发提醒）及集成测试；验证：`go test -race ./test/workspace/... -run TestFolderMembers` 通过（建议提交：`feat(workspace): support folder member role update, removal and leave`）
 - [ ] 2.4 在 `internal/interfaces/http/workspace` 与 `internal/interfaces/http/router/router.go` 注册 `/v1/folders/:id/sharing`、`/v1/folders/:id/invitations`、`/v1/folders/:id/members/:userId`、`/v1/folders/:id/leave` 与 `/v1/invitations/:token(/accept)` HTTP 处理器并补齐路由鉴权测试；验证：`go test -race ./internal/interfaces/http/workspace/... ./test/workspace/...` 通过（建议提交：`feat(http): expose shared folder and invitation REST endpoints`）
 
 ## 3. 跨成员同步、`deliveries` 裁剪与指派联动

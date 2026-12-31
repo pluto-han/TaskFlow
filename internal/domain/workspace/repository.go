@@ -3,6 +3,8 @@ package domainworkspace
 import "context"
 
 type Repository interface {
+	Sharing(context.Context, string, string) (Sharing, error)
+	ChangeMember(context.Context, string, string, string, Role) error
 	ReplaceInvitation(context.Context, string, string, *Invitation, []byte) error
 	PreviewInvitation(context.Context, []byte) (Preview, error)
 	AcceptInvitation(context.Context, string, []byte) (string, error)

@@ -75,3 +75,10 @@ type Preview struct {
 	MemberCount int    `json:"member_count"`
 	TaskCount   int    `json:"task_count"`
 }
+
+type Sharing struct {
+	FolderID   string      `json:"folder_id"`
+	Role       Role        `json:"role"`
+	Members    []Member    `json:"members"`
+	Invitation *Invitation `json:"invitation,omitempty"`
+}
