@@ -518,6 +518,8 @@
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--accent-soft);
   color: var(--accent-ink);
   border: 1px solid var(--accent-primary);

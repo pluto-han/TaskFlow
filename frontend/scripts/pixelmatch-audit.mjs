@@ -554,13 +554,138 @@ const UI10_FRAMES = [
   },
 ];
 
-const ACTIVE_FRAMES = SCOPE === "ui-10" ? UI10_FRAMES : FRAMES;
+const AI_FRAMES = [
+  {
+    code: "AI01",
+    pencilId: "IvELa",
+    route: "/workspace/settings?tab=ai",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".ws-ai-stack",
+    aiConfig: {
+      configured: true,
+      provider: "deepseek",
+      base_url: "https://api.deepseek.com/v1",
+      has_api_key: true,
+      api_key_hint: "sk-••••7a2f",
+      text_model: "deepseek-chat",
+      vision_model: "qwen-vl-max",
+      detect_dependencies: true,
+      suggest_dates_estimates: true,
+      context_scope: "current_folder",
+      private_network_allowed: false,
+    },
+  },
+  {
+    code: "AI02",
+    pencilId: "AbMHB",
+    route: "/workspace/settings?tab=ai",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".ws-ai-warn-box",
+    aiConfig: {
+      configured: true,
+      provider: "ollama",
+      base_url: "http://127.0.0.1:11434/v1",
+      has_api_key: false,
+      api_key_hint: "",
+      text_model: "qwen2.5:14b",
+      vision_model: "qwen2.5vl:7b",
+      detect_dependencies: true,
+      suggest_dates_estimates: true,
+      context_scope: "current_folder",
+      private_network_allowed: false,
+    },
+  },
+  {
+    code: "AI03",
+    pencilId: "M7kzu",
+    route: "/today",
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".quick-add-modal",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.waitForSelector(".qam-title-input");
+      await page.fill(
+        ".qam-title-input",
+        "Profile ELK worker memory spikes tomorrow 3pm-4pm !high @Frontend",
+      );
+    },
+  },
+  {
+    code: "AI04",
+    pencilId: "WRGJC",
+    route: `/folders/${FOLDER_LAUNCH}`,
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".ws-ai-modal",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.waitForSelector(".ws-qam-ai-btn");
+      await page.click(".ws-qam-ai-btn");
+      await page.waitForSelector(".ws-ai-textarea");
+      await page.fill(
+        ".ws-ai-textarea",
+        "From today's sync:\n- Finish OAuth PKCE migration before Friday (High, ~45m)\n- Update nginx timeout to 90s after #14 API PR merges\n- Draft release notes once nginx update is verified, then tag v1.3",
+      );
+    },
+  },
+  {
+    code: "AI05",
+    pencilId: "JxCcE",
+    route: `/folders/${FOLDER_LAUNCH}`,
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".ws-ai-modal.preview",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.waitForSelector(".ws-qam-ai-btn");
+      await page.click(".ws-qam-ai-btn");
+      await page.waitForSelector(".ws-ai-textarea");
+      await page.fill(".ws-ai-textarea", "Plan v1.3 release");
+      await page.click('.ws-ai-modal button:has-text("Organize")');
+      await page.waitForSelector(".ws-ai-plan-row");
+      await page.click(
+        'button[role="checkbox"][aria-label="Select Tag and push v1.3 release build"]',
+      );
+    },
+  },
+  {
+    code: "AI06",
+    pencilId: "i3zC1",
+    route: `/folders/${FOLDER_LAUNCH}`,
+    viewport: { width: 1440, height: 900 },
+    waitFor: ".ws-ai-toast",
+    beforeShot: async (page) => {
+      await page.waitForSelector('button[aria-label="New task"]');
+      await page.click('button[aria-label="New task"]');
+      await page.waitForSelector(".ws-qam-ai-btn");
+      await page.click(".ws-qam-ai-btn");
+      await page.waitForSelector(".ws-ai-textarea");
+      await page.fill(".ws-ai-textarea", "Plan v1.3 release");
+      await page.click('.ws-ai-modal button:has-text("Organize")');
+      await page.waitForSelector(".ws-ai-plan-row");
+      await page.click(
+        'button[role="checkbox"][aria-label="Select Tag and push v1.3 release build"]',
+      );
+      await page.click('.ws-ai-modal button:has-text("Apply 3 tasks")');
+    },
+  },
+];
 
-async function attachMocks(page, unauthenticated = false, snapshotPatch) {
+const ACTIVE_FRAMES =
+  SCOPE === "ui-10" ? UI10_FRAMES : SCOPE === "ai-organize" ? AI_FRAMES : FRAMES;
+
+async function attachMocks(
+  page,
+  unauthenticated = false,
+  snapshotPatch,
+  aiConfigOverride,
+) {
   const boardState = structuredClone(SNAPSHOT);
   if (snapshotPatch) snapshotPatch(boardState);
   let seq = boardState.seq;
   await page.addInitScript(() => {
+    window.localStorage.setItem("taskflow:storage-mode", "remote");
     class MockEventSource extends EventTarget {
       constructor(url) {
         super();
@@ -674,6 +799,88 @@ async function attachMocks(page, unauthenticated = false, snapshotPatch) {
         await route.fulfill({ json: { batches: [] } });
         return;
       }
+      if (p === "/api/v1/ai/config") {
+        await route.fulfill({
+          json: aiConfigOverride ?? {
+            configured: true,
+            provider: "deepseek",
+            base_url: "https://api.deepseek.com/v1",
+            has_api_key: true,
+            api_key_hint: "sk-••••7a2f",
+            text_model: "deepseek-chat",
+            vision_model: "qwen-vl-max",
+            detect_dependencies: true,
+            suggest_dates_estimates: true,
+            context_scope: "current_folder",
+            private_network_allowed: false,
+          },
+        });
+        return;
+      }
+      if (p === "/api/v1/ai/config/test") {
+        await route.fulfill({ json: { ok: true, latency_ms: 142 } });
+        return;
+      }
+      if (p === "/api/v1/ai/organize") {
+        await route.fulfill({
+          json: {
+            folders: [],
+            warnings: [],
+            tasks: [
+              {
+                ref: "t1",
+                title: "Finish OAuth PKCE migration",
+                folder: "/Release v1.3",
+                priority: "high",
+                due: "2026-01-02",
+                estimate_min: 45,
+              },
+              {
+                ref: "t2",
+                title: "Update nginx timeout to 90s for AI route",
+                folder: "/Release v1.3",
+                priority: "medium",
+                due: "2026-01-02",
+                estimate_min: 20,
+                after: ["#14 API PR"],
+              },
+              {
+                ref: "t3",
+                title: "Draft v1.3 release notes",
+                folder: "/Release v1.3",
+                priority: "medium",
+                due: "2026-01-03",
+                estimate_min: 30,
+                after: ["t2"],
+              },
+              {
+                ref: "t4",
+                title: "Tag and push v1.3 release build",
+                folder: "/Release v1.3",
+                priority: "low",
+                due: "2026-01-05",
+                estimate_min: 15,
+                after: ["t3"],
+              },
+            ],
+          },
+        });
+        return;
+      }
+      if (p === "/api/v1/ai/organize/apply") {
+        const body = route.request().postDataJSON();
+        seq += 1;
+        boardState.seq = seq;
+        await route.fulfill({
+          json: {
+            seq,
+            created_tasks: (body?.tasks ?? []).length,
+            created_folders: (body?.folders ?? []).length,
+            created_edges: 2,
+          },
+        });
+        return;
+      }
       if (p === "/api/v1/sync") {
         await route.abort().catch(() => {});
         return;
@@ -689,10 +896,7 @@ const results = [];
 try {
   for (const frame of ACTIVE_FRAMES) {
     const pencilPath = path.join(PENCIL_DIR, `${frame.pencilId}.png`);
-    if (!fs.existsSync(pencilPath)) {
-      results.push({ ...frame, error: `Missing Pencil export: ${pencilPath}` });
-      continue;
-    }
+    const hasPencil = fs.existsSync(pencilPath);
 
     const context = await browser.newContext({
       viewport: frame.viewport,
@@ -703,7 +907,12 @@ try {
       bypassCSP: true,
     });
     const page = await context.newPage();
-    await attachMocks(page, Boolean(frame.unauthenticated), frame.snapshotPatch);
+    await attachMocks(
+      page,
+      Boolean(frame.unauthenticated),
+      frame.snapshotPatch,
+      frame.aiConfig,
+    );
     await page.goto(`${BASE_URL}${frame.route}`, { waitUntil: "networkidle" });
     if (frame.beforeShot) await frame.beforeShot(page);
     await page.waitForSelector(frame.waitFor, { timeout: 10000 });
@@ -729,6 +938,17 @@ try {
     const actualPath = path.join(OUT_DIR, `actual-${frame.code}.png`);
     await page.screenshot({ path: actualPath });
     await context.close();
+
+    if (!hasPencil) {
+      results.push({
+        code: frame.code,
+        pencilId: frame.pencilId,
+        dimensionsMatch: false,
+        actualPath,
+        error: `Missing Pencil export: ${pencilPath}`,
+      });
+      continue;
+    }
 
     const pencilPng = PNG.sync.read(fs.readFileSync(pencilPath));
     const actualPng = PNG.sync.read(fs.readFileSync(actualPath));
