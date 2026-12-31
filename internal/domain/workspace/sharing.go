@@ -21,10 +21,10 @@ type FolderAccess struct {
 	Role                 Role
 }
 type Member struct {
-	UserID        string `json:"user_id"`
-	Handle        string `json:"handle"`
-	Role          Role   `json:"role"`
-	AssignedCount int    `json:"assigned_count"`
+	UserID        string
+	Handle        string
+	Role          Role
+	AssignedCount int
 }
 type Assignment struct {
 	TaskID      string
@@ -46,11 +46,11 @@ func (a Assignment) Valid(members []Member) bool {
 }
 
 type Invitation struct {
-	Role      Role   `json:"role"`
-	ExpiresAt int64  `json:"expires_at"`
-	MaxUses   *int   `json:"max_uses"`
-	UseCount  int    `json:"use_count"`
-	RevokedAt *int64 `json:"-"`
+	Role      Role
+	ExpiresAt int64
+	MaxUses   *int
+	UseCount  int
+	RevokedAt *int64
 }
 
 func (i Invitation) Status(now int64) string {
@@ -67,18 +67,18 @@ func (i Invitation) Status(now int64) string {
 }
 
 type Preview struct {
-	Status      string `json:"status"`
-	FolderName  string `json:"folder_name"`
-	OwnerHandle string `json:"owner_handle"`
-	OwnerName   string `json:"owner_name"`
-	Role        Role   `json:"role"`
-	MemberCount int    `json:"member_count"`
-	TaskCount   int    `json:"task_count"`
+	Status      string
+	FolderName  string
+	OwnerHandle string
+	OwnerName   string
+	Role        Role
+	MemberCount int
+	TaskCount   int
 }
 
 type Sharing struct {
-	FolderID   string      `json:"folder_id"`
-	Role       Role        `json:"role"`
-	Members    []Member    `json:"members"`
-	Invitation *Invitation `json:"invitation,omitempty"`
+	FolderID   string
+	Role       Role
+	Members    []Member
+	Invitation *Invitation
 }

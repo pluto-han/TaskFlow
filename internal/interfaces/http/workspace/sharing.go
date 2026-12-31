@@ -17,7 +17,7 @@ func (h *Handler) registerSharing(router *gin.Engine, group *gin.RouterGroup, or
 			fail(c, err)
 			return
 		}
-		c.JSON(200, p)
+		c.JSON(200, gin.H{"status": p.Status, "folder_name": p.FolderName, "owner_handle": p.OwnerHandle, "owner_name": p.OwnerName, "role": p.Role, "member_count": p.MemberCount, "task_count": p.TaskCount})
 	})
 	group.POST("/invitations/:token/accept", func(c *gin.Context) {
 		id, err := h.service.AcceptInvitation(c.Request.Context(), user(c), c.Param("token"))
@@ -34,7 +34,11 @@ func (h *Handler) registerSharing(router *gin.Engine, group *gin.RouterGroup, or
 			fail(c, err)
 			return
 		}
-		c.JSON(200, s)
+		out := gin.H{"folder_id": s.FolderID, "role": s.Role, "members": membersDTO(s.Members)}
+		if s.Invitation != nil {
+			out["invitation"] = invitationDTO(*s.Invitation)
+		}
+		c.JSON(200, out)
 	})
 	folders.POST("/invitations", func(c *gin.Context) {
 		var input struct {
@@ -50,7 +54,7 @@ func (h *Handler) registerSharing(router *gin.Engine, group *gin.RouterGroup, or
 			fail(c, err)
 			return
 		}
-		c.JSON(201, gin.H{"invitation": i, "invite_url": base + "/invite/" + token})
+		c.JSON(201, gin.H{"invitation": invitationDTO(i), "invite_url": base + "/invite/" + token})
 	})
 	folders.DELETE("/invitations", func(c *gin.Context) {
 		if err := h.service.RevokeInvitation(c.Request.Context(), user(c), c.Param("id")); err != nil {
@@ -88,4 +92,15 @@ func (h *Handler) member(c *gin.Context) {
 		return
 	}
 	c.Status(204)
+}
+
+func invitationDTO(i w.Invitation) gin.H {
+	return gin.H{"role": i.Role, "expires_at": i.ExpiresAt, "use_count": i.UseCount, "max_uses": i.MaxUses}
+}
+func membersDTO(ms []w.Member) []gin.H {
+	out := make([]gin.H, len(ms))
+	for i, m := range ms {
+		out[i] = gin.H{"user_id": m.UserID, "handle": m.Handle, "role": m.Role, "assigned_count": m.AssignedCount}
+	}
+	return out
 }
