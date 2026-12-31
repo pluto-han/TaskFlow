@@ -922,7 +922,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Exact YYYY-MM-DD within years 0001\u20139999. Selects own planned tasks, including history. Empty, duplicate or invalid dates return 400. Bound into cursor scope."
+            "description": "Exact YYYY-MM-DD within years 0001–9999. Selects own planned tasks, including history. Empty, duplicate or invalid dates return 400. Bound into cursor scope."
           }
         ]
       },
@@ -4313,7 +4313,7 @@
       "post": {
         "operationId": "confirmPasswordReset",
         "summary": "confirmPasswordReset",
-        "description": "Consume a 30-minute reset capability with a new 8\u2013128 character password. Explicit POST only; GET never changes state. Atomic password update, credential-version increment, email verification, all-session revocation and sibling reset invalidation. No automatic login and no Set-Cookie. Both before and after hashing, validate token purpose, expiry, consumption and issuance credential version; hashing is outside the transaction. Email is off by default (503 EMAIL_DISABLED). Shares email source/global attempt budgets of 10/60 per minute per process; JSON is at most 4096 bytes. Tokens and passwords must never enter ordinary logs. Delivery is asynchronous and at least once.",
+        "description": "Consume a 30-minute reset capability with a new 8–128 character password. Explicit POST only; GET never changes state. Atomic password update, credential-version increment, email verification, all-session revocation and sibling reset invalidation. No automatic login and no Set-Cookie. Both before and after hashing, validate token purpose, expiry, consumption and issuance credential version; hashing is outside the transaction. Email is off by default (503 EMAIL_DISABLED). Shares email source/global attempt budgets of 10/60 per minute per process; JSON is at most 4096 bytes. Tokens and passwords must never enter ordinary logs. Delivery is asynchronous and at least once.",
         "security": [],
         "responses": {
           "400": {
@@ -4350,93 +4350,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PasswordResetConfirm"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/account/handle": {
-      "get": {
-        "operationId": "getAccountHandle",
-        "responses": {
-          "200": {
-            "description": "Account handle",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "handle": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "handle"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          }
-        }
-      },
-      "patch": {
-        "operationId": "patchAccountHandle",
-        "responses": {
-          "200": {
-            "description": "Account handle",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "handle": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "handle"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          }
-        },
-        "security": [
-          {
-            "bearerSession": []
-          },
-          {
-            "browserSession": [],
-            "csrfToken": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "handle": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "handle"
-                ]
               }
             }
           }
@@ -5346,9 +5259,7 @@
               "AI_TIMEOUT",
               "AI_UNREACHABLE",
               "AI_INVALID_RESPONSE",
-              "AI_NOT_CONFIGURED",
-              "HANDLE_TAKEN",
-              "INVALID_HANDLE"
+              "AI_NOT_CONFIGURED"
             ]
           },
           "message": {
@@ -5393,14 +5304,14 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "Trimmed and lowercased; common unquoted ASCII address, 3\u2013254 bytes."
+            "description": "Trimmed and lowercased; common unquoted ASCII address, 3–254 bytes."
           },
           "password": {
             "type": "string",
             "minLength": 8,
             "maxLength": 128,
             "writeOnly": true,
-            "description": "8\u2013128 Unicode characters, at most 512 UTF-8 bytes, not whitespace-only."
+            "description": "8–128 Unicode characters, at most 512 UTF-8 bytes, not whitespace-only."
           }
         },
         "required": [
@@ -5438,9 +5349,6 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
-          },
-          "handle": {
-            "type": "string"
           }
         },
         "required": [
@@ -5578,7 +5486,7 @@
           "priority"
         ],
         "additionalProperties": false,
-        "description": "Title must contain non-whitespace text. Missing/null project_id means unclassified. Due dates must be RFC3339 within years 1\u20139999."
+        "description": "Title must contain non-whitespace text. Missing/null project_id means unclassified. Due dates must be RFC3339 within years 1–9999."
       },
       "UpdateTask": {
         "type": "object",
@@ -5667,7 +5575,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Trim before validation; 1\u2013100 Unicode characters after trimming, no NUL."
+            "description": "Trim before validation; 1–100 Unicode characters after trimming, no NUL."
           },
           "description": {
             "type": "string",
@@ -5686,7 +5594,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "Trimmed, 1\u2013100 characters; null/missing preserves, no NUL."
+            "description": "Trimmed, 1–100 characters; null/missing preserves, no NUL."
           },
           "description": {
             "type": "string",
@@ -6806,7 +6714,7 @@
             "format": "password",
             "minLength": 8,
             "maxLength": 128,
-            "description": "Same policy as registration: 8\u2013128 Unicode characters, at most 512 UTF-8 bytes, not all whitespace; no trimming."
+            "description": "Same policy as registration: 8–128 Unicode characters, at most 512 UTF-8 bytes, not all whitespace; no trimming."
           }
         }
       },
@@ -7202,8 +7110,7 @@
       "AI_INVALID_REQUEST",
       "AI_PRIVATE_NETWORK_BLOCKED",
       "AI_INVALID_BASE_URL",
-      "AI_NOT_CONFIGURED",
-      "INVALID_HANDLE"
+      "AI_NOT_CONFIGURED"
     ],
     "401": [
       "UNAUTHORIZED",
@@ -7233,8 +7140,7 @@
       "CREDENTIALS_CHANGED",
       "CHANNEL_CONFLICT",
       "PREFERENCES_CONFLICT",
-      "AI_PLAN_CONFLICT",
-      "HANDLE_TAKEN"
+      "AI_PLAN_CONFLICT"
     ],
     "413": [
       "REQUEST_TOO_LARGE"
