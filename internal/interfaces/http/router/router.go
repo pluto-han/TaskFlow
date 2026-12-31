@@ -75,7 +75,7 @@ func New(d Dependencies) *gin.Engine {
 	router.PATCH("/v1/account/handle", authentication, account.Handle)
 	if d.Workspace != nil {
 		notifier := interfaceshttpworkspace.NewNotifier()
-		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier)
+		interfaceshttpworkspace.Register(router, d.Workspace, authentication, notifier, d.Security.PublicOrigin)
 		agentTools := applicationagenttools.New(d.Workspace)
 		interfaceshttpagent.Register(router, d.Workspace, agentTools, authentication, notifier, d.Security.PublicOrigin)
 	}

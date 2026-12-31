@@ -20,12 +20,13 @@ type Handler struct {
 	notifier *Notifier
 }
 
-func Register(router *gin.Engine, service *app.Service, sessionAuth gin.HandlerFunc, notifier *Notifier) {
+func Register(router *gin.Engine, service *app.Service, sessionAuth gin.HandlerFunc, notifier *Notifier, origin ...string) {
 	if notifier == nil {
 		notifier = NewNotifier()
 	}
 	h := &Handler{service: service, notifier: notifier}
 	group := router.Group("/v1", h.authenticate(sessionAuth))
+	h.registerSharing(router, group, origin)
 	group.GET("/snapshot", h.snapshot)
 	group.GET("/changes", h.changes)
 	group.POST("/mutations", h.mutate)
@@ -47,6 +48,12 @@ func fail(c *gin.Context, err error) {
 	var detail errorDetail
 	status := 400
 	switch {
+	case errors.Is(err, w.ErrForbidden):
+		status = 403
+		detail = errorDetail{Code: "FORBIDDEN", Message: err.Error()}
+	case errors.Is(err, w.ErrInvitation):
+		status = 410
+		detail = errorDetail{Code: "INVITATION_UNAVAILABLE", Message: err.Error()}
 	case errors.As(err, &cycle):
 		detail = errorDetail{Code: "CYCLE_DETECTED", Message: cycle.Error(), CyclePath: cycle.Path}
 	case errors.Is(err, w.ErrInvalidPrefs):
