@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../auth/AuthProvider";
 import { loginTarget } from "../auth/navigation";
 import { AgentSettingsView } from "./AgentSettingsView";
+import { AiOrganizeModal, AiUndoToast } from "./AiOrganizeModal";
 import { CalendarView } from "./CalendarView";
 import { CommandPalette } from "./CommandPalette";
 import { DailyStatsPopover } from "./DailyStatsPopover";
@@ -65,6 +66,11 @@ function Workspace() {
   const taskId = params.get("task") ?? "";
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [aiOrganizeOpen, setAiOrganizeOpen] = useState(false);
+  const [aiToast, setAiToast] = useState<{ seq: number; count: number } | null>(
+    null,
+  );
+  const [aiUndoing, setAiUndoing] = useState(false);
   const [saveTemplateFolderId, setSaveTemplateFolderId] = useState<
     string | null
   >(null);
@@ -72,11 +78,30 @@ function Workspace() {
   const [workspaceConflictOpen, setWorkspaceConflictOpen] = useState(false);
   const externalSync = useExternalSync();
   const gChordAt = useRef(0);
-  const { board, storageMode, undoToast, undo, syncState } = useWorkspace();
+  const { board, storageMode, undoToast, undo, refreshSnapshot, syncState } =
+    useWorkspace();
   const [localWelcomeOpen, setLocalWelcomeOpen] = useState(
     () => storageMode === "local" && !hasSeenLocalWelcome(),
   );
   const today = workspaceDate(board.timezone);
+  const activeFolderPath = (() => {
+    if (!inFolders || !folderId || !board.folders[folderId]) return "";
+    const segments: string[] = [];
+    let cur: string | undefined = folderId;
+    const seen = new Set<string>();
+    while (cur && board.folders[cur] && !seen.has(cur)) {
+      seen.add(cur);
+      segments.unshift(board.folders[cur].name);
+      cur = board.folders[cur].parent_id;
+    }
+    return segments.length > 0 ? `/${segments.join("/")}` : "";
+  })();
+
+  useEffect(() => {
+    if (!aiToast) return;
+    const timer = window.setTimeout(() => setAiToast(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [aiToast]);
   const syncNotice =
     syncState === "error"
       ? "Sync failed — retrying…"
@@ -356,7 +381,38 @@ function Workspace() {
               pathname === "/today" || pathname === "/next" ? today : ""
             }
             onClose={() => setQuickAddOpen(false)}
+            onOpenAiOrganize={() => {
+              setQuickAddOpen(false);
+              setAiOrganizeOpen(true);
+            }}
           />
+          <AiOrganizeModal
+            open={aiOrganizeOpen}
+            defaultFolderPath={activeFolderPath}
+            onClose={() => setAiOrganizeOpen(false)}
+            onOpenSettings={() => navigate("/workspace/settings?tab=ai")}
+            onApplied={(res) => {
+              setAiToast({ seq: res.seq, count: res.created_tasks });
+              void refreshSnapshot();
+            }}
+          />
+          {aiToast && (
+            <AiUndoToast
+              count={aiToast.count}
+              undoing={aiUndoing}
+              onDismiss={() => setAiToast(null)}
+              onUndo={async () => {
+                if (aiUndoing) return;
+                setAiUndoing(true);
+                try {
+                  await undo(aiToast.seq);
+                  setAiToast(null);
+                } finally {
+                  setAiUndoing(false);
+                }
+              }}
+            />
+          )}
           <TemplateSaveDialog
             folderId={saveTemplateFolderId}
             onClose={() => setSaveTemplateFolderId(null)}

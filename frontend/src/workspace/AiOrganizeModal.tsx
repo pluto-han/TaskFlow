@@ -10,10 +10,12 @@ import {
 } from "react";
 import {
   Check,
+  CheckCircle2,
   ImagePlus,
   Loader2,
   ShieldAlert,
   Sparkles,
+  Undo2,
   X,
 } from "lucide-react";
 import {
@@ -760,5 +762,49 @@ export function AiOrganizeModal(props: AiOrganizeModalProps) {
       onApplied={props.onApplied}
       onOpenSettings={props.onOpenSettings}
     />
+  );
+}
+
+export interface AiUndoToastProps {
+  count: number;
+  undoing?: boolean;
+  onUndo: () => void;
+  onDismiss: () => void;
+}
+
+export function AiUndoToast({
+  count,
+  undoing = false,
+  onUndo,
+  onDismiss,
+}: AiUndoToastProps) {
+  return (
+    <div className="ws-ai-toast" role="status" aria-live="polite">
+      <CheckCircle2
+        size={16}
+        style={{ color: "var(--accent-primary)" }}
+        aria-hidden="true"
+      />
+      <span className="ws-ai-toast-copy">
+        Added {count} {count === 1 ? "task" : "tasks"}
+      </span>
+      <button
+        type="button"
+        className="ws-ai-toast-undo"
+        disabled={undoing}
+        onClick={onUndo}
+      >
+        <Undo2 size={12} aria-hidden="true" />
+        <span>{undoing ? "Undoing…" : "Undo"}</span>
+      </button>
+      <button
+        type="button"
+        className="ws-ai-toast-close"
+        aria-label="Dismiss"
+        onClick={onDismiss}
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
   );
 }

@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aiApi, type AiOrganizePreview } from "../../src/api/ai";
-import { AiOrganizeModal } from "../../src/workspace/AiOrganizeModal";
-import { WorkspaceProvider } from "../../src/workspace/store";
+import {
+  AiOrganizeModal,
+  AiUndoToast,
+} from "../../src/workspace/AiOrganizeModal";
+import { useWorkspace, WorkspaceProvider } from "../../src/workspace/store";
 
 let mockStorageMode: "server" | "local" = "server";
 
@@ -211,5 +215,118 @@ describe("AiOrganizeModal", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /Organize/i })).toBeDisabled();
     expect(configSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows Added N tasks undo toast after apply and rolls back batch by seq on Undo", async () => {
+    vi.spyOn(aiApi, "getConfig").mockResolvedValue({
+      configured: true,
+      provider: "deepseek",
+      base_url: "https://api.deepseek.com/v1",
+      has_api_key: true,
+      api_key_hint: "sk-••••7a2f",
+      text_model: "deepseek-chat",
+      vision_model: "",
+      detect_dependencies: true,
+      suggest_dates_estimates: true,
+      context_scope: "current_folder",
+      private_network_allowed: false,
+    });
+    vi.spyOn(aiApi, "organize").mockResolvedValue(PREVIEW);
+    vi.spyOn(aiApi, "apply").mockResolvedValue({
+      seq: 77,
+      created_tasks: 4,
+      created_folders: 0,
+      created_edges: 3,
+    });
+
+    const undoneSeqs: number[] = [];
+    let snapshotCalls = 0;
+    const emptyBoard = {
+      seq: 1,
+      timezone: "UTC",
+      folders: {},
+      tasks: {},
+      edges: [],
+      next_order: {},
+    };
+    vi.stubGlobal("EventSource", undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL) => {
+        const path = String(url);
+        if (path.includes("/v1/snapshot")) {
+          snapshotCalls += 1;
+          return Response.json(emptyBoard);
+        }
+        const undoMatch = /\/v1\/undo\/(\d+)/.exec(path);
+        if (undoMatch) {
+          undoneSeqs.push(Number(undoMatch[1]));
+          return Response.json({
+            id: "undo-batch",
+            seq: 78,
+            actor: "You",
+            created_at: Date.now(),
+            undo_of_seq: Number(undoMatch[1]),
+            effects: { before: emptyBoard, after: emptyBoard },
+          });
+        }
+        return Response.json({});
+      }),
+    );
+
+    function Harness() {
+      const { undo, refreshSnapshot } = useWorkspace();
+      const [open, setOpen] = useState(true);
+      const [toast, setToast] = useState<{ seq: number; count: number } | null>(
+        null,
+      );
+      return (
+        <>
+          <AiOrganizeModal
+            open={open}
+            defaultFolderPath="/Release v1.3"
+            onClose={() => setOpen(false)}
+            onApplied={(res) => {
+              setToast({ seq: res.seq, count: res.created_tasks });
+              void refreshSnapshot();
+            }}
+          />
+          {toast && (
+            <AiUndoToast
+              count={toast.count}
+              onDismiss={() => setToast(null)}
+              onUndo={async () => {
+                await undo(toast.seq);
+                setToast(null);
+              }}
+            />
+          )}
+        </>
+      );
+    }
+
+    render(
+      <WorkspaceProvider>
+        <Harness />
+      </WorkspaceProvider>,
+    );
+
+    fireEvent.change(
+      await screen.findByLabelText("Notes or tasks to organize"),
+      { target: { value: "Ship release" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Organize/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Apply 4 tasks" }),
+    );
+
+    expect(await screen.findByText("Added 4 tasks")).toBeVisible();
+    await waitFor(() => expect(snapshotCalls).toBeGreaterThanOrEqual(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(undoneSeqs).toEqual([77]));
+    await waitFor(() =>
+      expect(screen.queryByText("Added 4 tasks")).toBeNull(),
+    );
   });
 });

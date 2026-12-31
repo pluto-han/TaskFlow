@@ -21,7 +21,7 @@
 - [x] 3.2 新增 `frontend/src/workspace/settings/AiSettingsTab.tsx` 并在 `WorkspaceSettingsView.tsx` 的 `Data & Integrations` 导航组下挂载 `AI & Models`（`?tab=ai`，严格对齐 `design/main.pen` `AI01`、`AI02`，含 Local-Only 降级提示与 Ollama 内网阻塞告警），补充组件单测。验证：`cd frontend && npm test -- ws-ai-settings`；建议提交：`feat(web-ai): add Settings AI & Models tab`
 - [x] 3.3 更新 `frontend/src/workspace/QuickAddModal.tsx` 将弹窗宽度调整为 `720px` 并在底部工具栏 `Repeat` 右侧新增 `AI Organize` 入口按钮（对齐 `AI03`，不在工作区顶栏添加按钮），更新 Quick-Add 单元测试。验证：`cd frontend && npm test -- ws-quick-add`；建议提交：`feat(web-ai): add AI Organize entry button in Quick-Add modal`
 - [x] 3.4 新增 `frontend/src/workspace/AiOrganizeModal.tsx` 实现文本 + 粘贴/拖拽图片（Vision，Canvas 压缩限 `1600px`）输入视图（对齐 `AI04`）与 `Review plan` 勾选确认视图（对齐 `AI05`，`High` 红 / `Medium` 琥珀 / `Low` 蓝 `#EEF4FF`/`#2563EB`），补充交互单测。验证：`cd frontend && npm test -- ws-ai-organize`；建议提交：`feat(web-ai): add AI Organize multimodal input and DAG preview modal`
-- [ ] 3.5 将 `AiOrganizeModal` 接入工作区壳层，应用成功后关闭弹窗、刷新/同步看板并展示 `Added N tasks` + `Undo` 悬浮提示条（对齐 `AI06`，点击 `Undo` 基于 `seq` 整批撤销），补充撤销集成单测。验证：`cd frontend && npm test -- ws-ai-organize`；建议提交：`feat(web-ai): wire AI Organize apply flow and undo toast`
+- [x] 3.5 将 `AiOrganizeModal` 接入工作区壳层，应用成功后关闭弹窗、刷新/同步看板并展示 `Added N tasks` + `Undo` 悬浮提示条（对齐 `AI06`，点击 `Undo` 基于 `seq` 整批撤销），补充撤销集成单测。验证：`cd frontend && npm test -- ws-ai-organize`；建议提交：`feat(web-ai): wire AI Organize apply flow and undo toast`
 
 ## 4. 全量验证与 Pixelmatch 视觉匹配
 
