@@ -10,7 +10,7 @@ export function returnTarget(value: string | null): string {
   const url = new URL(value, "https://taskflow.invalid");
   if (
     url.origin !== "https://taskflow.invalid" ||
-    !/^\/(?:today|next|inbox|calendar|folders(?:\/[0-9a-f-]+)?|history|done|agent|workspace\/settings)$/.test(
+    !/^\/(?:today|next|inbox|calendar|folders(?:\/[0-9a-f-]+)?|invite\/[A-Za-z0-9_-]+|history|done|agent|workspace\/settings)$/.test(
       url.pathname,
     ) ||
     [...url.searchParams.keys()].some(
