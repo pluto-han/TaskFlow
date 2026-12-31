@@ -52,3 +52,4 @@ func Hint(key string) string {
 	}
 	return "••••" + string(r[len(r)-4:])
 }
+func (Cipher) Hint(key string) string { return Hint(key) }
