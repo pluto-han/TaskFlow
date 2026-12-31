@@ -50,7 +50,11 @@ func validDate(d string, withTime bool) bool {
 func validate(b g.Board) error {
 	names := map[[2]string]bool{}
 	for _, f := range b.Folders {
-		key := [2]string{f.ParentID, f.Name}
+		parent := f.ParentID
+		if sh := b.Shares[f.ID]; sh.RootID == f.ID && sh.Role != "owner" {
+			parent = "shared:" + f.ID
+		}
+		key := [2]string{parent, f.Name}
 		if names[key] {
 			return ErrConflict
 		}
@@ -234,7 +238,7 @@ func apply(b *g.Board, op Operation, now int64, number func() (int64, error)) er
 func changed[T comparable](a, b map[string]T) map[string]T {
 	out := map[string]T{}
 	for k, v := range a {
-		if other, ok := b[k]; !ok || v != other {
+		if other, ok := b[k]; !ok || v != other && !reflect.DeepEqual(v, other) {
 			out[k] = v
 		}
 	}
@@ -369,7 +373,9 @@ func Plan(current g.Board, ops []Operation, inverse *Effects, now int64, number 
 			touch(e.AfterID)
 		}
 		for id := range part.NextOrder {
-			touch(id)
+			if current.Shares[current.Tasks[id].FolderID].RootID == "" {
+				touch(id)
+			}
 		}
 	}
 	for id := range before.Tasks {

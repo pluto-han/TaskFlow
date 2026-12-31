@@ -24,34 +24,54 @@ export function TemplateSaveDialog({
   onClose,
   onSaved,
 }: TemplateSaveDialogProps) {
+  const { board } = useWorkspace();
+  const folder = folderId ? board.folders[folderId] : undefined;
+  if (!folderId || !folder) return null;
+  return (
+    <TemplateSaveDialogBody
+      key={folderId}
+      folderId={folderId}
+      initialName={folder.name}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  );
+}
+
+function TemplateSaveDialogBody({
+  folderId,
+  initialName,
+  onClose,
+  onSaved,
+}: {
+  folderId: string;
+  initialName: string;
+  onClose: () => void;
+  onSaved?: (template: WorkspaceTemplate) => void;
+}) {
   const { board, saveTemplate } = useWorkspace();
   const ref = useRef<HTMLDialogElement>(null);
-  const folder = folderId ? board.folders[folderId] : undefined;
+  const folder = board.folders[folderId];
 
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [anchorMode, setAnchorMode] = useState<TemplateAnchorMode>("end");
   const [includeDetails, setIncludeDetails] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const hasFolder = Boolean(folder);
   useEffect(() => {
-    if (folderId && hasFolder && folder) {
-      setName(folder.name);
-      setAnchorMode("end");
-      setIncludeDetails(true);
-      if (ref.current && !ref.current.open) {
-        if (typeof ref.current.showModal === "function") {
-          ref.current.showModal();
-        } else {
-          ref.current.setAttribute("open", "");
-        }
+    const el = ref.current;
+    if (!el) return;
+    if (!el.open) {
+      if (typeof el.showModal === "function") {
+        el.showModal();
+      } else {
+        el.setAttribute("open", "");
       }
-    } else if (ref.current?.open) {
-      ref.current.close();
     }
-    // Only reset draft fields when opening a different folderId or when it first loads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folderId, hasFolder]);
+    return () => {
+      if (el.open) el.close();
+    };
+  }, []);
 
   const preview = useMemo(() => {
     if (!folderId || !folder) return null;

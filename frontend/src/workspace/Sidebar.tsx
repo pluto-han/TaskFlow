@@ -10,6 +10,7 @@ import {
   Ellipsis,
   FolderPlus,
   LayoutTemplate,
+  LogOut,
   Palette,
   Pencil,
   Pin,
@@ -18,14 +19,23 @@ import {
   Settings,
   Sun,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
 import { generateUUID } from "../lib/uuid";
 import { useWorkspace } from "./store";
-import { nextTaskSortKey, sortKeyAfter, type WorkspaceFolder } from "./dag";
+import {
+  isFolderViewer,
+  isSharedWithMeFolder,
+  nextTaskSortKey,
+  resolveShareRootFolder,
+  sortKeyAfter,
+  type WorkspaceFolder,
+} from "./dag";
 import { FolderIcon } from "./folderIcons";
 import { FolderStyleDialog } from "./FolderStyleDialog";
+import { LeaveFolderDialog, ShareFolderDialog } from "./ShareFolderDialog";
 import { TASK_DRAG_MIME } from "./TaskRow";
 
 interface SidebarProps {
@@ -43,7 +53,9 @@ export function Sidebar({
   onOpenTemplateGallery,
   selectedTaskId = "",
 }: SidebarProps) {
-  const { board, view, mutate } = useWorkspace();
+  const { board, view, mutate, storageMode, currentUser } = useWorkspace();
+  const user = currentUser ?? null;
+  const isRemoteAuth = storageMode === "remote" && Boolean(user);
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [creatingIn, setCreatingIn] = useState<string | null>(null);
@@ -59,6 +71,8 @@ export function Sidebar({
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceFolder | null>(
     null,
   );
+  const [shareTarget, setShareTarget] = useState<WorkspaceFolder | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<WorkspaceFolder | null>(null);
   const [dropFolderId, setDropFolderId] = useState<string | null>(null);
   const renameDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -302,14 +316,45 @@ export function Sidebar({
     );
   }
 
-  function tree(id: string, depth = 0): React.ReactNode {
-    return children.get(id)?.map((folder) => {
+  function countMyAssignedTasks(rootId: string): number {
+    if (!user?.id) return 0;
+    const ids = new Set<string>([rootId]);
+    for (const id of ids) {
+      for (const f of Object.values(board.folders)) {
+        if (!f.archived && f.parent_id === id) ids.add(f.id);
+      }
+    }
+    let n = 0;
+    for (const t of Object.values(board.tasks)) {
+      if (
+        !t.archived &&
+        t.status === "open" &&
+        ids.has(t.folder_id) &&
+        Array.isArray(t.assignees) &&
+        t.assignees.includes(user.id)
+      ) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  const rootFolders = children.get("") ?? [];
+  const ownedRootFolders = rootFolders.filter((f) => !isSharedWithMeFolder(f));
+  const sharedRootFolders = isRemoteAuth
+    ? rootFolders.filter((f) => isSharedWithMeFolder(f))
+    : [];
+
+  function renderFolderList(folders: WorkspaceFolder[], depth = 0): React.ReactNode {
+    return folders.map((folder) => {
       const count = counts.get(folder.id)!;
       const hasChildren = (children.get(folder.id)?.length ?? 0) > 0;
       const expanded = !collapsed.has(folder.id);
       const isCurrent = currentFolderId === folder.id;
       const menuOpen = menuFolderId === folder.id;
       const indent = depth === 0 ? 4 : 34 + (depth - 1) * 16;
+      const sharedWithMe = isSharedWithMeFolder(folder);
+      const viewer = isFolderViewer(folder);
       return (
         <div key={folder.id}>
           <div
@@ -321,7 +366,7 @@ export function Sidebar({
               setMenuFolderId(folder.id);
             }}
             onDragOver={(e) => {
-              if (e.dataTransfer.types.includes(TASK_DRAG_MIME)) {
+              if (!viewer && e.dataTransfer.types.includes(TASK_DRAG_MIME)) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
                 if (dropFolderId !== folder.id) setDropFolderId(folder.id);
@@ -333,7 +378,7 @@ export function Sidebar({
             onDrop={(e) => {
               const draggedId = e.dataTransfer.getData(TASK_DRAG_MIME);
               setDropFolderId(null);
-              if (draggedId) {
+              if (!viewer && draggedId) {
                 e.preventDefault();
                 void moveTaskToFolder(draggedId, folder.id);
               }
@@ -361,7 +406,7 @@ export function Sidebar({
               className={`sb-item${isCurrent ? " on" : ""}`}
               to={`/folders/${folder.id}${folderViewSuffix}`}
             >
-              {folder.pinned && (
+              {folder.pinned && !sharedWithMe && (
                 <Pin size={11} className="sb-pin-ic" aria-label="Pinned" />
               )}
               <span
@@ -372,6 +417,9 @@ export function Sidebar({
                 <FolderIcon name={folder.icon} size={15} />
               </span>
               <span className="sb-name">{folder.name}</span>
+              {sharedWithMe && depth === 0 && folder.owner_handle && (
+                <span className="sb-owner-tag">@{folder.owner_handle}</span>
+              )}
               <span className="count">
                 {count.ready}/{count.open}
               </span>
@@ -392,60 +440,80 @@ export function Sidebar({
                 role="menu"
                 style={{ top: "100%", right: 4 }}
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    void togglePin(folder);
-                  }}
-                >
-                  {folder.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                  {folder.pinned ? "Unpin" : "Pin to top"}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    setRenameTarget(folder);
-                    setRenameValue(folder.name);
-                    requestAnimationFrame(() =>
-                      renameDialog.current?.showModal(),
-                    );
-                  }}
-                >
-                  <Pencil size={14} />
-                  Rename folder
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    setStyleTarget(folder);
-                  }}
-                >
-                  <Palette size={14} />
-                  Color and icon
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    setCreatingIn(folder.id);
-                    setNewName("");
-                  }}
-                >
-                  <FolderPlus size={14} />
-                  New subfolder
-                </button>
-                {onSaveAsTemplate && (
+                {!sharedWithMe && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuFolderId(null);
+                        void togglePin(folder);
+                      }}
+                    >
+                      {folder.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                      {folder.pinned ? "Unpin" : "Pin to top"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuFolderId(null);
+                        setRenameTarget(folder);
+                        setRenameValue(folder.name);
+                        requestAnimationFrame(() =>
+                          renameDialog.current?.showModal(),
+                        );
+                      }}
+                    >
+                      <Pencil size={14} />
+                      Rename folder
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuFolderId(null);
+                        setStyleTarget(folder);
+                      }}
+                    >
+                      <Palette size={14} />
+                      Color and icon
+                    </button>
+                  </>
+                )}
+                {!viewer && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuFolderId(null);
+                      setCreatingIn(folder.id);
+                      setNewName("");
+                    }}
+                  >
+                    <FolderPlus size={14} />
+                    New subfolder
+                  </button>
+                )}
+                {isRemoteAuth && !sharedWithMe && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuFolderId(null);
+                      setShareTarget(folder);
+                    }}
+                  >
+                    <Users size={14} />
+                    Share…
+                  </button>
+                )}
+                {!viewer && onSaveAsTemplate && (
                   <button
                     type="button"
                     role="menuitem"
@@ -459,26 +527,48 @@ export function Sidebar({
                     Save as template
                   </button>
                 )}
-                <div className="menu-line" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item danger-text"
-                  onClick={() => {
-                    setMenuFolderId(null);
-                    setDeleteTarget(folder);
-                    requestAnimationFrame(() =>
-                      deleteDialog.current?.showModal(),
-                    );
-                  }}
-                >
-                  <Trash2 size={14} />
-                  Delete folder…
-                </button>
+                {sharedWithMe ? (
+                  <>
+                    {!viewer && <div className="menu-line" />}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item danger-text"
+                      onClick={() => {
+                        setMenuFolderId(null);
+                        setLeaveTarget(
+                          resolveShareRootFolder(board, folder.id) ?? folder,
+                        );
+                      }}
+                    >
+                      <LogOut size={14} />
+                      Leave shared folder…
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="menu-line" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item danger-text"
+                      onClick={() => {
+                        setMenuFolderId(null);
+                        setDeleteTarget(folder);
+                        requestAnimationFrame(() =>
+                          deleteDialog.current?.showModal(),
+                        );
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      Delete folder…
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
-          {expanded && tree(folder.id, depth + 1)}
+          {expanded && renderFolderList(children.get(folder.id) ?? [], depth + 1)}
         </div>
       );
     });
@@ -638,7 +728,16 @@ export function Sidebar({
           </div>
         </div>
 
-        <div>{tree("")}</div>
+        <div>{renderFolderList(ownedRootFolders)}</div>
+
+        {sharedRootFolders.length > 0 && (
+          <>
+            <div className="sb-label sb-label-shared">
+              <span>Shared with me</span>
+            </div>
+            <div>{renderFolderList(sharedRootFolders)}</div>
+          </>
+        )}
 
         {creatingIn !== null && (
           <form className="sb-new-form" onSubmit={create}>
@@ -701,6 +800,31 @@ export function Sidebar({
         onClose={() => setStyleTarget(null)}
         onSave={commitStyle}
       />
+
+      {shareTarget && (
+        <ShareFolderDialog
+          folder={shareTarget}
+          onClose={() => setShareTarget(null)}
+        />
+      )}
+
+      {leaveTarget && (
+        <LeaveFolderDialog
+          folder={leaveTarget}
+          assignedCount={countMyAssignedTasks(leaveTarget.id)}
+          onClose={() => setLeaveTarget(null)}
+          onLeft={() => {
+            const leftId = leaveTarget.id;
+            setLeaveTarget(null);
+            if (leftId && currentFolderId) {
+              const curRoot = resolveShareRootFolder(board, currentFolderId);
+              if (currentFolderId === leftId || curRoot?.id === leftId) {
+                navigate("/today");
+              }
+            }
+          }}
+        />
+      )}
 
       <dialog
         ref={renameDialog}

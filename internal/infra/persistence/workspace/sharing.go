@@ -5,6 +5,8 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+	notifications "github.com/pluto-han/taskflow/internal/infra/persistence/notification"
+	"slices"
 	"time"
 )
 
@@ -54,6 +56,7 @@ func (r *Repository) PreviewInvitation(ctx context.Context, hash []byte) (w.Prev
 }
 func (r *Repository) AcceptInvitation(ctx context.Context, user string, hash []byte) (string, error) {
 	var folder string
+	var change membershipChange
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		var owner string
 		err := tx.QueryRow(ctx, "SELECT inviter_id::text FROM folder_invitations WHERE token_hash=$1", hash).Scan(&owner)
@@ -81,13 +84,23 @@ func (r *Repository) AcceptInvitation(ctx context.Context, user string, hash []b
 		if owner == user {
 			return w.ErrInvalid
 		}
+		before, err := ownerBoard(ctx, tx, owner, owner)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `INSERT INTO folder_members(folder_id,user_id,role,added_by,joined_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, folder, user, i.Role, owner, now)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
 		_, err = tx.Exec(ctx, "UPDATE folder_invitations SET use_count=use_count+1 WHERE token_hash=$1", hash)
-		return err
+		if err != nil {
+			return err
+		}
+		return change.record(ctx, tx, owner, folder, user, "member_joined", before)
 	})
+	if err == nil {
+		r.notify(change.recipients, change.seq, "")
+	}
 	return folder, err
 }
 
@@ -132,7 +145,8 @@ func (r *Repository) Sharing(ctx context.Context, user, folder string) (w.Sharin
 }
 
 func (r *Repository) ChangeMember(ctx context.Context, user, folder, target string, role w.Role) error {
-	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	var change membershipChange
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		a, err := ResolveFolderAccess(ctx, tx, user, folder)
 		if err != nil {
 			return err
@@ -147,12 +161,19 @@ func (r *Repository) ChangeMember(ctx context.Context, user, folder, target stri
 		if a.ShareRootID != folder || target == a.OwnerID || a.Role != w.Owner && (user != target || role != "") {
 			return w.ErrForbidden
 		}
+		before, err := ownerBoard(ctx, tx, a.OwnerID, a.OwnerID)
+		if err != nil {
+			return err
+		}
 		if role != "" {
 			tag, err := tx.Exec(ctx, "UPDATE folder_members SET role=$3 WHERE folder_id=$1 AND user_id=$2", folder, target, role)
 			if err == nil && tag.RowsAffected() == 0 {
 				return w.ErrInvalid
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			return change.record(ctx, tx, a.OwnerID, folder, target, "member_updated", before)
 		}
 		tag, err := tx.Exec(ctx, "DELETE FROM folder_members WHERE folder_id=$1 AND user_id=$2", folder, target)
 		if err != nil {
@@ -160,6 +181,9 @@ func (r *Repository) ChangeMember(ctx context.Context, user, folder, target stri
 		}
 		if tag.RowsAffected() == 0 {
 			return w.ErrInvalid
+		}
+		if _, err = tx.Exec(ctx, subtree+"UPDATE workspace_tasks SET version=version+1 WHERE folder_id IN (SELECT id FROM tree) AND id IN (SELECT task_id FROM task_assignees WHERE user_id=$2)", folder, target); err != nil {
+			return err
 		}
 		for _, stmt := range []string{
 			"DELETE FROM task_assignees WHERE user_id=$2",
@@ -170,6 +194,18 @@ func (r *Repository) ChangeMember(ctx context.Context, user, folder, target stri
 				return err
 			}
 		}
-		return nil
+		for id, ids := range before.Assignees {
+			t := before.Tasks[id]
+			if t.Reminder != nil && before.Shares[t.FolderID].RootID == folder && slices.Contains(ids, target) {
+				if err = notifications.SyncTaskRecipients(ctx, tx, id); err != nil {
+					return err
+				}
+			}
+		}
+		return change.record(ctx, tx, a.OwnerID, folder, target, "member_removed", before)
 	})
+	if err == nil {
+		r.notify(change.recipients, change.seq, "")
+	}
+	return err
 }

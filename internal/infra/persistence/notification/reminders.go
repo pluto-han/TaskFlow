@@ -38,7 +38,8 @@ func SyncReminders(ctx context.Context, tx pgx.Tx, user string, before, after g.
 		}
 	}
 	if rebuild {
-		rows, err := tx.Query(ctx, "SELECT id::text FROM workspace_tasks WHERE owner_id=$1 AND reminder IS NOT NULL", user)
+		rows, err := tx.Query(ctx, `SELECT id::text FROM workspace_tasks WHERE reminder IS NOT NULL AND
+ (owner_id=$1 OR id IN (SELECT task_id FROM task_assignees WHERE user_id=$1))`, user)
 		if err != nil {
 			return err
 		}
@@ -51,12 +52,39 @@ func SyncReminders(ctx context.Context, tx pgx.Tx, user string, before, after g.
 		}
 	}
 	for id := range ids {
-		if err := syncReminder(ctx, tx, user, id); err != nil {
+		if err := SyncTaskRecipients(ctx, tx, id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
+// Include previous recipients so reassignment and deletion cancel pending jobs.
+func SyncTaskRecipients(ctx context.Context, tx pgx.Tx, id string) error {
+	rows, err := tx.Query(ctx, `SELECT owner_id::text FROM workspace_tasks WHERE id=$1
+ UNION SELECT user_id::text FROM task_assignees WHERE task_id=$1
+ UNION SELECT owner_id::text FROM workspace_notification_outbox WHERE task_id=$1 AND status IN ('pending','retrying','leased') ORDER BY 1`, id)
+	if err != nil {
+		return err
+	}
+	recipients, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, u := range recipients {
+		if err = syncReminder(ctx, tx, u, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// An unassigned reminder defaults to the owner, otherwise only assignees receive it.
+func reminderRecipient(user string) string {
+	return `(EXISTS(SELECT FROM task_assignees a WHERE a.task_id=w.id AND a.user_id=` + user + `)
+ OR (w.owner_id=` + user + ` AND NOT EXISTS(SELECT FROM task_assignees a WHERE a.task_id=w.id)))`
+}
+
 func syncReminder(ctx context.Context, tx pgx.Tx, user, id string) error {
 	// Lock bindings before writing so a concurrent disconnect cancels these rows too.
 	for _, q := range []string{"SELECT 1 FROM discord_bindings WHERE owner_id=$1 FOR SHARE", "SELECT 1 FROM telegram_bindings WHERE owner_id=$1 FOR SHARE"} {
@@ -73,8 +101,8 @@ func syncReminder(ctx context.Context, tx pgx.Tx, user, id string) error {
 	var blocked bool
 	var rules *app.Rules
 	var reminder g.Reminder
-	err := tx.QueryRow(ctx, `SELECT w.title,w.due,w.reminder,coalesce(p.timezone,'UTC'),w.priority,p.prefs->'notifications',`+blockedTask+` FROM workspace_tasks w LEFT JOIN user_prefs p ON p.user_id=w.owner_id
- WHERE w.owner_id=$1 AND w.id=$2 AND w.reminder IS NOT NULL AND w.status='open' AND NOT w.paused AND NOT w.archived`, user, id).Scan(&title, &due, &reminder, &zone, &priority, &rules, &blocked)
+	err := tx.QueryRow(ctx, `SELECT w.title,w.due,w.reminder,coalesce(p.timezone,'UTC'),w.priority,p.prefs->'notifications',`+blockedTask+` FROM workspace_tasks w LEFT JOIN user_prefs p ON p.user_id=$1
+ WHERE `+reminderRecipient("$1")+` AND w.id=$2 AND w.reminder IS NOT NULL AND w.status='open' AND NOT w.paused AND NOT w.archived`, user, id).Scan(&title, &due, &reminder, &zone, &priority, &rules, &blocked)
 	if err == pgx.ErrNoRows {
 		return cancel(nil)
 	}

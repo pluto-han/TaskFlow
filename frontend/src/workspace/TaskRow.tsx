@@ -3,6 +3,7 @@ import { ChevronDown, Clock, CornerDownRight, XCircle } from "lucide-react";
 import type { TaskSummary, WorkspaceTask } from "./dag";
 import { formatSmartDate } from "./dateFormat";
 import { FolderIcon } from "./folderIcons";
+import { AvatarStack } from "./MemberAvatar";
 import { TaskCheck } from "./TaskCheck";
 import { setActiveDraggedTaskId } from "./timeGrid";
 
@@ -113,6 +114,9 @@ export interface TaskRowProps {
   onSkip?: () => void;
   railStyle?: { x: number; gutter: number };
   draggable?: boolean;
+  readOnly?: boolean;
+  ownerRef?: string;
+  assigneeHandles?: Array<{ user_id: string; handle: string }>;
   children?: ReactNode;
 }
 
@@ -140,6 +144,9 @@ export function TaskRow({
   onSkip,
   railStyle,
   draggable = true,
+  readOnly = false,
+  ownerRef = "",
+  assigneeHandles = [],
   children,
 }: TaskRowProps) {
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
@@ -163,11 +170,13 @@ export function TaskRow({
 
   const hasMeta = Boolean(
     (showFolder && folder) ||
+      ownerRef ||
       smartDue ||
       waitingOn > 0 ||
       (!isOpen ? false : status !== "ready" && status !== "done") ||
       unlocks > 0,
   );
+  const canDrag = draggable && !readOnly;
 
   const rowCls = [
     "row",
@@ -194,9 +203,9 @@ export function TaskRow({
       className={rowCls}
       style={style}
       data-task-id={task.id}
-      draggable={draggable}
+      draggable={canDrag}
       onContextMenu={
-        isOpen && onSkip
+        isOpen && onSkip && !readOnly
           ? (e) => {
               e.preventDefault();
               setCtxMenu({ x: e.clientX, y: e.clientY });
@@ -204,7 +213,7 @@ export function TaskRow({
           : undefined
       }
       onDragStart={
-        draggable
+        canDrag
           ? (e) => {
               setActiveDraggedTaskId(task.id);
               e.dataTransfer.setData(TASK_DRAG_MIME, task.id);
@@ -214,7 +223,7 @@ export function TaskRow({
           : undefined
       }
       onDragEnd={
-        draggable
+        canDrag
           ? () => {
               setActiveDraggedTaskId(null);
             }
@@ -233,8 +242,9 @@ export function TaskRow({
         <TaskCheck
           status={status}
           label={`${action} ${task.title}`}
+          disabled={readOnly}
           style={railStyle ? { left: railStyle.x - 12 } : undefined}
-          onClick={onToggleDone}
+          onClick={readOnly ? undefined : onToggleDone}
         />
         <button type="button" className="task-main" onClick={onSelect}>
           <div className="task-head">
@@ -254,6 +264,7 @@ export function TaskRow({
                   <span>{folder.name}</span>
                 </span>
               )}
+              {ownerRef && <span className="m-owner-ref">{ownerRef}</span>}
               {smartDue && (
                 <time
                   dateTime={dueDate}
@@ -288,6 +299,16 @@ export function TaskRow({
             </div>
           )}
         </button>
+        {assigneeHandles.length > 0 && (
+          <span className="task-row-assignees">
+            <AvatarStack
+              members={assigneeHandles}
+              max={3}
+              size={20}
+              ariaLabel="Task assignees"
+            />
+          </span>
+        )}
         {estimateLabel && <span className="task-est">{estimateLabel}</span>}
         {hasChain && onToggleChain && (
           <button

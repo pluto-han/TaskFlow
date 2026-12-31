@@ -30,7 +30,10 @@ export function TemplateGalleryDialog({
   );
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(BUILT_IN_TEMPLATES[0].id);
-  const [folderName, setFolderName] = useState("");
+  const [folderNameDraft, setFolderNameDraft] = useState<{
+    id: string;
+    value: string;
+  } | null>(null);
   const [targetDate, setTargetDate] = useState(addDaysIso(today, 14));
   const [creating, setCreating] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -72,11 +75,12 @@ export function TemplateGalleryDialog({
     filteredBuiltIn[0] ??
     null;
 
-  useEffect(() => {
-    if (selected) {
-      setFolderName(selected.name.replace(/\s*\(vX\.Y\)$/i, " v1.2"));
-    }
-  }, [selected?.id]);
+  const folderName =
+    selected && folderNameDraft?.id === selected.id
+      ? folderNameDraft.value
+      : selected
+        ? selected.name.replace(/\s*\(vX\.Y\)$/i, " v1.2")
+        : "";
 
   if (!open) return null;
 
@@ -273,7 +277,13 @@ export function TemplateGalleryDialog({
                   type="text"
                   aria-label="New folder name"
                   value={folderName}
-                  onChange={(e) => setFolderName(e.target.value)}
+                  onChange={(e) =>
+                    setFolderNameDraft(
+                      selected
+                        ? { id: selected.id, value: e.target.value }
+                        : null,
+                    )
+                  }
                   required
                 />
               </label>

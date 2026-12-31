@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "./store";
 import {
+  isTaskViewer,
   isTodayFocusTask,
+  resolveFolderMembers,
   resolveWorkspacePrefs,
   type WorkspaceBoard,
   type WorkspaceTask,
@@ -193,10 +195,12 @@ export function NextView({
     loadHistory,
     loadExamplePlan,
     syncState,
+    currentUser,
   } = useWorkspace();
   const [expanded, setExpanded] = useState(readChains);
   const [folded, setFolded] = useState(new Set<string>());
   const [byFolder, setByFolder] = useState(false);
+  const [assignedOnly, setAssignedOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [doneTodayOpen, setDoneTodayOpen] = useState(false);
   const [rolloverDismissed, setRolloverDismissed] = useState(false);
@@ -323,7 +327,7 @@ export function NextView({
       : [],
   );
 
-  const filteredIds = view.next_tasks.filter((id) => {
+  const baseFilteredIds = view.next_tasks.filter((id) => {
     if (yesterdayIdSet.has(id)) return false;
     if (mode === "today" && !isTodayFocusTask(board, view, id, today)) {
       return false;
@@ -334,6 +338,19 @@ export function NextView({
       (text) => text.toLowerCase().includes(filter),
     );
   });
+
+  const assignedToMeCount = currentUser?.id
+    ? baseFilteredIds.filter((id) =>
+        board.tasks[id]?.assignees?.includes(currentUser.id),
+      ).length
+    : 0;
+
+  const filteredIds =
+    assignedOnly && currentUser?.id
+      ? baseFilteredIds.filter((id) =>
+          board.tasks[id]?.assignees?.includes(currentUser.id),
+        )
+      : baseFilteredIds;
 
   const sections: Array<{
     key: string;
@@ -651,6 +668,22 @@ export function NextView({
       : isScheduled(task)
         ? formatDurationClock(task.scheduled_duration_min!)
         : "";
+    const readOnly = isTaskViewer(board, task);
+    const members = task.folder_id
+      ? resolveFolderMembers(board, task.folder_id)
+      : [];
+    const memberMap = new Map(members.map((m) => [m.user_id, m]));
+    const assigneeHandles = (task.assignees ?? [])
+      .map((uid) => memberMap.get(uid))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+    const ownerRef =
+      task.owner_handle &&
+      task.owner_id &&
+      currentUser?.id &&
+      task.owner_id !== currentUser.id &&
+      task.number > 0
+        ? `@${task.owner_handle}#${task.number}`
+        : "";
 
     return (
       <TaskRow
@@ -671,9 +704,14 @@ export function NextView({
         unlocked={unlockedIds.has(id)}
         hasChain={hasChain}
         chainOpen={chainOpen}
+        readOnly={readOnly}
+        ownerRef={ownerRef}
+        assigneeHandles={assigneeHandles}
         onToggleChain={() => toggleChain(id)}
-        onToggleDone={() => complete(task)}
-        onSkip={() => skipTask(task)}
+        onToggleDone={() => {
+          if (!readOnly) complete(task);
+        }}
+        onSkip={readOnly ? undefined : () => skipTask(task)}
         onSelect={() => {
           setCursorId(id);
           onSelect(id);
@@ -703,6 +741,16 @@ export function NextView({
           </div>
         </div>
         <div className="head-actions">
+          {(assignedToMeCount > 0 || assignedOnly) && (
+            <button
+              type="button"
+              className={`ws-assigned-pill${assignedOnly ? " active" : ""}`}
+              aria-pressed={assignedOnly}
+              onClick={() => setAssignedOnly((v) => !v)}
+            >
+              <span>{assignedToMeCount} assigned to me</span>
+            </button>
+          )}
           {onQuickAdd && (
             <button
               type="button"

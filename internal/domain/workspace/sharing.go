@@ -82,3 +82,8 @@ type Sharing struct {
 	Members    []Member
 	Invitation *Invitation
 }
+
+type ShareEvent struct {
+	Type, FolderID, UserID string
+	FolderIDs, TaskIDs     []string
+}

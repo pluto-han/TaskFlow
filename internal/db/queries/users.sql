@@ -1,13 +1,13 @@
 -- name: CreateUser :one
 INSERT INTO users (id, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at, handle;
+RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle;
 
 -- name: GetUserByEmail :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE email = $1;
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle FROM users WHERE email = $1;
 
 -- name: GetUserByID :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE id = $1;
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle FROM users WHERE id = $1;
 
 -- name: LockUserCredentials :one
 SELECT credentials_version FROM users WHERE id = $1 FOR UPDATE;

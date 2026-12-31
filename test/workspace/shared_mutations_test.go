@@ -51,3 +51,38 @@ func TestSharedMutations(t *testing.T) {
 		t.Fatal(a.err, b.err)
 	}
 }
+
+func TestSharedRootAndUndo(t *testing.T) {
+	p, s := database(t)
+	ctx := t.Context()
+	o, m := user(t, p), user(t, p)
+	parent, f, x := folder("private"), folder("Ship"), task("public")
+	f.Folder.ParentID = parent.Folder.ID
+	x.Task.FolderID = f.Folder.ID
+	mustApply(t, s, o, parent, f, x)
+	join(t, s, o, f.Folder.ID, m, w.Editor)
+	f.Type = "update_folder"
+	f.Folder.Name = "Launch"
+	mustApply(t, s, o, f)
+	f.Folder.ParentID = ""
+	f.Folder.Name = "Shared"
+	edit := mustApply(t, s, m, f)
+	if edit.Effects.After.Folders[f.Folder.ID].ParentID != "" {
+		t.Fatal("private parent exposed")
+	}
+	if _, err := s.Undo(ctx, m, app.NewID(), edit.Seq); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := s.Snapshot(ctx, o)
+	if err != nil || snap.Board.Folders[f.Folder.ID].ParentID != parent.Folder.ID {
+		t.Fatal(snap, err)
+	}
+	mustApply(t, s, o, w.Operation{Type: "set_task_assignees", Task: x.Task, AssigneeIDs: []string{m}})
+	deleted := mustApply(t, s, o, w.Operation{Type: "delete_task", Task: x.Task})
+	if err = s.ChangeMember(ctx, o, f.Folder.ID, m, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Undo(ctx, o, app.NewID(), deleted.Seq); err != w.ErrUndoConflict {
+		t.Fatal(err)
+	}
+}

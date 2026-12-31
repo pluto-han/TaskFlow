@@ -14,7 +14,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at, handle
+RETURNING id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle
 `
 
 type CreateUserParams struct {
@@ -49,7 +49,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE email = $1
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle FROM users WHERE email = $1
 `
 
 type GetUserByEmailRow struct {
@@ -78,7 +78,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, handle FROM users WHERE id = $1
+SELECT id, email, password_hash, created_at, credentials_version, email_verified_at, coalesce(to_jsonb(users)->>'handle','')::text AS handle FROM users WHERE id = $1
 `
 
 type GetUserByIDRow struct {

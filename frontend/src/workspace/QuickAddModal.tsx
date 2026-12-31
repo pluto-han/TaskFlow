@@ -81,8 +81,17 @@ function priorityLabel(priority: TaskPriority): string {
   return "Priority";
 }
 
-export function QuickAddModal({
-  open,
+export function QuickAddModal(props: QuickAddModalProps) {
+  if (!props.open) return null;
+  return (
+    <QuickAddModalBody
+      key={`${props.defaultFolderId ?? ""}|${props.defaultDate ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+function QuickAddModalBody({
   defaultFolderId = "",
   defaultDate = "",
   onClose,
@@ -114,30 +123,20 @@ export function QuickAddModal({
   const folders = folderOptions(board.folders);
 
   useEffect(() => {
-    if (open) {
-      setInput("");
-      setCaret(0);
-      setSuggestIdx(0);
-      setDescription("");
-      setDismissed(new Set());
-      setManualFolderId(defaultFolderId);
-      setManualDue(defaultDate);
-      setManualPriority("");
-      setManualRepeat(undefined);
-      setOpenMenu(null);
-      setCreateMore(false);
-      if (dialogRef.current && !dialogRef.current.open) {
-        if (typeof dialogRef.current.showModal === "function") {
-          dialogRef.current.showModal();
-        } else {
-          dialogRef.current.setAttribute("open", "");
-        }
+    const el = dialogRef.current;
+    if (!el) return;
+    if (!el.open) {
+      if (typeof el.showModal === "function") {
+        el.showModal();
+      } else {
+        el.setAttribute("open", "");
       }
-      queueMicrotask(() => inputRef.current?.focus());
-    } else if (dialogRef.current?.open) {
-      dialogRef.current.close();
     }
-  }, [open, defaultFolderId, defaultDate]);
+    queueMicrotask(() => inputRef.current?.focus());
+    return () => {
+      if (el.open) el.close();
+    };
+  }, []);
 
   useEffect(() => {
     if (!openMenu) return;

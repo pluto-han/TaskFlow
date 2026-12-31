@@ -3,6 +3,7 @@ package applicationagenttools
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,8 +14,24 @@ import (
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
 )
 
+var qualifiedRef = regexp.MustCompile(`^@([a-z0-9][a-z0-9_-]{2,31})(#[0-9]+|/.+)$`)
+
+func referenceOwner(b g.Board, folder string) string {
+	sh := b.Shares[folder]
+	if sh.Role == "owner" {
+		return ""
+	}
+	return sh.OwnerHandle
+}
+func splitPath(raw string) (string, string) {
+	if m := qualifiedRef.FindStringSubmatch(raw); m != nil && strings.HasPrefix(m[2], "/") {
+		return m[1], m[2]
+	}
+	return "", raw
+}
+
 func ResolveTaskRef(board g.Board, raw any) (string, error) {
-	var digits string
+	var digits, owner string
 	switch v := raw.(type) {
 	case string:
 		if w.ValidID(v) {
@@ -22,6 +39,9 @@ func ResolveTaskRef(board g.Board, raw any) (string, error) {
 				return "", missing("task")
 			}
 			return v, nil
+		}
+		if m := qualifiedRef.FindStringSubmatch(v); m != nil {
+			owner, v = m[1], m[2]
 		}
 		digits = strings.TrimPrefix(v, "#")
 	case json.Number:
@@ -40,7 +60,7 @@ func ResolveTaskRef(board g.Board, raw any) (string, error) {
 	}
 	found := ""
 	for id, t := range board.Tasks {
-		if t.Number == n {
+		if t.Number == n && referenceOwner(board, t.FolderID) == owner {
 			if found != "" {
 				return "", conflict("ambiguous task number")
 			}
@@ -79,7 +99,8 @@ func ResolveFolderRef(board g.Board, raw string) (string, error) {
 		}
 		return raw, nil
 	}
-	parts, err := ParseFolderPath(raw)
+	owner, path := splitPath(raw)
+	parts, err := ParseFolderPath(path)
 	if err != nil {
 		return "", err
 	}
@@ -87,7 +108,7 @@ func ResolveFolderRef(board g.Board, raw string) (string, error) {
 	for _, name := range parts {
 		found := ""
 		for id, f := range board.Folders {
-			if f.ParentID == parent && f.Name == name {
+			if f.ParentID == parent && f.Name == name && referenceOwner(board, id) == owner {
 				if found != "" {
 					return "", conflict("ambiguous folder path")
 				}
@@ -103,6 +124,7 @@ func ResolveFolderRef(board g.Board, raw string) (string, error) {
 }
 
 func FolderPath(board g.Board, id string) string {
+	owner := referenceOwner(board, id)
 	var names []string
 	for id != "" {
 		f := board.Folders[id]
@@ -110,7 +132,11 @@ func FolderPath(board g.Board, id string) string {
 		id = f.ParentID
 	}
 	slices.Reverse(names)
-	return "/" + strings.Join(names, "/")
+	prefix := ""
+	if owner != "" {
+		prefix = "@" + owner
+	}
+	return prefix + "/" + strings.Join(names, "/")
 }
 
 func SubtreeFolderIDs(board g.Board, root string) map[string]bool {

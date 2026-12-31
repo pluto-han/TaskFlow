@@ -64,7 +64,7 @@ func (h *Handler) Register(c *gin.Context) {
 }
 
 func userResponseFromResult(userProfile *applicationaccount.Profile) UserResponse {
-	return UserResponse{Handle: userProfile.Handle, ID: userProfile.ID, Email: userProfile.Email, CreatedAt: userProfile.CreatedAt}
+	return UserResponse{ID: userProfile.ID, Email: userProfile.Email, CreatedAt: userProfile.CreatedAt}
 }
 
 func (h *Handler) Handle(c *gin.Context) {

@@ -153,6 +153,9 @@ func (e *Executor) lifecycle(name string) handler {
 		if err = p.lifecycleOps(name, args); err != nil {
 			return Reply{}, err
 		}
+		if err := p.checkAccess(); err != nil {
+			return Reply{}, err
+		}
 		batch, err := e.service.MutateAs(ctx, user, actor, p.requestID, p.ops)
 		if err != nil {
 			return Reply{}, mapWorkspaceError(p.board, err)

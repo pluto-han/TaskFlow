@@ -9,6 +9,7 @@ import {
 } from "react-router";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { AuthPage } from "./pages/AuthPage";
+import { InviteAcceptPage } from "./pages/InviteAcceptPage";
 import { RecoveryPage } from "./pages/RecoveryPage";
 import type { AccountLink } from "./auth/capability";
 import { PublicLayout } from "./layouts/PublicLayout";
@@ -83,7 +84,11 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
   useEffect(() => {
     const title =
       pageTitles[pathname] ??
-      (pathname.startsWith("/folders/") ? "Folders" : "Page not found");
+      (pathname.startsWith("/folders/")
+        ? "Folders"
+        : pathname.startsWith("/invite/")
+          ? "Join folder"
+          : "Page not found");
     document.title = `${title} · TaskFlow`;
   }, [pathname]);
   return (
@@ -136,6 +141,7 @@ export function App({ accountLink }: { accountLink?: AccountLink }) {
               path="/register"
               element={<AuthPage key="register" register />}
             />
+            <Route path="/invite/:token" element={<InviteAcceptPage />} />
           </Route>
           <Route element={<CalmWorkspacePage />}>
             <Route path="/today" element={null} />

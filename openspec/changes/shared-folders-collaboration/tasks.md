@@ -16,21 +16,21 @@
 ## 3. 跨成员同步、`deliveries` 裁剪与指派联动
 
 - [x] 3.1 改造 `POST /v1/mutations` 支持 `set_task_assignees`、多 `owner_id` 按字典序获取 `pg_advisory_xact_lock`、跨 Owner 移动/建依赖拦截与 `viewer` 只读 403 拦截，并补齐并发无死锁测试；验证：`go test -race ./test/workspace/... -run TestSharedMutations` 通过（建议提交：`feat(sync): add multi-owner locking, assignee mutation and role checks`）
-- [ ] 3.2 实现按可见成员裁剪 `effects` 写入 `deliveries(user_id, seq, clipped_effects)`、多用户 SSE `Wake` 扇出，以及成员移除/退出时的 `access_revoked` 增量下发与 `POST /v1/undo/:seq` 失权拦截；验证：`go test -race ./test/workspace/... -run TestDeliveriesClipping` 通过（建议提交：`feat(sync): clip deliveries per member and emit access_revoked events`）
-- [ ] 3.3 扩展 `GET /v1/snapshot` 与 `GET /v1/changes` 返回共享子树、成员列表、当前用户角色、`owner_handle` 与 `assignees`，并调整 `next_order` 读写按 `user_id` 隔离；验证：`go test -race ./test/workspace/... -run TestSharedSnapshotAndChanges` 通过（建议提交：`feat(sync): include shared subtrees and assignees in snapshot and changes`）
+- [x] 3.2 实现按可见成员裁剪 `effects` 写入 `deliveries(user_id, seq, clipped_effects)`、多用户 SSE `Wake` 扇出，以及成员移除/退出时的 `access_revoked` 增量下发与 `POST /v1/undo/:seq` 失权拦截；验证：`go test -race ./test/workspace/... -run TestDeliveriesClipping` 通过（建议提交：`feat(sync): clip deliveries per member and emit access_revoked events`）
+- [x] 3.3 扩展 `GET /v1/snapshot` 与 `GET /v1/changes` 返回共享子树、成员列表、当前用户角色、`owner_handle` 与 `assignees`，并调整 `next_order` 读写按 `user_id` 隔离；验证：`go test -race ./test/workspace/... -run TestSharedSnapshotAndChanges` 通过（建议提交：`feat(sync): include shared subtrees and assignees in snapshot and changes`）
 
 ## 4. Agent Tools 与 MCP `@owner#N` 跨空间适配
 
-- [ ] 4.1 扩展 `internal/application/agenttools/resolver.go` 支持 `@handle#N` 任务引用与 `@handle/folder/sub` 文件夹路径解析，保持无前缀 `#N` 仅命中自有实体并补齐边界单测；验证：`go test -race ./internal/application/agenttools/... -run TestResolveCrossOwner` 通过（建议提交：`feat(mcp): parse @owner#N and @owner/path cross-owner references`）
-- [ ] 4.2 在 `internal/application/agenttools` 全部写工具叠加 `folder_members.role == editor` 校验（拦截 `viewer` 含 `apply dry_run`），并在读工具输出中对非本人任务标注 `@owner#N` 与 `assignees`；验证：`go test -race ./internal/application/agenttools/... ./test/workspace/... -run TestAgentShared` 通过（建议提交：`feat(mcp): enforce shared folder roles and render @owner#N assignees`）
+- [x] 4.1 扩展 `internal/application/agenttools/resolver.go` 支持 `@handle#N` 任务引用与 `@handle/folder/sub` 文件夹路径解析，保持无前缀 `#N` 仅命中自有实体并补齐边界单测；验证：`go test -race ./internal/application/agenttools/... -run TestResolveCrossOwner` 通过（建议提交：`feat(mcp): parse @owner#N and @owner/path cross-owner references`）
+- [x] 4.2 在 `internal/application/agenttools` 全部写工具叠加 `folder_members.role == editor` 校验（拦截 `viewer` 含 `apply dry_run`），并在读工具输出中对非本人任务标注 `@owner#N` 与 `assignees`；验证：`go test -race ./internal/application/agenttools/... ./test/workspace/... -run TestAgentShared` 通过（建议提交：`feat(mcp): enforce shared folder roles and render @owner#N assignees`）
 
 ## 5. 前端协作界面与状态机（对齐 `main.pen` SF01–SF10）
 
-- [ ] 5.1 扩展前端工作区类型、API 客户端（`frontend/src/api/sharing.ts`）与同步 Store，接入共享子树、成员、`assignees` 与 `access_revoked` 增量清理；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test` 通过（建议提交：`feat(ui): extend workspace store and API client for shared folders`）
-- [ ] 5.2 实现侧栏 `Shared with me` 分组、文件夹顶栏成员头像栈与 `Share` 弹窗（`SF01`/`SF02`）及移除成员/退出共享二次确认弹窗（`SF03`/`SF09`），本地未登录模式自动隐藏共享入口；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- sharing` 通过（建议提交：`feat(ui): add Shared with me sidebar, Share dialog and member confirmations`）
-- [ ] 5.3 实现 `/invite/:token` 邀请接受页（`SF04` 已登录加入、`SF05` 未登录引导登录回跳、`SF06` 过期/撤销兜底）并接入登录页 `?redirect=` 回跳；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- invite` 通过（建议提交：`feat(ui): add invite acceptance page for valid, signed-out and expired states`）
-- [ ] 5.4 实现 Viewer 只读态（`SF07`）、`Today` 视图 `X assigned to me` 筛选与右栏 `Details` 成员 `Assignee` 选择器（`SF08`），以及实时失权 `Folder unavailable` 页面与底部深色 Toast（`SF10`）；验证：`npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend run build` 全绿（建议提交：`feat(ui): add viewer read-only mode, assignee picker and access revoked state`）
+- [x] 5.1 扩展前端工作区类型、API 客户端（`frontend/src/api/sharing.ts`）与同步 Store，接入共享子树、成员、`assignees` 与 `access_revoked` 增量清理；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test` 通过（建议提交：`feat(ui): extend workspace store and API client for shared folders`）
+- [x] 5.2 实现侧栏 `Shared with me` 分组、文件夹顶栏成员头像栈与 `Share` 弹窗（`SF01`/`SF02`）及移除成员/退出共享二次确认弹窗（`SF03`/`SF09`），本地未登录模式自动隐藏共享入口；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- sharing` 通过（建议提交：`feat(ui): add Shared with me sidebar, Share dialog and member confirmations`）
+- [x] 5.3 实现 `/invite/:token` 邀请接受页（`SF04` 已登录加入、`SF05` 未登录引导登录回跳、`SF06` 过期/撤销兜底）并接入登录页 `?redirect=` 回跳；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- invite` 通过（建议提交：`feat(ui): add invite acceptance page for valid, signed-out and expired states`）
+- [x] 5.4 实现 Viewer 只读态（`SF07`）、`Today` 视图 `X assigned to me` 筛选与右栏 `Details` 成员 `Assignee` 选择器（`SF08`），以及实时失权 `Folder unavailable` 页面与底部深色 Toast（`SF10`）；验证：`npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend run build` 全绿（建议提交：`feat(ui): add viewer read-only mode, assignee picker and access revoked state`）
 
 ## 6. 全链路集成与回归验收
 
-- [ ] 6.1 运行全量后端架构检查、真实 PG 协作测试与前端构建/单测，对照 `design/main.pen` 第 10 页（`SF01`–`SF10`）完成端到端交互核验；验证：`go test -race ./... && npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend test && npm --prefix frontend run build` 全绿（建议提交：`test(collab): verify end-to-end shared folders sync, MCP and UI flows`）
+- [x] 6.1 运行全量后端架构检查、真实 PG 协作测试与前端构建/单测，对照 `design/main.pen` 第 10 页（`SF01`–`SF10`）完成端到端交互核验；验证：`go test -race ./... && npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend test && npm --prefix frontend run build` 全绿（建议提交：`test(collab): verify end-to-end shared folders sync, MCP and UI flows`）

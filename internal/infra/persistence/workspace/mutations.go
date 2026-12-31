@@ -144,7 +144,7 @@ func authorize(b g.Board, actor, owner string, ops []w.Operation) error {
 	for id, t := range b.Tasks {
 		tasks[id] = t.FolderID
 	}
-	for _, op := range ops {
+	for i, op := range ops {
 		f, t := op.Folder, op.Task
 		src, dst := shares[tasks[t.ID]], shares[t.FolderID]
 		switch op.Type {
@@ -153,9 +153,18 @@ func authorize(b g.Board, actor, owner string, ops []w.Operation) error {
 			shares[f.ID] = src
 		case "update_folder", "delete_folder":
 			src = shares[f.ID]
-			if actor != owner && src.RootID == f.ID {
-				if op.Type == "delete_folder" || f.ParentID != b.Folders[f.ID].ParentID {
-					return w.ErrForbidden
+			if actor != owner && !roleFor(src, actor).CanWrite() {
+				return w.ErrForbidden
+			}
+			if src.RootID == f.ID && src.RootID != "" {
+				if actor != owner {
+					if op.Type == "delete_folder" || f.ParentID != "" {
+						return w.ErrForbidden
+					}
+					// A shared root's private parent is omitted from the member's snapshot.
+					ops[i].Folder.ParentID = b.Folders[f.ID].ParentID
+				} else if op.Type == "update_folder" && shares[f.ParentID].RootID != "" {
+					return w.ErrInvalid
 				}
 			} else if op.Type == "update_folder" && src.RootID != shares[f.ParentID].RootID {
 				return w.ErrInvalid
@@ -182,7 +191,7 @@ func authorize(b g.Board, actor, owner string, ops []w.Operation) error {
 		case "add_dependency", "remove_dependency":
 			src = shares[tasks[op.Edge.BeforeID]]
 			if actor != owner && (!roleFor(src, actor).CanWrite() || !roleFor(shares[tasks[op.Edge.AfterID]], actor).CanWrite()) {
-				if roleFor(src, actor) == w.Viewer {
+				if roleFor(src, actor) == w.Viewer || roleFor(shares[tasks[op.Edge.AfterID]], actor) == w.Viewer {
 					return w.ErrForbidden
 				}
 				return w.ErrInvalid
@@ -220,4 +229,38 @@ func mergeBoard(dst *g.Board, src g.Board) {
 	if src.Prefs != nil {
 		dst.Prefs, dst.PrefsVersion = src.Prefs, src.PrefsVersion
 	}
+}
+
+// A task moved out of a subtree loses its old assignments. Revalidate restored
+// assignments too, since an assignee can leave while a task is deleted.
+func checkAssignments(b g.Board, e w.Effects, ops []w.Operation, undo bool) error {
+	b.Folders = maps.Clone(b.Folders)
+	maps.Copy(b.Folders, e.After.Folders)
+	explicit := map[string]bool{}
+	for _, op := range ops {
+		switch op.Type {
+		case "set_task_assignees":
+			explicit[op.Task.ID] = true
+		case "update_task":
+			if b.Shares[b.Tasks[op.Task.ID].FolderID].RootID != folderShare(b, op.Task.FolderID).RootID {
+				explicit[op.Task.ID] = false
+			}
+		}
+	}
+	for id, ids := range e.After.Assignees {
+		sh := folderShare(b, e.After.Tasks[id].FolderID)
+		if old, ok := b.Tasks[id]; ok && !undo && !explicit[id] && b.Shares[old.FolderID].RootID != sh.RootID {
+			e.After.Assignees[id] = nil
+			continue
+		}
+		for _, uid := range ids {
+			if roleFor(sh, uid) == "" {
+				if undo {
+					return w.ErrUndoConflict
+				}
+				return w.ErrInvalid
+			}
+		}
+	}
+	return nil
 }

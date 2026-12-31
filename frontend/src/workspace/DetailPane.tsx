@@ -9,8 +9,12 @@ import {
 import { useInRouterContext, useNavigate } from "react-router";
 import {
   ArrowUpRight,
+  Bell,
   Calendar,
   CalendarArrowRight,
+  Check,
+  ChevronRight,
+  CornerLeftUp,
   Ellipsis,
   Flag,
   Folder,
@@ -21,13 +25,22 @@ import {
   Search,
   Timer,
   Trash2,
+  UserPlus,
   X,
   XCircle,
 } from "lucide-react";
-import { nextTaskSortKey, type TaskPriority, type WorkspaceTask } from "./dag";
+import {
+  findPath,
+  isTaskViewer,
+  nextTaskSortKey,
+  resolveFolderMembers,
+  type TaskPriority,
+  type WorkspaceTask,
+} from "./dag";
 import { CustomDeferPopover } from "./CustomDeferPopover";
 import { DateRepeatDialog } from "./DateRepeatDialog";
 import { FolderIcon } from "./folderIcons";
+import { MemberAvatar } from "./MemberAvatar";
 import { buildCompleteTaskPatch, describeRepeatRule } from "./repeat";
 import { folderOptions, plusDays, workspaceDate } from "./shortSyntax";
 import { useWorkspace } from "./store";
@@ -114,7 +127,9 @@ function Editor({
   const [editing, setEditing] = useState(false);
   const [openMenu, setOpenMenu] = useState<
     | "addChip"
+    | "assignee"
     | "priority"
+    | "reminder"
     | "schedule"
     | "estimate"
     | "defer"
@@ -122,6 +137,28 @@ function Editor({
     | "more"
     | null
   >(null);
+  const readOnly = isTaskViewer(board, task);
+  const folderMembers = task.folder_id
+    ? resolveFolderMembers(board, task.folder_id)
+    : [];
+  const memberById = new Map(folderMembers.map((m) => [m.user_id, m]));
+  const currentAssignees = (task.assignees ?? [])
+    .map((uid) => memberById.get(uid))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+  async function setAssignees(assigneeIds: string[]) {
+    if (readOnly) return;
+    await mutate(
+      [
+        {
+          type: "set_task_assignees",
+          task_id: task.id,
+          assignee_ids: assigneeIds,
+        },
+      ],
+      assigneeIds.length ? "Updated assignees" : "Cleared assignees",
+    );
+  }
   const [schedDateInput, setSchedDateInput] = useState("");
   const [schedIncludeTime, setSchedIncludeTime] = useState(false);
   const [schedTimeInput, setSchedTimeInput] = useState("10:00");
@@ -133,6 +170,7 @@ function Editor({
   const today = workspaceDate(board.timezone);
   const [depPicker, setDepPicker] = useState<"before" | "after" | null>(null);
   const [depQuery, setDepQuery] = useState("");
+  const [depFolderId, setDepFolderId] = useState("");
   const [folderPicker, setFolderPicker] = useState(false);
 
   const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -453,6 +491,9 @@ function Editor({
   function openDepPicker(dir: "before" | "after") {
     setDepPicker(dir);
     setDepQuery("");
+    setDepFolderId(
+      task.folder_id && board.folders[task.folder_id] ? task.folder_id : "",
+    );
     requestAnimationFrame(() => depDialog.current?.showModal());
   }
 
@@ -473,21 +514,125 @@ function Editor({
   const predLive = parents.some((p) => view.summary[p]?.status === "ready");
   const succLive = state === "ready";
 
-  const candidateTasks = depPicker
-    ? Object.values(board.tasks)
-        .filter((t) => {
-          if (t.id === id || t.archived) return false;
-          if (depPicker === "before" && parents.includes(t.id)) return false;
-          if (depPicker === "after" && children.includes(t.id)) return false;
-          if (!depQuery.trim()) return true;
-          const q = depQuery.trim().toLowerCase();
-          return (
-            t.title.toLowerCase().includes(q) ||
-            `#${t.number}`.includes(q)
+  const depPickerView = depPicker
+    ? (() => {
+        const folderPathById = new Map(folders.map((f) => [f.id, f.path]));
+        const allCandidates = Object.values(board.tasks)
+          .filter((t) => {
+            if (t.id === id || t.archived) return false;
+            if (depPicker === "before" && parents.includes(t.id)) return false;
+            if (depPicker === "after" && children.includes(t.id)) return false;
+            return true;
+          })
+          .sort(
+            (a, b) =>
+              a.sort_key.localeCompare(b.sort_key) ||
+              a.title.localeCompare(b.title),
           );
-        })
-        .slice(0, 20)
-    : [];
+
+        const isLoop = (candidateId: string) =>
+          depPicker === "before"
+            ? Boolean(findPath(board.edges, id, candidateId))
+            : Boolean(findPath(board.edges, candidateId, id));
+
+        const q = depQuery.trim().toLowerCase();
+        if (q) {
+          const matches = allCandidates
+            .filter((t) => {
+              const folderLabel =
+                t.folder_id && folderPathById.has(t.folder_id)
+                  ? folderPathById.get(t.folder_id)!
+                  : "Top level";
+              return (
+                t.title.toLowerCase().includes(q) ||
+                folderLabel.toLowerCase().includes(q)
+              );
+            })
+            .map((t) => ({
+              task: t,
+              folderLabel:
+                t.folder_id && folderPathById.has(t.folder_id)
+                  ? folderPathById.get(t.folder_id)!
+                  : "Top level",
+              makesLoop: isLoop(t.id),
+            }));
+          return {
+            mode: "search" as const,
+            heading: "Search results",
+            canGoUp: false,
+            parentFolderId: "",
+            subfolders: [] as {
+              id: string;
+              name: string;
+              color?: string;
+              icon?: string;
+              count: number;
+            }[],
+            tasks: matches,
+          };
+        }
+
+        const activeFolderId =
+          depFolderId && board.folders[depFolderId] ? depFolderId : "";
+
+        // Count candidate options per folder subtree so child folders show "N options"
+        const subtreeCounts = new Map<string, number>();
+        for (const t of allCandidates) {
+          let cur =
+            t.folder_id && board.folders[t.folder_id] ? t.folder_id : "";
+          const seen = new Set<string>();
+          while (cur && !seen.has(cur)) {
+            seen.add(cur);
+            subtreeCounts.set(cur, (subtreeCounts.get(cur) ?? 0) + 1);
+            cur = board.folders[cur]?.parent_id ?? "";
+          }
+        }
+
+        const subfolders = Object.values(board.folders)
+          .filter(
+            (f) =>
+              (f.parent_id || "") === activeFolderId &&
+              (subtreeCounts.get(f.id) ?? 0) > 0,
+          )
+          .sort(
+            (a, b) =>
+              (a.sort_key ?? "").localeCompare(b.sort_key ?? "") ||
+              a.name.localeCompare(b.name),
+          )
+          .map((f) => ({
+            id: f.id,
+            name: f.name,
+            color: f.color,
+            icon: f.icon,
+            count: subtreeCounts.get(f.id) ?? 0,
+          }));
+
+        const directTasks = allCandidates
+          .filter((t) => {
+            const fid =
+              t.folder_id && board.folders[t.folder_id] ? t.folder_id : "";
+            return fid === activeFolderId;
+          })
+          .map((t) => ({
+            task: t,
+            folderLabel: "",
+            makesLoop: isLoop(t.id),
+          }));
+
+        return {
+          mode: "browse" as const,
+          heading: activeFolderId
+            ? board.folders[activeFolderId].name
+            : "Top level",
+          canGoUp: Boolean(activeFolderId),
+          parentFolderId: activeFolderId
+            ? (board.folders[activeFolderId]?.parent_id ?? "")
+            : "",
+          subfolders,
+          tasks: directTasks,
+        };
+      })()
+    : null;
 
   return (
     <section className={`detail${motion ? ` ${motion}` : ""}`}>
@@ -498,7 +643,8 @@ function Editor({
               type="button"
               className="d-path"
               aria-label="Move to folder"
-              onClick={openFolderPicker}
+              disabled={readOnly}
+              onClick={readOnly ? undefined : openFolderPicker}
             >
               <span
                 style={
@@ -553,14 +699,16 @@ function Editor({
                   >
                     <span className="dep-title">{other.title}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="icon-btn sm"
-                    aria-label={"Remove " + other.title}
-                    onClick={() => mutateDependency(p, id, false)}
-                  >
-                    <X size={15} />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="icon-btn sm"
+                      aria-label={"Remove " + other.title}
+                      onClick={() => mutateDependency(p, id, false)}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -574,7 +722,8 @@ function Editor({
             size="lg"
             status={state}
             label="Toggle completion"
-            onClick={togglePrimary}
+            disabled={readOnly}
+            onClick={readOnly ? undefined : togglePrimary}
           />
           <div className="d-title-wrap">
             <textarea
@@ -582,6 +731,7 @@ function Editor({
               rows={1}
               className="title-edit"
               aria-label="Title"
+              readOnly={readOnly}
               defaultValue={title}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -590,6 +740,7 @@ function Editor({
                 }
               }}
               onBlur={(e) => {
+                if (readOnly) return;
                 const value = e.target.value.trim();
                 if (value && value !== title) void update({ title: value });
                 else e.target.value = title;
@@ -631,13 +782,15 @@ function Editor({
                 <button
                   type="button"
                   className={`set-chip${dueChipClass ? ` ${dueChipClass}` : ""}`}
+                  disabled={readOnly}
                   onClick={() => openDatePicker("due")}
                 >
                   <Timer size={14} />
                   <span>{task.due.replace("T", " ")}</span>
                 </button>
               ) : (
-                open && (
+                open &&
+                !readOnly && (
                   <button
                     type="button"
                     className="set-chip ghost"
@@ -647,6 +800,93 @@ function Editor({
                     <span>Due date</span>
                   </button>
                 )
+              )}
+
+              {folderMembers.length > 0 && (
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className={`set-chip${currentAssignees.length === 0 ? " ghost" : ""}`}
+                    aria-label="Assignee"
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === "assignee"}
+                    disabled={readOnly}
+                    onClick={() =>
+                      setOpenMenu(openMenu === "assignee" ? null : "assignee")
+                    }
+                  >
+                    {currentAssignees.length > 0 ? (
+                      <>
+                        <MemberAvatar
+                          handle={currentAssignees[0].handle}
+                          size={16}
+                        />
+                        <span>
+                          @{currentAssignees[0].handle}
+                          {currentAssignees.length > 1
+                            ? ` +${currentAssignees.length - 1}`
+                            : ""}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={13} />
+                        <span>Assignee</span>
+                      </>
+                    )}
+                  </button>
+                  {!readOnly && openMenu === "assignee" && (
+                    <div
+                      className="menu ws-assignee-menu"
+                      role="menu"
+                      aria-label="Assign member"
+                      style={{ top: "100%", left: 0, marginTop: 4 }}
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ws-assignee-option"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          void setAssignees([]);
+                        }}
+                      >
+                        <span>Unassigned</span>
+                        {currentAssignees.length === 0 && (
+                          <Check size={14} className="check-mark" />
+                        )}
+                      </button>
+                      <div className="menu-line" />
+                      {folderMembers.map((member) => {
+                        const assigned = (task.assignees ?? []).includes(
+                          member.user_id,
+                        );
+                        return (
+                          <button
+                            key={member.user_id}
+                            type="button"
+                            role="menuitem"
+                            className="ws-assignee-option"
+                            onClick={() => {
+                              const prev = task.assignees ?? [];
+                              const next = assigned
+                                ? prev.filter((uid) => uid !== member.user_id)
+                                : [...prev, member.user_id];
+                              setOpenMenu(null);
+                              void setAssignees(next);
+                            }}
+                          >
+                            <MemberAvatar handle={member.handle} size={20} />
+                            <span>@{member.handle}</span>
+                            {assigned && (
+                              <Check size={14} className="check-mark" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
 
               {task.start_date && (
@@ -792,19 +1032,94 @@ function Editor({
                 </button>
               )}
 
-              <div style={{ position: "relative" }} data-detail-menu>
-                <button
-                  type="button"
-                  className="set-chip add"
-                  aria-label="Add property"
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === "addChip"}
-                  onClick={() =>
-                    setOpenMenu(openMenu === "addChip" ? null : "addChip")
-                  }
-                >
-                  <Plus size={15} />
-                </button>
+              {task.reminder != null && (
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className="set-chip"
+                    aria-label="Edit reminder"
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === "reminder"}
+                    onClick={() =>
+                      setOpenMenu(openMenu === "reminder" ? null : "reminder")
+                    }
+                  >
+                    <Bell size={13} />
+                    <span>
+                      {task.reminder.lead_minutes === 0
+                        ? "At due time"
+                        : task.reminder.lead_minutes === 60
+                          ? "1h before"
+                          : task.reminder.lead_minutes === 1440
+                            ? "1d before"
+                            : `${task.reminder.lead_minutes ?? 15}m before`}
+                    </span>
+                  </button>
+                  {openMenu === "reminder" && (
+                    <div
+                      className="menu"
+                      role="menu"
+                      style={{ top: "100%", left: 0, marginTop: 4 }}
+                    >
+                      {(
+                        [
+                          [0, "At due time"],
+                          [5, "5 min before"],
+                          [15, "15 min before"],
+                          [30, "30 min before"],
+                          [60, "1 hour before"],
+                          [1440, "1 day before"],
+                        ] as Array<[number, string]>
+                      ).map(([mins, label]) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          role="menuitem"
+                          className="menu-item"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            void update({
+                              reminder: { lead_minutes: mins },
+                              ...(task.due ? {} : { due: today }),
+                            });
+                          }}
+                        >
+                          <Bell size={14} />
+                          {label}
+                        </button>
+                      ))}
+                      <div className="menu-line" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="menu-item danger-text"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          void update({ reminder: null });
+                        }}
+                      >
+                        <Bell size={14} />
+                        Turn off reminder
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!readOnly && (
+                <div style={{ position: "relative" }} data-detail-menu>
+                  <button
+                    type="button"
+                    className="set-chip add"
+                    aria-label="Add property"
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === "addChip"}
+                    onClick={() =>
+                      setOpenMenu(openMenu === "addChip" ? null : "addChip")
+                    }
+                  >
+                    <Plus size={15} />
+                  </button>
                 {openMenu === "addChip" && (
                   <div
                     className="menu"
@@ -860,6 +1175,25 @@ function Editor({
                         ? "Change repeat"
                         : "Repeat"}
                     </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => {
+                        if (task.reminder != null) {
+                          setOpenMenu("reminder");
+                        } else {
+                          setOpenMenu(null);
+                          void update({
+                            reminder: { lead_minutes: 15 },
+                            ...(task.due ? {} : { due: today }),
+                          });
+                        }
+                      }}
+                    >
+                      <Bell size={15} />
+                      {task.reminder != null ? "Change reminder" : "Reminder"}
+                    </button>
                     <div className="menu-line" />
                     {(
                       [
@@ -885,8 +1219,9 @@ function Editor({
                   </div>
                 )}
                 {!task.estimate_min && openMenu === "estimate" && estimatePopover}
-              </div>
-              {openMenu === "schedule" && (
+                </div>
+              )}
+              {!readOnly && openMenu === "schedule" && (
                 <div data-detail-menu style={{ position: "static" }}>
                   {schedulePopover}
                 </div>
@@ -919,14 +1254,16 @@ function Editor({
                   >
                     <span className="dep-title">{other.title}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="icon-btn sm"
-                    aria-label={"Remove " + other.title}
-                    onClick={() => mutateDependency(id, c, false)}
-                  >
-                    <X size={15} />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="icon-btn sm"
+                      aria-label={"Remove " + other.title}
+                      onClick={() => mutateDependency(id, c, false)}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -934,7 +1271,7 @@ function Editor({
         )}
 
         <section className={`d-notes${editing ? " editing" : ""}`}>
-          {editing ? (
+          {!readOnly && editing ? (
             <>
               <textarea
                 ref={mdArea}
@@ -995,28 +1332,36 @@ function Editor({
           ) : task.description ? (
             <div
               className="md"
-              role="button"
-              tabIndex={0}
-              aria-label="Edit description"
-              onClick={() => {
-                setOpenMenu(null);
-                mdCancelled.current = false;
-                setEditing(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setOpenMenu(null);
-                  mdCancelled.current = false;
-                  setEditing(true);
-                }
-              }}
+              role={readOnly ? undefined : "button"}
+              tabIndex={readOnly ? undefined : 0}
+              aria-label={readOnly ? "Description" : "Edit description"}
+              onClick={
+                readOnly
+                  ? undefined
+                  : () => {
+                      setOpenMenu(null);
+                      mdCancelled.current = false;
+                      setEditing(true);
+                    }
+              }
+              onKeyDown={
+                readOnly
+                  ? undefined
+                  : (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setOpenMenu(null);
+                        mdCancelled.current = false;
+                        setEditing(true);
+                      }
+                    }
+              }
             >
               <Suspense fallback="Loading…">
                 <Preview text={task.description} />
               </Suspense>
             </div>
-          ) : (
+          ) : !readOnly ? (
             <button
               type="button"
               className="md-add"
@@ -1027,33 +1372,36 @@ function Editor({
             >
               Add a description…
             </button>
-          )}
+          ) : null}
         </section>
 
-        <div className="group adders">
-          <button
-            type="button"
-            className="row add-row"
-            onClick={() => openDepPicker("before")}
-          >
-            <div className="row-inner">
-              <Plus size={16} />
-              <span>Prerequisite</span>
-            </div>
-          </button>
-          <button
-            type="button"
-            className="row add-row"
-            onClick={() => openDepPicker("after")}
-          >
-            <div className="row-inner">
-              <Plus size={16} />
-              <span>Follow-up</span>
-            </div>
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="group adders">
+            <button
+              type="button"
+              className="row add-row"
+              onClick={() => openDepPicker("before")}
+            >
+              <div className="row-inner">
+                <Plus size={16} />
+                <span>Prerequisite</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              className="row add-row"
+              onClick={() => openDepPicker("after")}
+            >
+              <div className="row-inner">
+                <Plus size={16} />
+                <span>Follow-up</span>
+              </div>
+            </button>
+          </div>
+        )}
       </div>
 
+      {!readOnly && (
       <footer className="d-bar">
         {open && (
           <div style={{ position: "relative" }} data-detail-menu>
@@ -1258,6 +1606,7 @@ function Editor({
           {!open ? "Reopen" : task.paused ? "Resume task" : "Complete"}
         </button>
       </footer>
+      )}
 
       <dialog
         ref={dateDialog}
@@ -1399,73 +1748,126 @@ function Editor({
 
       <dialog
         ref={depDialog}
-        className="ws-dialog"
+        className="ws-dialog dep-picker-dialog"
         aria-labelledby="dep-picker-title"
         onCancel={() => setDepPicker(null)}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <h2 id="dep-picker-title">
-          {depPicker === "before" ? "Add prerequisite" : "Add follow-up"}
-        </h2>
-        {depPicker && (
-          <>
-            <label className="field">
-              <span>Search tasks</span>
-              <div className="picker-search">
-                <Search size={15} />
-                <input
-                  autoFocus
-                  placeholder="Filter by title or #number"
-                  value={depQuery}
-                  onChange={(e) => setDepQuery(e.target.value)}
-                />
-              </div>
-            </label>
-            <div
-              style={{
-                maxHeight: 240,
-                overflowY: "auto",
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-              }}
-            >
-              {candidateTasks.length > 0 ? (
-                candidateTasks.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="menu-item"
-                    onClick={() => {
-                      depDialog.current?.close();
-                      const dir = depPicker;
-                      setDepPicker(null);
-                      if (dir === "before") mutateDependency(t.id, id, true);
-                      else mutateDependency(id, t.id, true);
-                    }}
-                  >
-                    <span className="d-number">#{t.number}</span>
-                    <span className="dep-title">{t.title}</span>
-                  </button>
-                ))
-              ) : (
-                <p style={{ margin: "8px 0" }}>No available tasks.</p>
-              )}
-            </div>
-          </>
-        )}
-        <div className="dialog-actions">
+        <div className="dep-picker-head">
+          <h2 id="dep-picker-title">
+            {depPicker === "before" ? "Add prerequisite" : "Add follow-up"}
+          </h2>
           <button
             type="button"
-            className="text-btn"
+            className="icon-btn sm"
+            aria-label="Close"
             onClick={() => {
               depDialog.current?.close();
               setDepPicker(null);
             }}
           >
-            Cancel
+            <X size={18} />
           </button>
         </div>
+        {depPicker && depPickerView && (
+          <>
+            <p className="dep-picker-sub">
+              {depPicker === "before"
+                ? `“${title}” can start once the task picked is done`
+                : `The task picked can start once “${title}” is done`}
+            </p>
+            <div className="picker-search dep-picker-search">
+              <Search size={15} />
+              <input
+                autoFocus
+                aria-label="Search tasks"
+                placeholder="Search tasks"
+                value={depQuery}
+                onChange={(e) => setDepQuery(e.target.value)}
+              />
+            </div>
+            <div className="dep-picker-dir-title">{depPickerView.heading}</div>
+            <div className="dep-picker-card">
+              {depPickerView.canGoUp && (
+                <button
+                  type="button"
+                  className="dep-picker-row dep-picker-up"
+                  onClick={() => setDepFolderId(depPickerView.parentFolderId)}
+                >
+                  <span className="dep-picker-row-icon" aria-hidden="true">
+                    <CornerLeftUp size={16} />
+                  </span>
+                  <span className="dep-picker-row-title">Up</span>
+                </button>
+              )}
+              {depPickerView.subfolders.map((folder) => (
+                <button
+                  key={folder.id}
+                  type="button"
+                  className="dep-picker-row dep-picker-folder"
+                  onClick={() => setDepFolderId(folder.id)}
+                >
+                  <span
+                    className="dep-picker-row-icon"
+                    style={folder.color ? { color: folder.color } : undefined}
+                    aria-hidden="true"
+                  >
+                    <FolderIcon name={folder.icon} size={18} />
+                  </span>
+                  <span className="dep-picker-row-body">
+                    <span className="dep-picker-row-title">{folder.name}</span>
+                    <span className="dep-picker-row-meta">
+                      {folder.count === 1
+                        ? "1 option"
+                        : `${folder.count} options`}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    className="dep-picker-chevron"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+              {depPickerView.tasks.map(({ task: t, folderLabel, makesLoop }) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="dep-picker-row dep-picker-task"
+                  disabled={makesLoop}
+                  onClick={() => {
+                    depDialog.current?.close();
+                    const dir = depPicker;
+                    setDepPicker(null);
+                    if (dir === "before") mutateDependency(t.id, id, true);
+                    else mutateDependency(id, t.id, true);
+                  }}
+                >
+                  <span className="dep-picker-row-icon" aria-hidden="true">
+                    <span
+                      className={`dep-picker-dot${t.status === "done" ? " done" : ""}`}
+                    />
+                  </span>
+                  <span className="dep-picker-row-body">
+                    <span className="dep-picker-row-title">{t.title}</span>
+                    {makesLoop ? (
+                      <span className="dep-picker-row-meta">
+                        Adding it would make a loop
+                      </span>
+                    ) : folderLabel ? (
+                      <span className="dep-picker-row-meta">{folderLabel}</span>
+                    ) : null}
+                  </span>
+                </button>
+              ))}
+              {!depPickerView.canGoUp &&
+                depPickerView.subfolders.length === 0 &&
+                depPickerView.tasks.length === 0 && (
+                  <p className="dep-picker-empty">No available tasks.</p>
+                )}
+            </div>
+          </>
+        )}
       </dialog>
 
       <dialog

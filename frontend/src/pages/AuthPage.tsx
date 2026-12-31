@@ -9,11 +9,13 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const params = new URLSearchParams(useLocation().search);
-  const destination = returnTarget(params.get("returnTo"));
+  const destination = returnTarget(
+    params.get("redirect") ?? params.get("returnTo"),
+  );
   const suffix =
     destination === "/today"
       ? ""
-      : `?returnTo=${encodeURIComponent(destination)}`;
+      : `?redirect=${encodeURIComponent(destination)}`;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

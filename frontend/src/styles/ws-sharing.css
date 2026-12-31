@@ -1,0 +1,569 @@
+/* TaskFlow shared folders, member avatars, dialogs, assignee picker, revoked state & invite page */
+
+/* Member avatar & stack */
+.ws-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #ffffff;
+  font-weight: 600;
+  line-height: 1;
+  flex: none;
+  user-select: none;
+}
+
+.ws-avatar-more {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-hairline);
+}
+
+.ws-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.ws-avatar-stack.interactive {
+  padding: 2px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.ws-avatar-stack.interactive:hover {
+  opacity: 0.85;
+}
+
+.ws-avatar-stack .ws-avatar {
+  border: 2px solid var(--bg-canvas);
+}
+
+.ws-avatar-stack .ws-avatar + .ws-avatar {
+  margin-left: -6px;
+}
+
+/* Sidebar Shared with me section */
+.tf-ws .sb-owner-tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 4px;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Folder header collaboration controls */
+.tf-ws .head-collab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  flex: none;
+}
+
+.tf-ws .head-owner-badge {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.tf-ws .ws-view-only-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.tf-ws .ws-share-btn,
+.tf-ws .ws-leave-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.tf-ws .ws-share-btn:hover,
+.tf-ws .ws-leave-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.tf-ws .ws-leave-btn {
+  color: var(--text-secondary);
+}
+
+/* Share & Leave Dialogs */
+.ws-share-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 20px;
+}
+
+.ws-leave-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px;
+}
+
+.ws-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ws-share-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-share-title-wrap h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-share-error {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: 12.5px;
+}
+
+.ws-share-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.ws-share-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ws-share-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ws-share-link-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-share-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ws-share-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-share-url-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.ws-share-active-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ws-share-active-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ws-share-active-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ws-share-active-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.ws-share-link-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ws-share-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ws-share-member-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-radius: 8px;
+}
+
+.ws-share-member-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ws-share-member-handle {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-share-member-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ws-share-member-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.ws-role-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.ws-role-pill.owner {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.ws-share-confirm-copy {
+  margin: 8px 0 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.ws-share-empty {
+  margin: 4px 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.filled-btn.danger {
+  background: var(--status-danger);
+  color: #ffffff;
+}
+
+.filled-btn.danger:hover {
+  filter: brightness(0.95);
+}
+
+.filled-btn.sm {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.filled-btn.wide {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Task row assignees & cross-owner ref */
+.tf-ws .task-row-assignees {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  flex: none;
+}
+
+.tf-ws .m-owner-ref {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Today "X assigned to me" filter pill */
+.tf-ws .ws-assigned-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.tf-ws .ws-assigned-pill:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.tf-ws .ws-assigned-pill.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  color: var(--accent-ink);
+}
+
+/* Detail pane assignee menu */
+.tf-ws .ws-assignee-menu {
+  min-width: 210px;
+  padding: 4px;
+}
+
+.tf-ws .ws-assignee-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.tf-ws .ws-assignee-option:hover {
+  background: var(--bg-subtle);
+}
+
+.tf-ws .ws-assignee-option .check-mark {
+  margin-left: auto;
+  color: var(--accent-primary);
+}
+
+/* Access revoked state (SF10) */
+.tf-ws .ws-revoked-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  gap: 10px;
+}
+
+.tf-ws .ws-revoked-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.tf-ws .ws-revoked-view h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tf-ws .ws-revoked-view p {
+  margin: 0 0 8px;
+  max-width: 340px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* Invite accept page (SF04-SF06) */
+.invite-card {
+  width: min(420px, calc(100vw - 32px));
+  margin: 40px auto;
+  padding: 28px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-3);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.invite-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.invite-folder-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.invite-folder-badge.expired {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.invite-card h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.invite-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.invite-meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.invite-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.invite-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.invite-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.invite-secondary-btn:hover {
+  background: var(--bg-subtle);
+}

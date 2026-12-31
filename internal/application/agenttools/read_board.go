@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -97,6 +98,13 @@ func tree(s w.Snapshot, _ object) (Reply, error) {
 		}
 		totals[t.FolderID] = c
 	}
+	sharedTasks := map[string][]object{}
+	for _, id := range slices.Sorted(maps.Keys(s.Board.Tasks)) {
+		t := s.Board.Tasks[id]
+		if referenceOwner(s.Board, t.FolderID) != "" {
+			sharedTasks[t.FolderID] = append(sharedTasks[t.FolderID], taskRef(s, id))
+		}
+	}
 	children := orderedFolders(s.Board)
 	var visit func(string) ([]object, counts)
 	visit = func(parent string) ([]object, counts) {
@@ -105,6 +113,9 @@ func tree(s w.Snapshot, _ object) (Reply, error) {
 		for _, id := range children[parent] {
 			nested, c := visit(id)
 			item := folderItem(s.Board, id)
+			if tasks := sharedTasks[id]; len(tasks) > 0 {
+				item["tasks"] = tasks
+			}
 			item["children"], item["open"], item["ready"] = nested, c.open, c.ready
 			folders = append(folders, item)
 			total.open += c.open
@@ -119,7 +130,11 @@ func tree(s w.Snapshot, _ object) (Reply, error) {
 
 func taskRef(s w.Snapshot, id string) object {
 	t := s.Board.Tasks[id]
-	return object{"id": id, "number": t.Number, "ref": fmt.Sprintf("#%d", t.Number), "title": t.Title, "status": s.View.Summary[id].Status}
+	item := object{"id": id, "number": t.Number, "ref": taskLabel(s.Board, id), "title": t.Title, "status": s.View.Summary[id].Status}
+	if s.Board.Shares[t.FolderID].RootID != "" {
+		item["assignees"] = assignedHandles(s.Board, id)
+	}
+	return item
 }
 
 func taskItem(s w.Snapshot, id string) object {

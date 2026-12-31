@@ -3,19 +3,31 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Link, useInRouterContext } from "react-router";
+import { Link, useInRouterContext, useNavigate } from "react-router";
 import {
   ChevronRight,
   Columns2,
   GitBranch,
   List,
+  LogOut,
   Plus,
+  Users,
 } from "lucide-react";
 import { useWindowWidth } from "./columns";
-import { folderOpenTasks, type WorkspaceTask } from "./dag";
+import {
+  folderOpenTasks,
+  isFolderViewer,
+  isSharedWithMeFolder,
+  resolveFolderMembers,
+  resolveShareRootFolder,
+  type WorkspaceFolder,
+  type WorkspaceTask,
+} from "./dag";
 import { RowFold } from "./Fold";
 import { FolderIcon } from "./folderIcons";
+import { AvatarStack } from "./MemberAvatar";
 import { plainRail, railLayout } from "./rail";
+import { LeaveFolderDialog, ShareFolderDialog } from "./ShareFolderDialog";
 import { resolveTimezone } from "./shortSyntax";
 import { useWorkspace } from "./store";
 import { buildCompleteTaskPatch } from "./repeat";
@@ -34,6 +46,59 @@ export interface FolderProps {
   onQuickAdd?: () => void;
 }
 
+function LeaveFolderModal({
+  folder,
+  assignedCount,
+  inRouter,
+  onClose,
+}: {
+  folder: WorkspaceFolder;
+  assignedCount: number;
+  inRouter: boolean;
+  onClose: () => void;
+}) {
+  if (inRouter) {
+    return (
+      <LeaveFolderModalWithRouter
+        folder={folder}
+        assignedCount={assignedCount}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <LeaveFolderDialog
+      folder={folder}
+      assignedCount={assignedCount}
+      onClose={onClose}
+      onLeft={onClose}
+    />
+  );
+}
+
+function LeaveFolderModalWithRouter({
+  folder,
+  assignedCount,
+  onClose,
+}: {
+  folder: WorkspaceFolder;
+  assignedCount: number;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <LeaveFolderDialog
+      folder={folder}
+      assignedCount={assignedCount}
+      onClose={onClose}
+      onLeft={() => {
+        onClose();
+        navigate("/today");
+      }}
+    />
+  );
+}
+
 export function FolderHeader({
   folderId,
   inbox = false,
@@ -45,11 +110,44 @@ export function FolderHeader({
   openCount?: number;
   mode: FolderViewMode;
 }) {
-  const {
-    board: { folders },
-  } = useWorkspace();
+  const { board, storageMode, currentUser } = useWorkspace();
+  const { folders } = board;
+  const user = currentUser ?? null;
   const inRouter = useInRouterContext();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const folder = inbox ? undefined : folders[folderId];
+  const isRemoteAuth = storageMode === "remote" && Boolean(user);
+  const sharedWithMe = isSharedWithMeFolder(folder);
+  const viewer = isFolderViewer(folder);
+  const shareRoot = folder
+    ? (resolveShareRootFolder(board, folder.id) ?? folder)
+    : undefined;
+  const members = folder ? resolveFolderMembers(board, folder.id) : [];
+
+  function countMyAssignedTasks(rootId: string): number {
+    if (!user?.id) return 0;
+    const ids = new Set<string>([rootId]);
+    for (const id of ids) {
+      for (const f of Object.values(board.folders)) {
+        if (!f.archived && f.parent_id === id) ids.add(f.id);
+      }
+    }
+    let n = 0;
+    for (const t of Object.values(board.tasks)) {
+      if (
+        !t.archived &&
+        t.status === "open" &&
+        ids.has(t.folder_id) &&
+        Array.isArray(t.assignees) &&
+        t.assignees.includes(user.id)
+      ) {
+        n++;
+      }
+    }
+    return n;
+  }
+
   const parents = [];
   for (let f = folders[folder?.parent_id ?? ""]; f; f = folders[f.parent_id])
     parents.unshift(f);
@@ -57,70 +155,121 @@ export function FolderHeader({
   const modeIndex = mode === "graph" ? 2 : mode === "split" ? 1 : 0;
 
   return (
-    <header className="main-head">
-      <div className="head-left">
-        {folder && inRouter && parents.length > 0 && (
-          <nav className="crumbs" aria-label="Breadcrumb">
-            {parents.map((f, i) => (
-              <span key={f.id} className="crumb">
-                {i > 0 ? " / " : ""}
-                <Link to={"/folders/" + f.id}>{f.name}</Link>
-              </span>
-            ))}
-          </nav>
-        )}
-        <h1 className="main-title">
-          {inbox ? "Inbox" : (folder?.name ?? "Folders")}
-        </h1>
-        {inbox && typeof openCount === "number" && openCount > 0 && (
-          <span className="main-count">{openCount}</span>
-        )}
-      </div>
-      {!inbox && (
-        <div className="head-actions">
-          {onQuickAdd && (
-            <button
-              type="button"
-              className="icon-btn sm header-add-btn"
-              aria-label="New task"
-              title="New task (N)"
-              onClick={onQuickAdd}
-            >
-              <Plus size={16} />
-            </button>
+    <>
+      <header className="main-head">
+        <div className="head-left">
+          {folder && inRouter && parents.length > 0 && (
+            <nav className="crumbs" aria-label="Breadcrumb">
+              {parents.map((f, i) => (
+                <span key={f.id} className="crumb">
+                  {i > 0 ? " / " : ""}
+                  <Link to={"/folders/" + f.id}>{f.name}</Link>
+                </span>
+              ))}
+            </nav>
           )}
-          <div
-            className="seg"
-            style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
-          >
-            <button
-              type="button"
-              aria-pressed={mode === "list"}
-              onClick={() => onViewChange("list")}
-            >
-              <List size={14} />
-              List
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "split"}
-              onClick={() => onViewChange("split")}
-            >
-              <Columns2 size={14} />
-              Split
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "graph"}
-              onClick={() => onViewChange("graph")}
-            >
-              <GitBranch size={14} />
-              Graph
-            </button>
-          </div>
+          <h1 className="main-title">
+            {inbox ? "Inbox" : (folder?.name ?? "Folders")}
+          </h1>
+          {inbox && typeof openCount === "number" && openCount > 0 && (
+            <span className="main-count">{openCount}</span>
+          )}
+          {!inbox && folder && isRemoteAuth && (
+            <div className="head-collab">
+              {sharedWithMe && folder.owner_handle && (
+                <span className="head-owner-badge">@{folder.owner_handle}</span>
+              )}
+              {viewer && <span className="ws-view-only-pill">View only</span>}
+              {members.length > (sharedWithMe ? 0 : 1) && (
+                <AvatarStack
+                  members={members}
+                  size={22}
+                  onClick={() => setShareOpen(true)}
+                  ariaLabel={`Members of ${folder.name}`}
+                />
+              )}
+              {sharedWithMe ? (
+                <button
+                  type="button"
+                  className="ws-leave-btn"
+                  onClick={() => setLeaveOpen(true)}
+                >
+                  <LogOut size={13} aria-hidden="true" />
+                  Leave
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ws-share-btn"
+                  onClick={() => setShareOpen(true)}
+                >
+                  <Users size={13} aria-hidden="true" />
+                  Share
+                </button>
+              )}
+            </div>
+          )}
         </div>
+        {!inbox && (
+          <div className="head-actions">
+            {onQuickAdd && !viewer && (
+              <button
+                type="button"
+                className="icon-btn sm header-add-btn"
+                aria-label="New task"
+                title="New task (N)"
+                onClick={onQuickAdd}
+              >
+                <Plus size={16} />
+              </button>
+            )}
+            <div
+              className="seg"
+              style={{ "--n": 3, "--i": modeIndex } as CSSProperties}
+            >
+              <button
+                type="button"
+                aria-pressed={mode === "list"}
+                onClick={() => onViewChange("list")}
+              >
+                <List size={14} />
+                List
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "split"}
+                onClick={() => onViewChange("split")}
+              >
+                <Columns2 size={14} />
+                Split
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "graph"}
+                onClick={() => onViewChange("graph")}
+              >
+                <GitBranch size={14} />
+                Graph
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+      {shareOpen && shareRoot && (
+        <ShareFolderDialog
+          folder={shareRoot}
+          onClose={() => setShareOpen(false)}
+        />
       )}
-    </header>
+      {leaveOpen && shareRoot && (
+        <LeaveFolderModal
+          folder={shareRoot}
+          assignedCount={countMyAssignedTasks(shareRoot.id)}
+          inRouter={inRouter}
+          onClose={() => setLeaveOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -201,12 +350,19 @@ export function FolderListView({
     clear: 12,
   }));
 
+  const viewer = isFolderViewer(folder);
+  const folderMembers = folder ? resolveFolderMembers(board, folder.id) : [];
+  const memberMap = new Map(folderMembers.map((m) => [m.user_id, m]));
+
   function renderTaskRow(task: WorkspaceTask, useRail: boolean) {
     const { id, title } = task;
     const isOpen = task.status === "open";
     const x = useRail && rail ? rail.x(task) : plainRail.x;
     const gutter = useRail && rail ? rail.gutter : plainRail.gutter;
     const { status, waiting_on, unlocks } = view.summary[id];
+    const assigneeHandles = (task.assignees ?? [])
+      .map((uid) => memberMap.get(uid))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
     return (
       <TaskRow
@@ -220,7 +376,10 @@ export function FolderListView({
         selected={selectedId === id}
         unlocked={unlockedIds.has(id)}
         railStyle={{ x, gutter }}
+        readOnly={viewer}
+        assigneeHandles={assigneeHandles}
         onToggleDone={() => {
+          if (viewer) return;
           if (isOpen) {
             const { patch, label } = buildCompleteTaskPatch(
               task,

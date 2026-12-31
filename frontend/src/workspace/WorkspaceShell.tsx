@@ -24,6 +24,7 @@ import "../styles/ws-detail.css";
 import "../styles/ws-dates.css";
 import "../styles/ws-schedule.css";
 import "../styles/ws-controls.css";
+import "../styles/ws-sharing.css";
 import { TASK_DRAG_MIME } from "./TaskRow";
 
 const tabs = [

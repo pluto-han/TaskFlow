@@ -42,7 +42,8 @@ func (p *writePlan) planFolders(args object) error {
 	paths := []string{}
 	for _, item := range folders {
 		path, _ := item["path"].(string)
-		if _, err := ParseFolderPath(path); err != nil {
+		_, local := splitPath(path)
+		if _, err := ParseFolderPath(local); err != nil {
 			return err
 		}
 		if _, exists := declarations[path]; exists {
@@ -89,7 +90,7 @@ func (p *writePlan) planTasks(args object) (map[string]string, error) {
 		if raw, exists := item["ref"]; exists {
 			ref, _ := raw.(string)
 			_, numberErr := strconv.ParseInt(ref, 10, 64)
-			if strings.TrimSpace(ref) == "" || strings.HasPrefix(ref, "#") || numberErr == nil || w.ValidID(ref) {
+			if strings.TrimSpace(ref) == "" || qualifiedRef.MatchString(ref) || strings.HasPrefix(ref, "#") || numberErr == nil || w.ValidID(ref) {
 				return nil, invalid("local ref must be a nonempty name distinct from task references")
 			}
 			if _, duplicate := locals[ref]; duplicate {
@@ -176,6 +177,9 @@ func (e *Executor) apply(ctx context.Context, user, actor string, args object) (
 	if err != nil {
 		return Reply{}, err
 	}
+	if err := p.checkAccess(); err != nil {
+		return Reply{}, err
+	}
 	if len(p.ops) == 0 {
 		return Reply{}, invalid("plan has no operations")
 	}
@@ -230,7 +234,7 @@ func planResult(b g.Board, ops []w.Operation, refs map[string]string, dry bool, 
 				ready = append(ready, taskRef(snap, id))
 			}
 		case "add_dependency":
-			edges = append(edges, object{"before": fmt.Sprintf("#%d", b.Tasks[op.Edge.BeforeID].Number), "after": fmt.Sprintf("#%d", b.Tasks[op.Edge.AfterID].Number)})
+			edges = append(edges, object{"before": taskLabel(b, op.Edge.BeforeID), "after": taskLabel(b, op.Edge.AfterID)})
 		}
 	}
 	return result(object{"dry_run": dry, "folders": folders, "tasks": tasks, "edges": edges, "ready": ready, "refs": assigned})
