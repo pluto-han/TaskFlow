@@ -5,6 +5,8 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	w "github.com/pluto-han/taskflow/internal/domain/workspace"
+	notifications "github.com/pluto-han/taskflow/internal/infra/persistence/notification"
+	"slices"
 	"time"
 )
 
@@ -190,6 +192,14 @@ func (r *Repository) ChangeMember(ctx context.Context, user, folder, target stri
 		} {
 			if _, err = tx.Exec(ctx, subtree+stmt+" AND task_id IN (SELECT id FROM workspace_tasks WHERE folder_id IN (SELECT id FROM tree))", folder, target); err != nil {
 				return err
+			}
+		}
+		for id, ids := range before.Assignees {
+			t := before.Tasks[id]
+			if t.Reminder != nil && before.Shares[t.FolderID].RootID == folder && slices.Contains(ids, target) {
+				if err = notifications.SyncTaskRecipients(ctx, tx, id); err != nil {
+					return err
+				}
 			}
 		}
 		return change.record(ctx, tx, a.OwnerID, folder, target, "member_removed", before)

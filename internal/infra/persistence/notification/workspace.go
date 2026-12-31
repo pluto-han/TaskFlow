@@ -62,7 +62,7 @@ func (s *Repository) preflightWorkspace(ctx context.Context, c *app.Claim) (bool
  AND (o.task_id IS NULL OR (w.id IS NOT NULL AND w.status='open' AND NOT w.paused AND NOT w.archived AND w.reminder IS NOT NULL AND w.due=o.scheduled_due)),
  `+cooling+`,p.prefs->'notifications',coalesce(p.timezone,'UTC'),coalesce(w.priority,''),`+blockedTask+`
  FROM workspace_notification_outbox o `+bindings+`
- LEFT JOIN workspace_tasks w ON w.owner_id=o.owner_id AND w.id=o.task_id
+ LEFT JOIN workspace_tasks w ON w.id=o.task_id AND `+reminderRecipient("o.owner_id")+`
  LEFT JOIN user_prefs p ON p.user_id=o.owner_id
  WHERE o.id=$1 AND o.lease_token=$4 AND o.status='leased' AND o.lease_until>now()`, c.ID, s.credential, s.telegram, c.Token, c.Channel).Scan(&valid, &cooled, &rules, &zone, &priority, &blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
