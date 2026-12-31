@@ -58,7 +58,7 @@ func normalizeActor(actor string) string {
 	return string(runes[:min(len(runes), 64)])
 }
 
-func validTimeboxing(t g.Task) bool {
+func ValidTimeboxing(t g.Task) bool {
 	if t.EstimateMin != nil && (*t.EstimateMin < 1 || *t.EstimateMin > 1440) {
 		return false
 	}
@@ -110,7 +110,7 @@ func (s *Service) apply(ctx context.Context, user string, r w.Request) (w.Batch,
 	}
 	var ops []hashOperation
 	for _, op := range r.Ops {
-		if !validTimeboxing(op.Task) {
+		if !ValidTimeboxing(op.Task) {
 			return w.Batch{}, w.ErrInvalidTimeboxing
 		}
 		switch op.Task.Priority {

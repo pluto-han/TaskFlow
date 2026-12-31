@@ -3,10 +3,13 @@ package applicationagenttools
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	app "github.com/pluto-han/taskflow/internal/application/workspace"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	g "github.com/pluto-han/taskflow/internal/domain/graph"
@@ -206,10 +209,30 @@ func taskFields(t *g.Task, args object) error {
 	if err != nil {
 		return err
 	}
+	t.Priority, err = option(args, "priority", t.Priority)
+	if err != nil || !slices.Contains([]string{"", "high", "medium", "low"}, t.Priority) {
+		return invalid("invalid priority")
+	}
+	for name, dst := range map[string]**int{"estimate_min": &t.EstimateMin, "scheduled_start_min": &t.ScheduledStartMin, "scheduled_duration_min": &t.ScheduledDurationMin} {
+		raw, ok := args[name]
+		if !ok {
+			continue
+		}
+		if raw == nil {
+			*dst = nil
+			continue
+		}
+		n, ok := raw.(json.Number)
+		v, e := strconv.Atoi(n.String())
+		if !ok || e != nil {
+			return invalid(name + " must be an integer")
+		}
+		*dst = &v
+	}
 	for _, field := range []struct {
 		name  string
 		value *string
-	}{{"start_date", &t.StartDate}, {"due_from", &t.DueFrom}, {"due", &t.Due}} {
+	}{{"scheduled_date", &t.ScheduledDate}, {"start_date", &t.StartDate}, {"due_from", &t.DueFrom}, {"due", &t.Due}} {
 		raw, ok := args[field.name]
 		if !ok {
 			continue
@@ -219,10 +242,13 @@ func taskFields(t *g.Task, args object) error {
 			continue
 		}
 		date, _ := raw.(string)
-		*field.value, err = NormalizeDate(date, field.name != "start_date")
+		*field.value, err = NormalizeDate(date, field.name == "due" || field.name == "due_from")
 		if err != nil {
 			return err
 		}
+	}
+	if !app.ValidTimeboxing(*t) {
+		return invalid("invalid task estimate or schedule")
 	}
 	return nil
 }
