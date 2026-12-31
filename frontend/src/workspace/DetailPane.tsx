@@ -29,6 +29,8 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { notificationsApi } from "../api/notifications";
+import { useAuth } from "../auth/AuthProvider";
 import {
   findPath,
   isTaskViewer,
@@ -93,6 +95,19 @@ function RevealFolderButton({
   );
 }
 
+function NotificationSettingsLink() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="d-reminder-link"
+      onClick={() => navigate("/workspace/settings?tab=notifications")}
+    >
+      Settings → Notifications
+    </button>
+  );
+}
+
 export function DetailPane(props: Props) {
   const { board } = useWorkspace();
   const [motion, setMotion] = useState<"" | "from-pred" | "from-succ">("");
@@ -122,9 +137,43 @@ function Editor({
   motion: "" | "from-pred" | "from-succ";
   onJump: (id: string, dir: "from-pred" | "from-succ") => void;
 }) {
-  const { board, view, mutate } = useWorkspace();
+  const { board, view, mutate, storageMode } = useWorkspace();
+  const { authorize } = useAuth();
   const inRouter = useInRouterContext();
   const [editing, setEditing] = useState(false);
+  const [remoteChannelConnected, setRemoteChannelConnected] = useState<
+    boolean | null
+  >(null);
+  const hasReminder = task.reminder != null;
+  const noReminderChannel =
+    hasReminder &&
+    (storageMode === "local" || remoteChannelConnected === false);
+  useEffect(() => {
+    if (!hasReminder || storageMode === "local") return;
+    let active = true;
+    const ac = new AbortController();
+    void Promise.allSettled([
+      authorize((auth) => notificationsApi.discord.status(auth, ac.signal)),
+      authorize((auth) => notificationsApi.telegram.status(auth, ac.signal)),
+    ]).then(([discord, telegram]) => {
+      if (!active) return;
+      if (
+        discord.status === "fulfilled" &&
+        telegram.status === "fulfilled" &&
+        typeof discord.value?.bound === "boolean" &&
+        typeof telegram.value?.bound === "boolean"
+      ) {
+        setRemoteChannelConnected(
+          (discord.value.bound && discord.value.channel_enabled) ||
+            (telegram.value.bound && telegram.value.channel_enabled),
+        );
+      }
+    });
+    return () => {
+      active = false;
+      ac.abort();
+    };
+  }, [hasReminder, storageMode, authorize]);
   const [openMenu, setOpenMenu] = useState<
     | "addChip"
     | "assignee"
@@ -1227,6 +1276,21 @@ function Editor({
                 </div>
               )}
             </div>
+            {hasReminder && noReminderChannel && (
+              <p className="d-reminder-hint" role="status">
+                <span>No notification channel connected.</span>
+                {inRouter ? (
+                  <NotificationSettingsLink />
+                ) : (
+                  <a
+                    className="d-reminder-link"
+                    href="/workspace/settings?tab=notifications"
+                  >
+                    Settings → Notifications
+                  </a>
+                )}
+              </p>
+            )}
           </div>
         </div>
 
