@@ -254,13 +254,11 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 		if len(ops) == 0 && inv == nil {
 			continue
 		}
-		board, err := load(ctx, tx, owner, user)
+		board, err := ownerBoard(ctx, tx, owner, user)
 		if err != nil {
 			return b, err
 		}
-		if err = loadCollaboration(ctx, tx, owner, &board); err != nil {
-			return b, err
-		}
+		ops = slices.Clone(ops)
 		if err = authorize(board, user, owner, ops); err != nil {
 			return b, err
 		}
@@ -275,10 +273,8 @@ func (r *Repository) apply(ctx context.Context, user string, req w.Request, hash
 		if err != nil {
 			return b, err
 		}
-		for id, t := range e.After.Tasks {
-			if old, ok := board.Tasks[id]; ok && board.Shares[old.FolderID].RootID != board.Shares[t.FolderID].RootID && inv == nil {
-				e.After.Assignees[id] = nil
-			}
+		if err = checkAssignments(board, e, ops, inv != nil); err != nil {
+			return b, err
 		}
 		if err = save(ctx, tx, owner, user, w.Batch{Effects: e, CreatedAt: b.CreatedAt}); err != nil {
 			return b, err

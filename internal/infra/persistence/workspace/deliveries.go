@@ -75,7 +75,7 @@ func delta(a, b g.Board) g.Board {
 		}
 	}
 	for id, t := range a.Tasks {
-		if !slices.Equal(a.Assignees[id], b.Assignees[id]) {
+		if !slices.Equal(a.Assignees[id], b.Assignees[id]) || a.Shares[t.FolderID].Role != b.Shares[t.FolderID].Role {
 			d.Tasks[id] = t
 			d.Assignees[id] = a.Assignees[id]
 		}
@@ -216,7 +216,7 @@ func allowUndo(b g.Board, actor string, e w.Effects) bool {
 		}
 		for id := range side.Folders {
 			sh := folderShare(b, id)
-			if !roleFor(sh, actor).CanWrite() || id == sh.RootID {
+			if !roleFor(sh, actor).CanWrite() || id == sh.RootID && e.Before.Folders[id].ID == "" {
 				return false
 			}
 		}
