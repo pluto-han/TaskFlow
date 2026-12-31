@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ApiError } from "../api/client";
 import type { Batch, Operation } from "../api/dag";
+import type { User } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { generateUUID } from "../lib/uuid";
 import {
@@ -549,7 +550,7 @@ function untilMidnight(timeZone: string) {
   return high - now;
 }
 const Context = createContext<
-  (State & ReturnType<typeof createStore>["actions"]) | null
+  (State & ReturnType<typeof createStore>["actions"] & { currentUser?: User | null }) | null
 >(null);
 export function WorkspaceProvider({
   children,
@@ -558,7 +559,7 @@ export function WorkspaceProvider({
   children: ReactNode;
   driver?: WorkspaceStorageDriver;
 }) {
-  const { authorize, storageMode } = useAuth();
+  const { authorize, storageMode, user } = useAuth();
   const [store] = useState(() =>
     createStore(
       driver ??
@@ -582,7 +583,7 @@ export function WorkspaceProvider({
     return () => window.clearTimeout(timer);
   }, [store, zone]);
   return (
-    <Context.Provider value={{ ...state, ...store.actions }}>
+    <Context.Provider value={{ ...state, ...store.actions, currentUser: user }}>
       {children}
     </Context.Provider>
   );

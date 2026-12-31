@@ -27,7 +27,7 @@
 ## 5. 前端协作界面与状态机（对齐 `main.pen` SF01–SF10）
 
 - [x] 5.1 扩展前端工作区类型、API 客户端（`frontend/src/api/sharing.ts`）与同步 Store，接入共享子树、成员、`assignees` 与 `access_revoked` 增量清理；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test` 通过（建议提交：`feat(ui): extend workspace store and API client for shared folders`）
-- [ ] 5.2 实现侧栏 `Shared with me` 分组、文件夹顶栏成员头像栈与 `Share` 弹窗（`SF01`/`SF02`）及移除成员/退出共享二次确认弹窗（`SF03`/`SF09`），本地未登录模式自动隐藏共享入口；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- sharing` 通过（建议提交：`feat(ui): add Shared with me sidebar, Share dialog and member confirmations`）
+- [x] 5.2 实现侧栏 `Shared with me` 分组、文件夹顶栏成员头像栈与 `Share` 弹窗（`SF01`/`SF02`）及移除成员/退出共享二次确认弹窗（`SF03`/`SF09`），本地未登录模式自动隐藏共享入口；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- sharing` 通过（建议提交：`feat(ui): add Shared with me sidebar, Share dialog and member confirmations`）
 - [ ] 5.3 实现 `/invite/:token` 邀请接受页（`SF04` 已登录加入、`SF05` 未登录引导登录回跳、`SF06` 过期/撤销兜底）并接入登录页 `?redirect=` 回跳；验证：`npm --prefix frontend run typecheck && npm --prefix frontend test -- invite` 通过（建议提交：`feat(ui): add invite acceptance page for valid, signed-out and expired states`）
 - [ ] 5.4 实现 Viewer 只读态（`SF07`）、`Today` 视图 `X assigned to me` 筛选与右栏 `Details` 成员 `Assignee` 选择器（`SF08`），以及实时失权 `Folder unavailable` 页面与底部深色 Toast（`SF10`）；验证：`npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend run build` 全绿（建议提交：`feat(ui): add viewer read-only mode, assignee picker and access revoked state`）
 
