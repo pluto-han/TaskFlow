@@ -14,9 +14,9 @@ import (
 func writeAccountError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, domainaccount.ErrInvalidHandle):
-		httpapi.WriteError(c, 400, "INVALID_HANDLE", "Invalid handle")
+		httpapi.WriteError(c, 400, "INVALID_REQUEST", "Invalid handle")
 	case errors.Is(err, domainaccount.ErrHandleTaken):
-		httpapi.WriteError(c, 409, "HANDLE_TAKEN", "Handle already taken")
+		c.AbortWithStatusJSON(http.StatusConflict, httpapi.ErrorResponse{Error: httpapi.ErrorDetail{Code: "CONFLICT", Message: "Handle already taken"}})
 	case errors.Is(err, domainaccount.ErrInvalidUser):
 		httpapi.WriteError(c, http.StatusBadRequest, "INVALID_USER", "Invalid email or password")
 
