@@ -114,6 +114,17 @@ function optimistic(board: WorkspaceBoard, ops: Operation[]) {
         if (op.sort_key) b.next_order[op.task.id] = op.sort_key;
         else delete b.next_order[op.task.id];
         break;
+      case "set_task_assignees": {
+        const prev = b.tasks[op.task_id];
+        if (prev) {
+          b.tasks[op.task_id] = {
+            ...prev,
+            assignees: [...op.assignee_ids],
+            version: prev.version + 1,
+          };
+        }
+        break;
+      }
       case "set_timezone":
         b.timezone = op.timezone;
         break;
@@ -144,6 +155,18 @@ function merge(board: WorkspaceBoard, { before, after }: Batch["effects"]) {
   return b;
 }
 
+export interface RevokedFolderNotice {
+  folderId: string;
+  folderIds: string[];
+  folderName: string;
+  at: number;
+}
+
+export interface RevokedToast {
+  folderId: string;
+  folderName: string;
+}
+
 interface State {
   board: WorkspaceBoard;
   view: BoardView;
@@ -151,6 +174,9 @@ interface State {
   storageMode: StorageMode;
   syncState: "loading" | "synced" | "reconnecting" | "error";
   undoToast: { seq: number; actor: string; label: string } | null;
+  revokedFolders: Record<string, RevokedFolderNotice>;
+  revokedToast: RevokedToast | null;
+  sharingVersion: number;
   unlockedIds: ReadonlySet<string>;
   taskActors: Record<string, string>;
   completedAt: Record<string, number>;
@@ -165,6 +191,9 @@ function createStore(driver: WorkspaceStorageDriver) {
     storageMode: driver.mode,
     syncState: "loading",
     undoToast: null,
+    revokedFolders: {},
+    revokedToast: null,
+    sharingVersion: 0,
     unlockedIds: new Set(),
     taskActors: {},
     completedAt: {},
@@ -229,6 +258,10 @@ function createStore(driver: WorkspaceStorageDriver) {
         completedAt[id] = task.completed_at;
       }
     }
+    const revokedFolders = { ...state.revokedFolders };
+    for (const fid of Object.keys(board.folders)) {
+      delete revokedFolders[fid];
+    }
     patch({
       ...display({
         ...board,
@@ -238,11 +271,12 @@ function createStore(driver: WorkspaceStorageDriver) {
       seq,
       taskActors: {},
       completedAt,
+      revokedFolders,
       syncState: connected ? "synced" : "reconnecting",
     });
   }
   function apply(batch: Batch, base = state) {
-    const { seq, actor, effects } = batch;
+    const { seq, actor, effects, events } = batch;
     const taskActors = { ...base.taskActors };
     const completedAt = { ...base.completedAt };
     for (const id of Object.keys(effects.before.tasks)) {
@@ -262,10 +296,73 @@ function createStore(driver: WorkspaceStorageDriver) {
         delete completedAt[id];
       }
     }
+    let nextBoard = merge(base.board, effects);
+    let revokedFolders = base.revokedFolders;
+    let revokedToast = base.revokedToast;
+    let sharingVersion = base.sharingVersion;
+
+    if (Array.isArray(events) && events.length > 0) {
+      sharingVersion += 1;
+      for (const ev of events) {
+        if (ev.type === "access_revoked") {
+          const folderName =
+            base.board.folders[ev.folder_id]?.name ||
+            nextBoard.folders[ev.folder_id]?.name ||
+            "Shared folder";
+          const folderIdSet = new Set<string>([
+            ev.folder_id,
+            ...(Array.isArray(ev.folder_ids) ? ev.folder_ids : []),
+          ]);
+          const taskIdSet = new Set<string>(
+            Array.isArray(ev.task_ids) ? ev.task_ids : [],
+          );
+          for (const t of Object.values(nextBoard.tasks)) {
+            if (t.folder_id && folderIdSet.has(t.folder_id)) {
+              taskIdSet.add(t.id);
+            }
+          }
+          const folders = { ...nextBoard.folders };
+          for (const fid of folderIdSet) delete folders[fid];
+          const tasks = { ...nextBoard.tasks };
+          const nextOrder = { ...nextBoard.next_order };
+          for (const tid of taskIdSet) {
+            delete tasks[tid];
+            delete nextOrder[tid];
+            delete taskActors[tid];
+            delete completedAt[tid];
+          }
+          const edges = nextBoard.edges.filter(
+            (e) => !taskIdSet.has(e.before_id) && !taskIdSet.has(e.after_id),
+          );
+          nextBoard = {
+            ...nextBoard,
+            folders,
+            tasks,
+            next_order: nextOrder,
+            edges,
+          };
+          const notice: RevokedFolderNotice = {
+            folderId: ev.folder_id,
+            folderIds: Array.from(folderIdSet),
+            folderName,
+            at: batch.created_at || Date.now(),
+          };
+          revokedFolders = { ...revokedFolders };
+          for (const fid of folderIdSet) {
+            revokedFolders[fid] = notice;
+          }
+          revokedToast = { folderId: ev.folder_id, folderName };
+        }
+      }
+    }
+
     patch({
-      ...display(merge(base.board, effects), base.view),
+      ...display(nextBoard, base.view),
       taskActors,
       completedAt,
+      revokedFolders,
+      revokedToast,
+      sharingVersion,
       seq,
     });
   }
@@ -423,6 +520,13 @@ function createStore(driver: WorkspaceStorageDriver) {
       },
       refreshSnapshot: () => run(snapshot),
       dismissUndo: () => patch({ undoToast: null }),
+      dismissRevokedToast: () => patch({ revokedToast: null }),
+      clearRevokedFolder: (folderId: string) => {
+        if (!state.revokedFolders[folderId]) return;
+        const next = { ...state.revokedFolders };
+        delete next[folderId];
+        patch({ revokedFolders: next });
+      },
       clearError: () => patch({ lastError: null }),
     },
   };

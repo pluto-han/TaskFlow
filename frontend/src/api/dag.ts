@@ -26,9 +26,23 @@ export type Operation = (
   | { type: "delete_task"; task: { id: string } }
   | { type: "add_dependency" | "remove_dependency"; edge: WorkspaceEdge }
   | { type: "set_next_order"; task: { id: string }; sort_key: string }
+  | { type: "set_task_assignees"; task_id: string; assignee_ids: string[] }
   | { type: "set_timezone"; timezone: string }
   | { type: "set_prefs"; prefs: Partial<WorkspacePrefs> }
 ) & { expected_version?: number };
+
+export type ShareEvent =
+  | {
+      type: "access_revoked";
+      folder_id: string;
+      folder_ids: string[];
+      task_ids: string[];
+    }
+  | {
+      type: "member_joined" | "member_updated" | "member_removed";
+      folder_id: string;
+      user_id: string;
+    };
 
 export interface Batch {
   id: string;
@@ -37,6 +51,7 @@ export interface Batch {
   created_at: number;
   undo_of_seq: number;
   effects: { before: WorkspaceBoard; after: WorkspaceBoard };
+  events?: ShareEvent[];
 }
 export interface WorkspaceToken {
   id: string;

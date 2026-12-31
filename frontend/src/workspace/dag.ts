@@ -2,6 +2,22 @@ import { generateKeyBetween } from "fractional-indexing";
 import { generateUUID } from "../lib/uuid";
 import type { RepeatRule } from "./repeat";
 
+export type ShareRole = "owner" | "editor" | "viewer";
+
+export interface FolderMember {
+  user_id: string;
+  handle: string;
+  role: ShareRole;
+  assigned_count: number;
+}
+
+export interface FolderInvitation {
+  role: "editor" | "viewer";
+  expires_at: number;
+  max_uses: number | null;
+  use_count: number;
+}
+
 export interface WorkspaceFolder {
   id: string;
   parent_id: string;
@@ -15,6 +31,11 @@ export interface WorkspaceFolder {
   hidden_from_next: boolean;
   pinned?: boolean;
   version: number;
+  owner_id?: string;
+  owner_handle?: string;
+  share_root_id?: string;
+  role?: ShareRole;
+  members?: FolderMember[];
 }
 
 export type TaskPriority = "" | "low" | "medium" | "high";
@@ -48,6 +69,64 @@ export interface WorkspaceTask {
   created_at: number;
   completed_at?: number;
   version: number;
+  owner_id?: string;
+  owner_handle?: string;
+  share_root_id?: string;
+  role?: ShareRole;
+  assignees?: string[];
+}
+
+export function isSharedWithMeFolder(
+  folder?: WorkspaceFolder | null,
+): boolean {
+  return Boolean(
+    folder && (folder.role === "editor" || folder.role === "viewer"),
+  );
+}
+
+export function isFolderViewer(folder?: WorkspaceFolder | null): boolean {
+  return folder?.role === "viewer";
+}
+
+export function isTaskViewer(
+  board: WorkspaceBoard,
+  task?: WorkspaceTask | null,
+): boolean {
+  if (!task) return false;
+  if (task.role === "viewer") return true;
+  if (task.folder_id && board.folders[task.folder_id]?.role === "viewer") {
+    return true;
+  }
+  return false;
+}
+
+export function resolveShareRootFolder(
+  board: WorkspaceBoard,
+  folderId: string,
+): WorkspaceFolder | null {
+  const folder = board.folders[folderId];
+  if (!folder) return null;
+  if (folder.share_root_id && board.folders[folder.share_root_id]) {
+    return board.folders[folder.share_root_id];
+  }
+  let cur: WorkspaceFolder | undefined = folder;
+  while (cur) {
+    if (cur.members && cur.members.length > 0) return cur;
+    if (!cur.parent_id) break;
+    cur = board.folders[cur.parent_id];
+  }
+  return folder.share_root_id ? folder : null;
+}
+
+export function resolveFolderMembers(
+  board: WorkspaceBoard,
+  folderId: string,
+): FolderMember[] {
+  const folder = board.folders[folderId];
+  if (!folder) return [];
+  if (folder.members && folder.members.length > 0) return folder.members;
+  const root = resolveShareRootFolder(board, folderId);
+  return root?.members ?? [];
 }
 
 export interface WorkspaceEdge {
